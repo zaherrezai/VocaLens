@@ -322,7 +322,8 @@ internal class ScannerViewModel : BaseViewModel
             string responseText = await response.Content.ReadAsStringAsync(_geminiCancellation.Token);
             if (!response.IsSuccessStatusCode)
             {
-                throw new InvalidOperationException($"Gemini request failed ({(int)response.StatusCode}).");
+                throw new InvalidOperationException(
+                    $"{SelectedProvider} request failed ({(int)response.StatusCode}): {ReadSafeError(responseText)}");
             }
 
             string json = SelectedProvider == "Google Gemini"
@@ -428,19 +429,28 @@ internal class ScannerViewModel : BaseViewModel
         string prompt = BuildPrompt(input);
         var body = new
         {
-            contents = new[] { new { parts = new[] { new { text = prompt } } } },
-            generationConfig = new
+            model = NormalizeGeminiModel(provider.Model),
+            input = prompt,
+            response_format = new
             {
-                responseMimeType = "application/json",
-                responseJsonSchema = GeminiSchema()
+                type = "text",
+                mime_type = "application/json",
+                schema = GeminiSchema()
             }
         };
         var request = new HttpRequestMessage(
             HttpMethod.Post,
-            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(provider.Model!)}:generateContent");
+            "https://generativelanguage.googleapis.com/v1beta/interactions");
         request.Headers.Add("x-goog-api-key", provider.ApiKey);
         request.Content = JsonContent.Create(body, options: JsonOptions());
         return request;
+    }
+
+    private static string NormalizeGeminiModel(string? model) // Updates retired Gemini models
+    {
+        return string.IsNullOrWhiteSpace(model) || model.Equals("gemini-2.5-flash", StringComparison.OrdinalIgnoreCase)
+            ? "gemini-3.8-flash"
+            : model.Trim();
     }
 
     private HttpRequestMessage BuildOpenAiRequest(ProviderSettings provider, bool custom) // Builds an OpenAI request
@@ -520,17 +530,41 @@ internal class ScannerViewModel : BaseViewModel
     private static string ReadGeminiText(string responseJson) // Reads structured output
     {
         using JsonDocument document = JsonDocument.Parse(responseJson);
-        if (!document.RootElement.TryGetProperty("candidates", out JsonElement candidates) || candidates.GetArrayLength() == 0)
+        if (!document.RootElement.TryGetProperty("steps", out JsonElement steps))
+            throw new InvalidOperationException("Gemini returned no interaction steps.");
+        foreach (JsonElement step in steps.EnumerateArray())
         {
-            throw new InvalidOperationException("Gemini returned no result.");
+            if (!step.TryGetProperty("type", out JsonElement stepType) || stepType.GetString() != "model_output") continue;
+            if (!step.TryGetProperty("content", out JsonElement content)) continue;
+            foreach (JsonElement block in content.EnumerateArray())
+            {
+                if (block.TryGetProperty("type", out JsonElement blockType) && blockType.GetString() == "text" &&
+                    block.TryGetProperty("text", out JsonElement text))
+                    return text.GetString() ?? throw new InvalidOperationException("Gemini returned empty output.");
+            }
         }
+        throw new InvalidOperationException("Gemini returned no structured output.");
+    }
 
-        JsonElement parts = candidates[0].GetProperty("content").GetProperty("parts");
-        if (parts.GetArrayLength() == 0 || !parts[0].TryGetProperty("text", out JsonElement text))
+    private static string ReadSafeError(string responseText) // Reads a safe provider error
+    {
+        try
         {
-            throw new InvalidOperationException("Gemini returned an empty result.");
+            using JsonDocument document = JsonDocument.Parse(responseText);
+            if (document.RootElement.TryGetProperty("error", out JsonElement error) &&
+                error.TryGetProperty("message", out JsonElement message))
+                return Limit(message.GetString());
         }
-        return text.GetString() ?? throw new InvalidOperationException("Gemini returned an empty result.");
+        catch (JsonException)
+        {
+        }
+        return Limit(responseText);
+    }
+
+    private static string Limit(string? text) // Limits provider error text
+    {
+        string value = string.IsNullOrWhiteSpace(text) ? "No error details returned." : text.Trim();
+        return value.Length <= 240 ? value : value[..240] + "...";
     }
 
     private static string ReadOpenAiText(string responseJson) // Reads an OpenAI response
@@ -888,7 +922,7 @@ internal sealed class AiSettings
 {
     public string Provider { get; set; } = "Google Gemini";
     public string? ApiKey { get; set; }
-    public ProviderSettings Gemini { get; set; } = new() { Model = "gemini-2.5-flash" };
+    public ProviderSettings Gemini { get; set; } = new() { Model = "gemini-3.8-flash" };
     public ProviderSettings OpenAI { get; set; } = new();
     public ProviderSettings Custom { get; set; } = new();
 }
