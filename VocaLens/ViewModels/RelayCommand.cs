@@ -6,21 +6,27 @@ namespace VocaLens.ViewModels
 {
     internal class RelayCommand : ICommand
     {
-        public readonly Action _execute;
+        private readonly Action? _execute;
+        private readonly Action<object?>? _executeWithParameter;
         private readonly Func<Task>? _executeAsync;
         public event EventHandler? CanExecuteChanged;
-        public RelayCommand(Func<Task> executeAsync)
+        public RelayCommand(Func<Task> executeAsync) // Sets an async action
         {
             _executeAsync = executeAsync;
         }
-        public RelayCommand (Action execute) {
+        public RelayCommand (Action execute) // Sets an action
+        {
             _execute = execute;
         }
-        public bool CanExecute(object? parameter)
+        public RelayCommand(Action<object?> executeWithParameter) // Sets a parameter action
+        {
+            _executeWithParameter = executeWithParameter;
+        }
+        public bool CanExecute(object? parameter) // Allows command execution
         {
             return true;
         }
-        public async void Execute(object? parameter)
+        public async void Execute(object? parameter) // Runs the command
         {
             if (_executeAsync != null)
             {
@@ -28,7 +34,14 @@ namespace VocaLens.ViewModels
             }
             else
             {
-                _execute?.Invoke();
+                if (_executeWithParameter != null)
+                {
+                    _executeWithParameter.Invoke(parameter);
+                }
+                else
+                {
+                    _execute?.Invoke();
+                }
             }
         }
     }
