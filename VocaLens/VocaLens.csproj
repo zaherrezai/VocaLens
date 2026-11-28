@@ -76,6 +76,7 @@
 	  <Folder Include="Services\" />
 	  <None Update="gemini.example.json" CopyToOutputDirectory="PreserveNewest" />
 	  <None Update="gemini.local.json" CopyToOutputDirectory="PreserveNewest" />
+	  <None Include="..\gemini.local.json" Link="gemini.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\gemini.local.json')" />
 	</ItemGroup>
 
 	<ItemGroup>

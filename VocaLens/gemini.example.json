@@ -1,3 +1,16 @@
 {
-  "apiKey": ""
+  "provider": "Google Gemini",
+  "gemini": {
+    "apiKey": "",
+    "model": "gemini-2.5-flash"
+  },
+  "openAI": {
+    "apiKey": "",
+    "model": ""
+  },
+  "custom": {
+    "baseUrl": "",
+    "apiKey": "",
+    "model": ""
+  }
 }

@@ -16,8 +16,9 @@ internal class ScannerViewModel : BaseViewModel
     private bool _areCardsVisible;
     private bool _isPhraseMode;
     private bool _isEnriching;
-    private string _geminiStatus = "Create cards, then fill them with Gemini.";
+    private string _providerStatus = "Create cards, then choose a provider.";
     private string _geminiResultJson = string.Empty;
+    private string _selectedProvider = "Google Gemini";
     private CancellationTokenSource? _geminiCancellation;
     private bool _cancelledByUser;
     private static readonly HttpClient GeminiClient = new() { Timeout = TimeSpan.FromSeconds(45) };
@@ -34,6 +35,8 @@ internal class ScannerViewModel : BaseViewModel
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         EnrichCardsCommand = new RelayCommand(EnrichCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
+        AiSettings settings = ReadSettings();
+        if (Providers.Contains(settings.Provider)) _selectedProvider = settings.Provider;
     }
 
     public ICommand SelectImageCommand { get; }
@@ -46,6 +49,18 @@ internal class ScannerViewModel : BaseViewModel
     public ICommand ToggleCardsCommand { get; }
     public ICommand EnrichCardsCommand { get; }
     public ICommand CancelGeminiCommand { get; }
+    public IReadOnlyList<string> Providers { get; } = new[] { "Google Gemini", "OpenAI", "Custom" };
+    public string SelectedProvider
+    {
+        get => _selectedProvider;
+        set
+        {
+            if (_selectedProvider == value) return;
+            _selectedProvider = value;
+            OnPropertyChanged(nameof(SelectedProvider));
+            ProviderStatus = $"{value} selected.";
+        }
+    }
 
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
@@ -69,14 +84,14 @@ internal class ScannerViewModel : BaseViewModel
         }
     }
     public bool CanEnrich => !IsEnriching;
-    public string GeminiStatus
+    public string ProviderStatus
     {
-        get => _geminiStatus;
+        get => _providerStatus;
         set
         {
-            if (_geminiStatus == value) return;
-            _geminiStatus = value;
-            OnPropertyChanged(nameof(GeminiStatus));
+            if (_providerStatus == value) return;
+            _providerStatus = value;
+            OnPropertyChanged(nameof(ProviderStatus));
         }
     }
     public string GeminiResultJson
@@ -283,23 +298,25 @@ internal class ScannerViewModel : BaseViewModel
         if (IsEnriching) return;
         if (CardDrafts.Count == 0)
         {
-            GeminiStatus = "Create cards before using Gemini.";
+            ProviderStatus = "Create cards before enrichment.";
             return;
         }
 
-        string? apiKey = ReadApiKey();
-        if (string.IsNullOrWhiteSpace(apiKey))
+        AiSettings settings = ReadSettings();
+        ProviderSettings? provider = GetProviderSettings(settings);
+        if (provider == null)
         {
-            GeminiStatus = "Add the key to gemini.local.json or set GEMINI_API_KEY.";
             return;
         }
 
         IsEnriching = true;
         _cancelledByUser = false;
-        GeminiStatus = "Filling cards with Gemini...";
+        ProviderStatus = $"Filling cards with {SelectedProvider}...";
         try
         {
-            using var request = BuildGeminiRequest(apiKey);
+            using var request = SelectedProvider == "Google Gemini"
+                ? BuildGeminiRequest(provider)
+                : BuildOpenAiRequest(provider, SelectedProvider == "Custom");
             _geminiCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             using HttpResponseMessage response = await GeminiClient.SendAsync(request, _geminiCancellation.Token);
             string responseText = await response.Content.ReadAsStringAsync(_geminiCancellation.Token);
@@ -308,19 +325,21 @@ internal class ScannerViewModel : BaseViewModel
                 throw new InvalidOperationException($"Gemini request failed ({(int)response.StatusCode}).");
             }
 
-            string json = ReadGeminiText(responseText);
+            string json = SelectedProvider == "Google Gemini"
+                ? ReadGeminiText(responseText)
+                : ReadOpenAiText(responseText);
             MergeGeminiResponse(json);
             GeminiResultJson = json;
-            GeminiStatus = $"{CardDrafts.Count} cards updated.";
+            ProviderStatus = $"{CardDrafts.Count} cards updated with {SelectedProvider}.";
             AreCardsVisible = true;
         }
         catch (OperationCanceledException)
         {
-            GeminiStatus = _cancelledByUser ? "Gemini request cancelled." : "Gemini request timed out.";
+            ProviderStatus = _cancelledByUser ? "Request cancelled." : "Provider request timed out.";
         }
         catch (Exception exception)
         {
-            GeminiStatus = exception.Message;
+            ProviderStatus = exception.Message;
         }
         finally
         {
@@ -337,7 +356,7 @@ internal class ScannerViewModel : BaseViewModel
         _geminiCancellation?.Cancel();
     }
 
-    private static string? ReadApiKey() // Reads local Gemini settings
+    private static AiSettings ReadSettings() // Reads local provider settings
     {
         string[] paths =
         {
@@ -350,20 +369,54 @@ internal class ScannerViewModel : BaseViewModel
             if (!File.Exists(path)) continue;
             try
             {
-                GeminiSettings? settings = JsonSerializer.Deserialize<GeminiSettings>(File.ReadAllText(path), JsonOptions());
-                if (!string.IsNullOrWhiteSpace(settings?.ApiKey)) return settings.ApiKey.Trim();
+                AiSettings? settings = JsonSerializer.Deserialize<AiSettings>(File.ReadAllText(path), JsonOptions());
+                if (settings != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(settings.ApiKey) && string.IsNullOrWhiteSpace(settings.Gemini.ApiKey))
+                        settings.Gemini.ApiKey = settings.ApiKey;
+                    return settings;
+                }
             }
             catch (JsonException)
             {
-                return null;
+                return new AiSettings();
             }
         }
 
-        return Environment.GetEnvironmentVariable("GEMINI_API_KEY")
+        var result = new AiSettings();
+        result.Gemini.ApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY")
             ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+        result.OpenAI.ApiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+        return result;
     }
 
-    private HttpRequestMessage BuildGeminiRequest(string apiKey) // Builds one Gemini request
+    private ProviderSettings? GetProviderSettings(AiSettings settings) // Validates provider settings
+    {
+        ProviderSettings provider = SelectedProvider switch
+        {
+            "Google Gemini" => settings.Gemini,
+            "OpenAI" => settings.OpenAI,
+            _ => settings.Custom
+        };
+        if (string.IsNullOrWhiteSpace(provider.ApiKey))
+        {
+            ProviderStatus = $"Add an API key for {SelectedProvider} to gemini.local.json.";
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(provider.Model))
+        {
+            ProviderStatus = $"Add a model for {SelectedProvider} to gemini.local.json.";
+            return null;
+        }
+        if (SelectedProvider == "Custom" && !Uri.TryCreate(provider.BaseUrl, UriKind.Absolute, out _))
+        {
+            ProviderStatus = "Add a valid Custom baseUrl to gemini.local.json.";
+            return null;
+        }
+        return provider;
+    }
+
+    private HttpRequestMessage BuildGeminiRequest(ProviderSettings provider) // Builds one Gemini request
     {
         var input = new
         {
@@ -372,9 +425,7 @@ internal class ScannerViewModel : BaseViewModel
             context = string.IsNullOrWhiteSpace(ExtractedText) ? null : ExtractedText,
             cards = CardDrafts.Select(card => new { card.Id, card.OriginalText, card.CardType })
         };
-        string prompt = "Fill the linguistic fields for every card. Keep id, originalText, and cardType unchanged. " +
-            "Definition must be German and translation must be Persian. Return every card exactly once. Input:\n" +
-            JsonSerializer.Serialize(input, JsonOptions());
+        string prompt = BuildPrompt(input);
         var body = new
         {
             contents = new[] { new { parts = new[] { new { text = prompt } } } },
@@ -386,10 +437,48 @@ internal class ScannerViewModel : BaseViewModel
         };
         var request = new HttpRequestMessage(
             HttpMethod.Post,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
-        request.Headers.Add("x-goog-api-key", apiKey);
+            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(provider.Model!)}:generateContent");
+        request.Headers.Add("x-goog-api-key", provider.ApiKey);
         request.Content = JsonContent.Create(body, options: JsonOptions());
         return request;
+    }
+
+    private HttpRequestMessage BuildOpenAiRequest(ProviderSettings provider, bool custom) // Builds an OpenAI request
+    {
+        var input = new
+        {
+            sourceLanguage = "de",
+            targetLanguage = "fa",
+            context = string.IsNullOrWhiteSpace(ExtractedText) ? null : ExtractedText,
+            cards = CardDrafts.Select(card => new { card.Id, card.OriginalText, card.CardType })
+        };
+        var body = new
+        {
+            model = provider.Model,
+            input = BuildPrompt(input),
+            text = new
+            {
+                format = new
+                {
+                    type = "json_schema",
+                    name = "vocalens_cards",
+                    strict = true,
+                    schema = GeminiSchema()
+                }
+            }
+        };
+        string url = custom ? provider.BaseUrl! : "https://api.openai.com/v1/responses";
+        var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", provider.ApiKey);
+        request.Content = JsonContent.Create(body, options: JsonOptions());
+        return request;
+    }
+
+    private static string BuildPrompt(object input) // Builds the shared prompt
+    {
+        return "Fill the linguistic fields for every card. Keep id, originalText, and cardType unchanged. " +
+            "Definition must be German and translation must be Persian. Return every card exactly once. Input:\n" +
+            JsonSerializer.Serialize(input, JsonOptions());
     }
 
     private static object GeminiSchema() // Defines the Gemini output
@@ -400,6 +489,7 @@ internal class ScannerViewModel : BaseViewModel
         return new
         {
             type = "object",
+            additionalProperties = false,
             properties = new
             {
                 cards = new
@@ -408,6 +498,7 @@ internal class ScannerViewModel : BaseViewModel
                     items = new
                     {
                         type = "object",
+                        additionalProperties = false,
                         properties = new
                         {
                             id = text, originalText = text, correctedText = optionalText, lemma = optionalText,
@@ -440,6 +531,24 @@ internal class ScannerViewModel : BaseViewModel
             throw new InvalidOperationException("Gemini returned an empty result.");
         }
         return text.GetString() ?? throw new InvalidOperationException("Gemini returned an empty result.");
+    }
+
+    private static string ReadOpenAiText(string responseJson) // Reads an OpenAI response
+    {
+        using JsonDocument document = JsonDocument.Parse(responseJson);
+        if (!document.RootElement.TryGetProperty("output", out JsonElement output))
+            throw new InvalidOperationException("Provider returned no output.");
+        foreach (JsonElement item in output.EnumerateArray())
+        {
+            if (!item.TryGetProperty("content", out JsonElement content)) continue;
+            foreach (JsonElement part in content.EnumerateArray())
+            {
+                if (part.TryGetProperty("type", out JsonElement type) && type.GetString() == "output_text" &&
+                    part.TryGetProperty("text", out JsonElement text))
+                    return text.GetString() ?? throw new InvalidOperationException("Provider returned empty output.");
+            }
+        }
+        throw new InvalidOperationException("Provider returned no structured output.");
     }
 
     internal void MergeGeminiResponse(string json) // Validates and merges Gemini cards
@@ -775,7 +884,18 @@ internal sealed class GeminiCard
     public string? GrammarNotes { get; set; }
 }
 
-internal sealed class GeminiSettings
+internal sealed class AiSettings
 {
+    public string Provider { get; set; } = "Google Gemini";
     public string? ApiKey { get; set; }
+    public ProviderSettings Gemini { get; set; } = new() { Model = "gemini-2.5-flash" };
+    public ProviderSettings OpenAI { get; set; } = new();
+    public ProviderSettings Custom { get; set; } = new();
+}
+
+internal sealed class ProviderSettings
+{
+    public string? BaseUrl { get; set; }
+    public string? ApiKey { get; set; }
+    public string? Model { get; set; }
 }
