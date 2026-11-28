@@ -58,6 +58,11 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
+                    <Label Text="Gemini JSON" FontAttributes="Bold" />
+                    <Editor Text="{Binding GeminiResultJson}"
+                            IsReadOnly="True"
+                            AutoSize="TextChanges"
+                            MaximumHeightRequest="240" />
                 </VerticalStackLayout>
             </Border>
 
@@ -106,6 +111,17 @@
             </VerticalStackLayout>
 
             <Button Text="Create Cards" Command="{Binding CreateCardsCommand}" />
+            <Button Text="Fill with Gemini"
+                    Command="{Binding EnrichCardsCommand}"
+                    IsEnabled="{Binding CanEnrich}" />
+            <Button Text="Cancel"
+                    Command="{Binding CancelGeminiCommand}"
+                    IsVisible="{Binding IsEnriching}" />
+            <HorizontalStackLayout Spacing="8">
+                <ActivityIndicator IsRunning="{Binding IsEnriching}"
+                                   IsVisible="{Binding IsEnriching}" />
+                <Label Text="{Binding GeminiStatus}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

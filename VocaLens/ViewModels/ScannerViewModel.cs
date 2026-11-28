@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -14,6 +15,12 @@ internal class ScannerViewModel : BaseViewModel
     private ImageSource? _selectedImage;
     private bool _areCardsVisible;
     private bool _isPhraseMode;
+    private bool _isEnriching;
+    private string _geminiStatus = "Create cards, then fill them with Gemini.";
+    private string _geminiResultJson = string.Empty;
+    private CancellationTokenSource? _geminiCancellation;
+    private bool _cancelledByUser;
+    private static readonly HttpClient GeminiClient = new() { Timeout = TimeSpan.FromSeconds(45) };
 
     public ScannerViewModel() // Sets up commands
     {
@@ -25,6 +32,8 @@ internal class ScannerViewModel : BaseViewModel
         RemoveSelectionCommand = new RelayCommand(RemoveSelection);
         CreateCardsCommand = new RelayCommand(CreateCards);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
+        EnrichCardsCommand = new RelayCommand(EnrichCards);
+        CancelGeminiCommand = new RelayCommand(CancelGemini);
     }
 
     public ICommand SelectImageCommand { get; }
@@ -35,6 +44,8 @@ internal class ScannerViewModel : BaseViewModel
     public ICommand RemoveSelectionCommand { get; }
     public ICommand CreateCardsCommand { get; }
     public ICommand ToggleCardsCommand { get; }
+    public ICommand EnrichCardsCommand { get; }
+    public ICommand CancelGeminiCommand { get; }
 
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
@@ -46,6 +57,38 @@ internal class ScannerViewModel : BaseViewModel
             WriteIndented = true,
             Converters = { new JsonStringEnumConverter() }
         });
+    public bool IsEnriching
+    {
+        get => _isEnriching;
+        set
+        {
+            if (_isEnriching == value) return;
+            _isEnriching = value;
+            OnPropertyChanged(nameof(IsEnriching));
+            OnPropertyChanged(nameof(CanEnrich));
+        }
+    }
+    public bool CanEnrich => !IsEnriching;
+    public string GeminiStatus
+    {
+        get => _geminiStatus;
+        set
+        {
+            if (_geminiStatus == value) return;
+            _geminiStatus = value;
+            OnPropertyChanged(nameof(GeminiStatus));
+        }
+    }
+    public string GeminiResultJson
+    {
+        get => _geminiResultJson;
+        set
+        {
+            if (_geminiResultJson == value) return;
+            _geminiResultJson = value;
+            OnPropertyChanged(nameof(GeminiResultJson));
+        }
+    }
 
     public string ExtractedText
     {
@@ -110,6 +153,7 @@ internal class ScannerViewModel : BaseViewModel
         Words.Clear();
         SelectionBasket.Clear();
         CardDrafts.Clear();
+        GeminiResultJson = string.Empty;
         AreCardsVisible = false;
 
         int index = 0;
@@ -232,6 +276,211 @@ internal class ScannerViewModel : BaseViewModel
     private void ToggleCards() // Shows or hides cards
     {
         AreCardsVisible = !AreCardsVisible;
+    }
+
+    private async Task EnrichCards() // Fills cards with Gemini
+    {
+        if (IsEnriching) return;
+        if (CardDrafts.Count == 0)
+        {
+            GeminiStatus = "Create cards before using Gemini.";
+            return;
+        }
+
+        string? apiKey = ReadApiKey();
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            GeminiStatus = "Add the key to gemini.local.json or set GEMINI_API_KEY.";
+            return;
+        }
+
+        IsEnriching = true;
+        _cancelledByUser = false;
+        GeminiStatus = "Filling cards with Gemini...";
+        try
+        {
+            using var request = BuildGeminiRequest(apiKey);
+            _geminiCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            using HttpResponseMessage response = await GeminiClient.SendAsync(request, _geminiCancellation.Token);
+            string responseText = await response.Content.ReadAsStringAsync(_geminiCancellation.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException($"Gemini request failed ({(int)response.StatusCode}).");
+            }
+
+            string json = ReadGeminiText(responseText);
+            MergeGeminiResponse(json);
+            GeminiResultJson = json;
+            GeminiStatus = $"{CardDrafts.Count} cards updated.";
+            AreCardsVisible = true;
+        }
+        catch (OperationCanceledException)
+        {
+            GeminiStatus = _cancelledByUser ? "Gemini request cancelled." : "Gemini request timed out.";
+        }
+        catch (Exception exception)
+        {
+            GeminiStatus = exception.Message;
+        }
+        finally
+        {
+            _geminiCancellation?.Dispose();
+            _geminiCancellation = null;
+            IsEnriching = false;
+        }
+    }
+
+    private void CancelGemini() // Cancels the Gemini request
+    {
+        if (!IsEnriching) return;
+        _cancelledByUser = true;
+        _geminiCancellation?.Cancel();
+    }
+
+    private static string? ReadApiKey() // Reads local Gemini settings
+    {
+        string[] paths =
+        {
+            Path.Combine(AppContext.BaseDirectory, "gemini.local.json"),
+            Path.Combine(Environment.CurrentDirectory, "gemini.local.json"),
+            Path.Combine(FileSystem.AppDataDirectory, "gemini.local.json")
+        };
+        foreach (string path in paths.Distinct())
+        {
+            if (!File.Exists(path)) continue;
+            try
+            {
+                GeminiSettings? settings = JsonSerializer.Deserialize<GeminiSettings>(File.ReadAllText(path), JsonOptions());
+                if (!string.IsNullOrWhiteSpace(settings?.ApiKey)) return settings.ApiKey.Trim();
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        return Environment.GetEnvironmentVariable("GEMINI_API_KEY")
+            ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+    }
+
+    private HttpRequestMessage BuildGeminiRequest(string apiKey) // Builds one Gemini request
+    {
+        var input = new
+        {
+            sourceLanguage = "de",
+            targetLanguage = "fa",
+            context = string.IsNullOrWhiteSpace(ExtractedText) ? null : ExtractedText,
+            cards = CardDrafts.Select(card => new { card.Id, card.OriginalText, card.CardType })
+        };
+        string prompt = "Fill the linguistic fields for every card. Keep id, originalText, and cardType unchanged. " +
+            "Definition must be German and translation must be Persian. Return every card exactly once. Input:\n" +
+            JsonSerializer.Serialize(input, JsonOptions());
+        var body = new
+        {
+            contents = new[] { new { parts = new[] { new { text = prompt } } } },
+            generationConfig = new
+            {
+                responseMimeType = "application/json",
+                responseJsonSchema = GeminiSchema()
+            }
+        };
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+        request.Headers.Add("x-goog-api-key", apiKey);
+        request.Content = JsonContent.Create(body, options: JsonOptions());
+        return request;
+    }
+
+    private static object GeminiSchema() // Defines the Gemini output
+    {
+        object text = new { type = "string" };
+        object optionalText = new { type = new[] { "string", "null" } };
+        object list = new { type = "array", items = text };
+        return new
+        {
+            type = "object",
+            properties = new
+            {
+                cards = new
+                {
+                    type = "array",
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            id = text, originalText = text, correctedText = optionalText, lemma = optionalText,
+                            cardType = new { type = "string", @enum = new[] { "Word", "Phrase" } },
+                            partOfSpeech = optionalText, translation = optionalText, definition = optionalText,
+                            colloquialMeaning = optionalText, synonyms = list, antonyms = list, examples = list,
+                            article = optionalText, plural = optionalText, partizipII = optionalText,
+                            praeteritum = optionalText, auxiliaryVerb = optionalText, prepositions = list,
+                            languageLevel = optionalText, grammarNotes = optionalText
+                        },
+                        required = new[] { "id", "originalText", "correctedText", "lemma", "cardType", "partOfSpeech", "translation", "definition", "colloquialMeaning", "synonyms", "antonyms", "examples", "article", "plural", "partizipII", "praeteritum", "auxiliaryVerb", "prepositions", "languageLevel", "grammarNotes" }
+                    }
+                }
+            },
+            required = new[] { "cards" }
+        };
+    }
+
+    private static string ReadGeminiText(string responseJson) // Reads structured output
+    {
+        using JsonDocument document = JsonDocument.Parse(responseJson);
+        if (!document.RootElement.TryGetProperty("candidates", out JsonElement candidates) || candidates.GetArrayLength() == 0)
+        {
+            throw new InvalidOperationException("Gemini returned no result.");
+        }
+
+        JsonElement parts = candidates[0].GetProperty("content").GetProperty("parts");
+        if (parts.GetArrayLength() == 0 || !parts[0].TryGetProperty("text", out JsonElement text))
+        {
+            throw new InvalidOperationException("Gemini returned an empty result.");
+        }
+        return text.GetString() ?? throw new InvalidOperationException("Gemini returned an empty result.");
+    }
+
+    internal void MergeGeminiResponse(string json) // Validates and merges Gemini cards
+    {
+        GeminiCardResponse? result;
+        try
+        {
+            result = JsonSerializer.Deserialize<GeminiCardResponse>(json, JsonOptions());
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("Gemini returned invalid JSON.", exception);
+        }
+
+        if (result?.Cards == null) throw new InvalidOperationException("Gemini returned no cards.");
+        if (result.Cards.GroupBy(card => card.Id).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("Gemini returned duplicate card IDs.");
+
+        Dictionary<Guid, GeminiCard> returned = result.Cards.ToDictionary(card => card.Id);
+        if (returned.Count != CardDrafts.Count || CardDrafts.Any(card => !returned.ContainsKey(card.Id)))
+            throw new InvalidOperationException("Gemini did not return every card.");
+
+        foreach (CardDraft card in CardDrafts)
+        {
+            GeminiCard value = returned[card.Id];
+            if (value.CardType != card.CardType) throw new InvalidOperationException("Gemini changed a card type.");
+            if (value.OriginalText != card.OriginalText) throw new InvalidOperationException("Gemini changed original text.");
+        }
+
+        foreach (CardDraft card in CardDrafts)
+        {
+            card.Apply(returned[card.Id]);
+        }
+        OnPropertyChanged(nameof(CardsJson));
+    }
+
+    private static JsonSerializerOptions JsonOptions() // Sets JSON naming
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
     }
 }
 
@@ -361,7 +610,7 @@ internal sealed class SelectionItem
     }
 }
 
-internal sealed class CardDraft
+internal sealed class CardDraft : INotifyPropertyChanged
 {
     private CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
     {
@@ -442,6 +691,7 @@ internal sealed class CardDraft
     public string CategoriesDisplay => Show(Categories);
     [JsonIgnore]
     public string TagsDisplay => Show(Tags);
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public static CardDraft FromWord(WordToken word) // Creates a word draft
     {
@@ -451,6 +701,31 @@ internal sealed class CardDraft
     public static CardDraft FromPhrase(SelectedPhrase phrase) // Creates a phrase draft
     {
         return new CardDraft(CardType.Phrase, phrase.Text, phrase.Words.Select(word => word.Index).ToArray());
+    }
+
+    public void Apply(GeminiCard value) // Applies Gemini fields
+    {
+        CorrectedText = value.CorrectedText;
+        Lemma = value.Lemma;
+        PartOfSpeech = value.PartOfSpeech;
+        Translation = value.Translation;
+        Definition = value.Definition;
+        ColloquialMeaning = value.ColloquialMeaning;
+        Synonyms = value.Synonyms ?? new();
+        Antonyms = value.Antonyms ?? new();
+        Examples = value.Examples ?? new();
+        Article = value.Article;
+        Plural = value.Plural;
+        PartizipII = value.PartizipII;
+        Praeteritum = value.Praeteritum;
+        AuxiliaryVerb = value.AuxiliaryVerb;
+        Prepositions = value.Prepositions ?? new();
+        LanguageLevel = value.LanguageLevel;
+        GrammarNotes = value.GrammarNotes;
+        foreach (PropertyDescriptor property in TypeDescriptor.GetProperties(this))
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property.Name));
+        }
     }
 
     private static string Show(string? value) // Formats an empty value
@@ -469,4 +744,38 @@ internal enum CardType
 {
     Word,
     Phrase
+}
+
+internal sealed class GeminiCardResponse
+{
+    public List<GeminiCard> Cards { get; set; } = new();
+}
+
+internal sealed class GeminiCard
+{
+    public Guid Id { get; set; }
+    public string OriginalText { get; set; } = string.Empty;
+    public string? CorrectedText { get; set; }
+    public string? Lemma { get; set; }
+    public CardType CardType { get; set; }
+    public string? PartOfSpeech { get; set; }
+    public string? Translation { get; set; }
+    public string? Definition { get; set; }
+    public string? ColloquialMeaning { get; set; }
+    public List<string>? Synonyms { get; set; }
+    public List<string>? Antonyms { get; set; }
+    public List<string>? Examples { get; set; }
+    public string? Article { get; set; }
+    public string? Plural { get; set; }
+    public string? PartizipII { get; set; }
+    public string? Praeteritum { get; set; }
+    public string? AuxiliaryVerb { get; set; }
+    public List<string>? Prepositions { get; set; }
+    public string? LanguageLevel { get; set; }
+    public string? GrammarNotes { get; set; }
+}
+
+internal sealed class GeminiSettings
+{
+    public string? ApiKey { get; set; }
 }

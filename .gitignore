@@ -21,6 +21,8 @@ TestResults/
 !.env.example
 secrets.json
 appsettings.*.local.json
+gemini.local.json
+**/gemini.local.json
 *.pfx
 *.p12
 *.pem
