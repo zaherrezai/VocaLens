@@ -5,36 +5,55 @@
              Title="ScannerView">
     <ScrollView>
         <VerticalStackLayout Padding="12" Spacing="12">
-            <Label Text="your image will apear here !"
-                   HorizontalOptions="Center" />
-
-            <Image Source="{Binding SelectedImage}"
-                   HeightRequest="260"
-                   WidthRequest="400"
-                   Aspect="AspectFit" />
+            <Label Text="your image will apear here !" HorizontalOptions="Center" />
+            <Image Source="{Binding SelectedImage}" HeightRequest="260" WidthRequest="400" Aspect="AspectFit" />
             <Button Text="Select Image" Command="{Binding SelectImageCommand}" />
             <Button Text="Cards" Command="{Binding ToggleCardsCommand}" />
 
-            <Border Stroke="#D0D0D0"
-                    StrokeThickness="1"
-                    Padding="10"
-                    IsVisible="{Binding AreCardsVisible}">
+            <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10" IsVisible="{Binding AreCardsVisible}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Cards" FontAttributes="Bold" FontSize="18" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding CardDrafts}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate>
                                 <Border Stroke="#E0E0E0" StrokeThickness="1" Padding="8" Margin="0,3">
-                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10">
-                                        <Label Text="Type" FontAttributes="Bold" />
-                                        <Label Grid.Column="1" Text="{Binding SourceType}" />
-                                        <Label Grid.Row="1" Text="Original" FontAttributes="Bold" />
-                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding OriginalText}" />
-                                        <Label Grid.Row="2" Text="Display" FontAttributes="Bold" />
-                                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding DisplayText}" />
-                                        <Label Grid.Row="3" Text="Token indexes" FontAttributes="Bold" />
-                                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding WordIndexesText}" />
-                                    </Grid>
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="{Binding DisplayText}" FontAttributes="Bold" FontSize="16" />
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowSpacing="2">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Label Text="Id" FontAttributes="Bold"/><Label Grid.Column="1" Text="{Binding Id}"/>
+                                            <Label Grid.Row="1" Text="Type" FontAttributes="Bold"/><Label Grid.Row="1" Grid.Column="1" Text="{Binding CardType}"/>
+                                            <Label Grid.Row="2" Text="Original" FontAttributes="Bold"/><Label Grid.Row="2" Grid.Column="1" Text="{Binding OriginalText}"/>
+                                            <Label Grid.Row="3" Text="Corrected" FontAttributes="Bold"/><Label Grid.Row="3" Grid.Column="1" Text="{Binding CorrectedTextDisplay}"/>
+                                            <Label Grid.Row="4" Text="Lemma" FontAttributes="Bold"/><Label Grid.Row="4" Grid.Column="1" Text="{Binding LemmaDisplay}"/>
+                                            <Label Grid.Row="5" Text="Part of speech" FontAttributes="Bold"/><Label Grid.Row="5" Grid.Column="1" Text="{Binding PartOfSpeechDisplay}"/>
+                                            <Label Grid.Row="6" Text="Translation" FontAttributes="Bold"/><Label Grid.Row="6" Grid.Column="1" Text="{Binding TranslationDisplay}"/>
+                                            <Label Grid.Row="7" Text="Definition" FontAttributes="Bold"/><Label Grid.Row="7" Grid.Column="1" Text="{Binding DefinitionDisplay}"/>
+                                            <Label Grid.Row="8" Text="Colloquial" FontAttributes="Bold"/><Label Grid.Row="8" Grid.Column="1" Text="{Binding ColloquialMeaningDisplay}"/>
+                                            <Label Grid.Row="9" Text="Synonyms" FontAttributes="Bold"/><Label Grid.Row="9" Grid.Column="1" Text="{Binding SynonymsDisplay}"/>
+                                            <Label Grid.Row="10" Text="Antonyms" FontAttributes="Bold"/><Label Grid.Row="10" Grid.Column="1" Text="{Binding AntonymsDisplay}"/>
+                                            <Label Grid.Row="11" Text="Examples" FontAttributes="Bold"/><Label Grid.Row="11" Grid.Column="1" Text="{Binding ExamplesDisplay}"/>
+                                            <Label Grid.Row="12" Text="Article / Plural" FontAttributes="Bold"/><Label Grid.Row="12" Grid.Column="1"><Label.FormattedText><FormattedString><Span Text="{Binding ArticleDisplay}"/><Span Text=" / "/><Span Text="{Binding PluralDisplay}"/></FormattedString></Label.FormattedText></Label>
+                                            <Label Grid.Row="13" Text="Partizip II" FontAttributes="Bold"/><Label Grid.Row="13" Grid.Column="1" Text="{Binding PartizipIIDisplay}"/>
+                                            <Label Grid.Row="14" Text="Präteritum" FontAttributes="Bold"/><Label Grid.Row="14" Grid.Column="1" Text="{Binding PraeteritumDisplay}"/>
+                                            <Label Grid.Row="15" Text="Auxiliary" FontAttributes="Bold"/><Label Grid.Row="15" Grid.Column="1" Text="{Binding AuxiliaryVerbDisplay}"/>
+                                            <Label Grid.Row="16" Text="Prepositions" FontAttributes="Bold"/><Label Grid.Row="16" Grid.Column="1" Text="{Binding PrepositionsDisplay}"/>
+                                            <Label Grid.Row="17" Text="Level" FontAttributes="Bold"/><Label Grid.Row="17" Grid.Column="1" Text="{Binding LanguageLevelDisplay}"/>
+                                            <Label Grid.Row="18" Text="Grammar" FontAttributes="Bold"/><Label Grid.Row="18" Grid.Column="1" Text="{Binding GrammarNotesDisplay}"/>
+                                            <Label Grid.Row="19" Text="Difficulty" FontAttributes="Bold"/><Label Grid.Row="19" Grid.Column="1" Text="{Binding DifficultyDisplay}"/>
+                                            <Label Grid.Row="20" Text="Favorite" FontAttributes="Bold"/><Label Grid.Row="20" Grid.Column="1" Text="{Binding IsFavorite}"/>
+                                            <Label Grid.Row="21" Text="Categories / Tags" FontAttributes="Bold"/><Label Grid.Row="21" Grid.Column="1"><Label.FormattedText><FormattedString><Span Text="{Binding CategoriesDisplay}"/><Span Text=" / "/><Span Text="{Binding TagsDisplay}"/></FormattedString></Label.FormattedText></Label>
+                                            <Label Grid.Row="22" Text="Token indexes" FontAttributes="Bold"/><Label Grid.Row="22" Grid.Column="1" Text="{Binding WordIndexesText}"/>
+                                            <Label Grid.Row="23" Text="Created" FontAttributes="Bold"/><Label Grid.Row="23" Grid.Column="1" Text="{Binding CreatedAt}"/>
+                                        </Grid>
+                                    </VerticalStackLayout>
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
@@ -42,89 +61,49 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Word Selection" Command="{Binding SelectWordModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+                <Button Grid.Column="1" Text="Phrase Selection" Command="{Binding SelectPhraseModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+            </Grid>
+
             <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Word Selection" FontAttributes="Bold" FontSize="18" />
-                    <FlexLayout Direction="Row"
-                                Wrap="Wrap"
-                                BindableLayout.ItemsSource="{Binding Words}">
+                    <FlexLayout Direction="Row" Wrap="Wrap" BindableLayout.ItemsSource="{Binding Words}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate>
-                                <Button Text="{Binding Text}"
-                                        Margin="3"
-                                        Padding="8"
-                                        Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.ToggleWordCommand}"
+                                <Button Text="{Binding Text}" Margin="3" Padding="8"
+                                        Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.ToggleTokenCommand}"
                                         CommandParameter="{Binding .}">
                                     <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsWordSelected}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="#512BD4" />
-                                            <Setter Property="TextColor" Value="White" />
-                                        </DataTrigger>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsAdded}" Value="True"><Setter Property="BackgroundColor" Value="#6C757D"/><Setter Property="TextColor" Value="White"/></DataTrigger>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True"><Setter Property="BackgroundColor" Value="#00897B"/><Setter Property="TextColor" Value="White"/></DataTrigger>
                                     </Button.Triggers>
                                 </Button>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </FlexLayout>
-                    <Button Text="Add" Command="{Binding AddWordsCommand}" />
-
-                    <Label Text="Word Basket" FontAttributes="Bold" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding WordBasket}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Grid ColumnDefinitions="*,Auto" Padding="4">
-                                    <Label Text="{Binding Text}" VerticalOptions="Center" />
-                                    <Button Grid.Column="1"
-                                            Text="Remove"
-                                            Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveWordCommand}"
-                                            CommandParameter="{Binding .}" />
-                                </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
+                    <Button Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
                 </VerticalStackLayout>
             </Border>
 
-            <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Phrase Selection" FontAttributes="Bold" FontSize="18" />
-                    <FlexLayout Direction="Row"
-                                Wrap="Wrap"
-                                BindableLayout.ItemsSource="{Binding Words}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Button Text="{Binding Text}"
-                                        Margin="3"
-                                        Padding="8"
-                                        Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.TogglePhraseWordCommand}"
-                                        CommandParameter="{Binding .}">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsPhraseSelected}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="#00897B" />
-                                            <Setter Property="TextColor" Value="White" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </FlexLayout>
-                    <Button Text="Add Phrase" Command="{Binding AddPhraseCommand}" />
-
-                    <Label Text="Phrase Basket" FontAttributes="Bold" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding PhraseBasket}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Grid ColumnDefinitions="*,Auto" Padding="4">
-                                    <Label Text="{Binding Text}" VerticalOptions="Center" />
-                                    <Button Grid.Column="1"
-                                            Text="Remove"
-                                            Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemovePhraseCommand}"
-                                            CommandParameter="{Binding .}" />
-                                </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
+            <Label Text="Selection Basket" FontAttributes="Bold" FontSize="18" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
+                            <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
+                            <Button Grid.Column="2" Text="Remove"
+                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
 
             <Button Text="Create Cards" Command="{Binding CreateCardsCommand}" />
         </VerticalStackLayout>

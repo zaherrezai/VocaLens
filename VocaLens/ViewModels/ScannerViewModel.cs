@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
 using Tesseract;
@@ -11,34 +13,39 @@ internal class ScannerViewModel : BaseViewModel
     private string _extractedText = string.Empty;
     private ImageSource? _selectedImage;
     private bool _areCardsVisible;
+    private bool _isPhraseMode;
 
     public ScannerViewModel() // Sets up commands
     {
         SelectImageCommand = new RelayCommand(SelectImage);
-        ToggleWordCommand = new RelayCommand(ToggleWord);
-        TogglePhraseWordCommand = new RelayCommand(TogglePhraseWord);
-        AddWordsCommand = new RelayCommand(AddWords);
-        AddPhraseCommand = new RelayCommand(AddPhrase);
-        RemoveWordCommand = new RelayCommand(RemoveWord);
-        RemovePhraseCommand = new RelayCommand(RemovePhrase);
+        SelectWordModeCommand = new RelayCommand(SelectWordMode);
+        SelectPhraseModeCommand = new RelayCommand(SelectPhraseMode);
+        ToggleTokenCommand = new RelayCommand(ToggleToken);
+        AddSelectionCommand = new RelayCommand(AddSelection);
+        RemoveSelectionCommand = new RelayCommand(RemoveSelection);
         CreateCardsCommand = new RelayCommand(CreateCards);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
     }
 
     public ICommand SelectImageCommand { get; }
-    public ICommand ToggleWordCommand { get; }
-    public ICommand TogglePhraseWordCommand { get; }
-    public ICommand AddWordsCommand { get; }
-    public ICommand AddPhraseCommand { get; }
-    public ICommand RemoveWordCommand { get; }
-    public ICommand RemovePhraseCommand { get; }
+    public ICommand SelectWordModeCommand { get; }
+    public ICommand SelectPhraseModeCommand { get; }
+    public ICommand ToggleTokenCommand { get; }
+    public ICommand AddSelectionCommand { get; }
+    public ICommand RemoveSelectionCommand { get; }
     public ICommand CreateCardsCommand { get; }
     public ICommand ToggleCardsCommand { get; }
 
     public ObservableCollection<WordToken> Words { get; } = new();
-    public ObservableCollection<WordToken> WordBasket { get; } = new();
-    public ObservableCollection<SelectedPhrase> PhraseBasket { get; } = new();
+    public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
+    public string CardsJson => JsonSerializer.Serialize(
+        CardDrafts,
+        new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() }
+        });
 
     public string ExtractedText
     {
@@ -71,6 +78,10 @@ internal class ScannerViewModel : BaseViewModel
         }
     }
 
+    public bool IsWordMode => !_isPhraseMode;
+    public bool IsPhraseMode => _isPhraseMode;
+    public string AddButtonText => _isPhraseMode ? "Add Phrase" : "Add Words";
+
     public async Task SelectImage() // Reads text from an image
     {
         FileResult? file = await FilePicker.Default.PickAsync();
@@ -97,8 +108,7 @@ internal class ScannerViewModel : BaseViewModel
     internal void LoadWords(string text) // Creates words in text order
     {
         Words.Clear();
-        WordBasket.Clear();
-        PhraseBasket.Clear();
+        SelectionBasket.Clear();
         CardDrafts.Clear();
         AreCardsVisible = false;
 
@@ -109,82 +119,114 @@ internal class ScannerViewModel : BaseViewModel
         }
     }
 
-    private static void ToggleWord(object? value) // Toggles a word choice
+    private void SelectWordMode() // Opens word selection
     {
-        if (value is WordToken word)
+        SetMode(false);
+    }
+
+    private void SelectPhraseMode() // Opens phrase selection
+    {
+        SetMode(true);
+    }
+
+    private void SetMode(bool phraseMode) // Changes selection mode
+    {
+        if (_isPhraseMode == phraseMode) return;
+        _isPhraseMode = phraseMode;
+        OnPropertyChanged(nameof(IsWordMode));
+        OnPropertyChanged(nameof(IsPhraseMode));
+        OnPropertyChanged(nameof(AddButtonText));
+
+        foreach (WordToken word in Words)
+        {
+            word.IsPhraseMode = phraseMode;
+        }
+    }
+
+    private void ToggleToken(object? value) // Toggles the current choice
+    {
+        if (value is not WordToken word) return;
+
+        if (_isPhraseMode)
+        {
+            word.IsPhraseSelected = !word.IsPhraseSelected;
+        }
+        else if (!word.IsInWordBasket)
         {
             word.IsWordSelected = !word.IsWordSelected;
         }
     }
 
-    private static void TogglePhraseWord(object? value) // Toggles a phrase choice
+    private void AddSelection() // Adds the current choice
     {
-        if (value is WordToken word)
+        if (_isPhraseMode)
         {
-            word.IsPhraseSelected = !word.IsPhraseSelected;
+            AddPhrase();
+        }
+        else
+        {
+            AddWords();
         }
     }
 
-    private void AddWords() // Adds words to the basket
+    private void AddWords() // Adds separate words
     {
         foreach (WordToken word in Words.Where(word => word.IsWordSelected).OrderBy(word => word.Index))
         {
-            if (!WordBasket.Contains(word))
-            {
-                WordBasket.Add(word);
-            }
+            SelectionBasket.Add(SelectionItem.FromWord(word));
+            word.IsInWordBasket = true;
             word.IsWordSelected = false;
         }
     }
 
-    private void AddPhrase() // Adds one phrase to the basket
+    private void AddPhrase() // Adds one phrase
     {
         WordToken[] words = Words
             .Where(word => word.IsPhraseSelected)
             .OrderBy(word => word.Index)
             .ToArray();
 
-        if (words.Length > 1)
+        if (words.Length <= 1) return;
+
+        SelectionBasket.Add(SelectionItem.FromPhrase(new SelectedPhrase(words)));
+        foreach (WordToken word in words)
         {
-            PhraseBasket.Add(new SelectedPhrase(words));
-            foreach (WordToken word in words)
+            word.IsInPhraseBasket = true;
+            word.IsPhraseSelected = false;
+        }
+    }
+
+    private void RemoveSelection(object? value) // Removes a basket item
+    {
+        if (value is not SelectionItem item) return;
+
+        SelectionBasket.Remove(item);
+        if (item.Word != null)
+        {
+            item.Word.IsInWordBasket = false;
+        }
+
+        if (item.Phrase != null)
+        {
+            foreach (WordToken word in item.Phrase.Words)
             {
-                word.IsPhraseSelected = false;
+                word.IsInPhraseBasket = SelectionBasket.Any(entry => entry.Phrase?.Words.Contains(word) == true);
             }
         }
     }
 
-    private void RemoveWord(object? value) // Removes a word from the basket
-    {
-        if (value is WordToken word)
-        {
-            WordBasket.Remove(word);
-        }
-    }
-
-    private void RemovePhrase(object? value) // Removes a phrase from the basket
-    {
-        if (value is SelectedPhrase phrase)
-        {
-            PhraseBasket.Remove(phrase);
-        }
-    }
-
-    private void CreateCards() // Creates drafts from both baskets
+    private void CreateCards() // Creates drafts from the basket
     {
         CardDrafts.Clear();
-
-        foreach (WordToken word in WordBasket)
+        foreach (SelectionItem item in SelectionBasket)
         {
-            CardDrafts.Add(CardDraft.FromWord(word));
-        }
-
-        foreach (SelectedPhrase phrase in PhraseBasket)
-        {
-            CardDrafts.Add(CardDraft.FromPhrase(phrase));
+            CardDrafts.Add(item.Word != null
+                ? CardDraft.FromWord(item.Word)
+                : CardDraft.FromPhrase(item.Phrase!));
         }
 
         AreCardsVisible = true;
+        OnPropertyChanged(nameof(CardsJson));
     }
 
     private void ToggleCards() // Shows or hides cards
@@ -197,6 +239,9 @@ internal sealed class WordToken : INotifyPropertyChanged
 {
     private bool _isWordSelected;
     private bool _isPhraseSelected;
+    private bool _isInWordBasket;
+    private bool _isInPhraseBasket;
+    private bool _isPhraseMode;
 
     public WordToken(string text, int index, int start, int length) // Stores one word occurrence
     {
@@ -210,6 +255,19 @@ internal sealed class WordToken : INotifyPropertyChanged
     public int Index { get; }
     public int Start { get; }
     public int Length { get; }
+    public bool IsSelected => _isPhraseMode ? IsPhraseSelected : IsWordSelected;
+    public bool IsAdded => _isPhraseMode ? IsInPhraseBasket : IsInWordBasket;
+
+    public bool IsPhraseMode
+    {
+        get => _isPhraseMode;
+        set
+        {
+            if (_isPhraseMode == value) return;
+            _isPhraseMode = value;
+            Changed(nameof(IsPhraseMode), nameof(IsSelected), nameof(IsAdded));
+        }
+    }
 
     public bool IsWordSelected
     {
@@ -218,7 +276,7 @@ internal sealed class WordToken : INotifyPropertyChanged
         {
             if (_isWordSelected == value) return;
             _isWordSelected = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWordSelected)));
+            Changed(nameof(IsWordSelected), nameof(IsSelected));
         }
     }
 
@@ -229,11 +287,41 @@ internal sealed class WordToken : INotifyPropertyChanged
         {
             if (_isPhraseSelected == value) return;
             _isPhraseSelected = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPhraseSelected)));
+            Changed(nameof(IsPhraseSelected), nameof(IsSelected));
+        }
+    }
+
+    public bool IsInWordBasket
+    {
+        get => _isInWordBasket;
+        set
+        {
+            if (_isInWordBasket == value) return;
+            _isInWordBasket = value;
+            Changed(nameof(IsInWordBasket), nameof(IsAdded));
+        }
+    }
+
+    public bool IsInPhraseBasket
+    {
+        get => _isInPhraseBasket;
+        set
+        {
+            if (_isInPhraseBasket == value) return;
+            _isInPhraseBasket = value;
+            Changed(nameof(IsInPhraseBasket), nameof(IsAdded));
         }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void Changed(params string[] names) // Updates token styles
+    {
+        foreach (string name in names)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
 }
 
 internal sealed class SelectedPhrase
@@ -247,29 +335,138 @@ internal sealed class SelectedPhrase
     public string Text => string.Join(" ", Words.Select(word => word.Text));
 }
 
-internal sealed class CardDraft
+internal sealed class SelectionItem
 {
-    private CardDraft(string sourceType, string originalText, string displayText, IReadOnlyList<int> wordIndexes) // Stores a card draft
+    private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase) // Stores one basket item
     {
-        SourceType = sourceType;
-        OriginalText = originalText;
-        DisplayText = displayText;
-        WordIndexes = wordIndexes;
+        CardType = cardType;
+        Text = text;
+        Word = word;
+        Phrase = phrase;
     }
 
-    public string SourceType { get; }
+    public CardType CardType { get; }
+    public string Text { get; }
+    public WordToken? Word { get; }
+    public SelectedPhrase? Phrase { get; }
+
+    public static SelectionItem FromWord(WordToken word) // Creates a word item
+    {
+        return new SelectionItem(CardType.Word, word.Text, word, null);
+    }
+
+    public static SelectionItem FromPhrase(SelectedPhrase phrase) // Creates a phrase item
+    {
+        return new SelectionItem(CardType.Phrase, phrase.Text, null, phrase);
+    }
+}
+
+internal sealed class CardDraft
+{
+    private CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
+    {
+        Id = Guid.NewGuid();
+        CardType = cardType;
+        OriginalText = originalText;
+        WordIndexes = wordIndexes;
+        CreatedAt = DateTimeOffset.UtcNow;
+    }
+
+    public Guid Id { get; }
     public string OriginalText { get; }
-    public string DisplayText { get; }
+    public string? CorrectedText { get; set; }
+    public string? Lemma { get; set; }
+    public CardType CardType { get; }
+    public string? PartOfSpeech { get; set; }
+    public string? Translation { get; set; }
+    public string? Definition { get; set; }
+    public string? ColloquialMeaning { get; set; }
+    public List<string> Synonyms { get; set; } = new();
+    public List<string> Antonyms { get; set; } = new();
+    public List<string> Examples { get; set; } = new();
+    public string? Article { get; set; }
+    public string? Plural { get; set; }
+    public string? PartizipII { get; set; }
+    public string? Praeteritum { get; set; }
+    public string? AuxiliaryVerb { get; set; }
+    public List<string> Prepositions { get; set; } = new();
+    public string? LanguageLevel { get; set; }
+    public string? GrammarNotes { get; set; }
+    public bool IsFavorite { get; set; }
+    public int? Difficulty { get; set; }
+    public DateTimeOffset CreatedAt { get; }
+    public List<string> Categories { get; set; } = new();
+    public List<string> Tags { get; set; } = new();
     public IReadOnlyList<int> WordIndexes { get; }
+    [JsonIgnore]
+    public string DisplayText => CorrectedText ?? OriginalText;
+    [JsonIgnore]
     public string WordIndexesText => string.Join(", ", WordIndexes);
+    [JsonIgnore]
+    public string CorrectedTextDisplay => Show(CorrectedText);
+    [JsonIgnore]
+    public string LemmaDisplay => Show(Lemma);
+    [JsonIgnore]
+    public string PartOfSpeechDisplay => Show(PartOfSpeech);
+    [JsonIgnore]
+    public string TranslationDisplay => Show(Translation);
+    [JsonIgnore]
+    public string DefinitionDisplay => Show(Definition);
+    [JsonIgnore]
+    public string ColloquialMeaningDisplay => Show(ColloquialMeaning);
+    [JsonIgnore]
+    public string SynonymsDisplay => Show(Synonyms);
+    [JsonIgnore]
+    public string AntonymsDisplay => Show(Antonyms);
+    [JsonIgnore]
+    public string ExamplesDisplay => Show(Examples);
+    [JsonIgnore]
+    public string ArticleDisplay => Show(Article);
+    [JsonIgnore]
+    public string PluralDisplay => Show(Plural);
+    [JsonIgnore]
+    public string PartizipIIDisplay => Show(PartizipII);
+    [JsonIgnore]
+    public string PraeteritumDisplay => Show(Praeteritum);
+    [JsonIgnore]
+    public string AuxiliaryVerbDisplay => Show(AuxiliaryVerb);
+    [JsonIgnore]
+    public string PrepositionsDisplay => Show(Prepositions);
+    [JsonIgnore]
+    public string LanguageLevelDisplay => Show(LanguageLevel);
+    [JsonIgnore]
+    public string GrammarNotesDisplay => Show(GrammarNotes);
+    [JsonIgnore]
+    public string DifficultyDisplay => Difficulty?.ToString() ?? "Not generated";
+    [JsonIgnore]
+    public string CategoriesDisplay => Show(Categories);
+    [JsonIgnore]
+    public string TagsDisplay => Show(Tags);
 
     public static CardDraft FromWord(WordToken word) // Creates a word draft
     {
-        return new CardDraft("Word", word.Text, word.Text, new[] { word.Index });
+        return new CardDraft(CardType.Word, word.Text, new[] { word.Index });
     }
 
     public static CardDraft FromPhrase(SelectedPhrase phrase) // Creates a phrase draft
     {
-        return new CardDraft("Phrase", phrase.Text, phrase.Text, phrase.Words.Select(word => word.Index).ToArray());
+        return new CardDraft(CardType.Phrase, phrase.Text, phrase.Words.Select(word => word.Index).ToArray());
     }
+
+    private static string Show(string? value) // Formats an empty value
+    {
+        return string.IsNullOrWhiteSpace(value) ? "Not generated" : value;
+    }
+
+    private static string Show(IEnumerable<string> values) // Formats an empty list
+    {
+        string text = string.Join(", ", values);
+        return string.IsNullOrWhiteSpace(text) ? "Not generated" : text;
+    }
+}
+
+internal enum CardType
+{
+    Word,
+    Phrase
 }
