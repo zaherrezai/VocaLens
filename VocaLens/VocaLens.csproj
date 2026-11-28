@@ -75,6 +75,7 @@
 	  <Folder Include="Models\" />
 	  <Folder Include="Services\" />
 	  <None Update="gemini.example.json" CopyToOutputDirectory="PreserveNewest" />
+	  <None Update="gemini.local.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>
