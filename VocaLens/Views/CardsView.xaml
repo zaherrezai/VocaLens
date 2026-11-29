@@ -1,0 +1,32 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ x:Class="VocaLens.Views.CardsView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="720" HorizontalOptions="Fill">
+  <VerticalStackLayout Spacing="4">
+   <Grid ColumnDefinitions="*,Auto"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button Grid.Column="1" Text="Filters" Clicked="ToggleFilters"/></Grid>
+   <ScrollView x:Name="Filters" IsVisible="False" MaximumHeightRequest="220"><VerticalStackLayout Spacing="4">
+    <Picker x:Name="Period" Title="Date added" SelectedIndexChanged="FilterChanged"/>
+    <Picker x:Name="Weekday" Title="Day of the week" SelectedIndexChanged="FilterChanged"/>
+    <Entry x:Name="Include" Placeholder="Include any: adjective, phrase, tag…" TextChanged="FilterChanged"/>
+    <Entry x:Name="Exclude" Placeholder="Exclude: verb, category, tag…" TextChanged="FilterChanged"/>
+    <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="Favorites only" VerticalOptions="Center"/></HorizontalStackLayout>
+   </VerticalStackLayout></ScrollView>
+  </VerticalStackLayout>
+  <Border Grid.Row="1" Padding="20" Stroke="#9469F5" StrokeThickness="2" StrokeShape="RoundRectangle 24" BackgroundColor="{AppThemeBinding Light=#FFFEFF, Dark=#262135}">
+   <Grid><Label x:Name="Empty" Text="No matching cards" HorizontalOptions="Center" VerticalOptions="Center"/>
+    <VerticalStackLayout x:Name="Front" VerticalOptions="Center" Spacing="14">
+     <Label Text="{Binding DisplayText}" FontSize="38" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+     <Label Text="{Binding Pronunciation}" HorizontalTextAlignment="Center"/>
+     <Label x:Name="Kind" HorizontalTextAlignment="Center" TextColor="#9965ED"/>
+     <Label Text="{Binding TranslationDisplay}" FlowDirection="RightToLeft" FontSize="24" HorizontalTextAlignment="Center"/>
+    </VerticalStackLayout>
+    <ScrollView x:Name="Back"><VerticalStackLayout x:Name="Details" Spacing="8"/></ScrollView>
+   </Grid>
+  </Border>
+  <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+   <Button x:Name="Prev" Text="‹" Clicked="Previous" SemanticProperties.Description="Previous card"/>
+   <Button x:Name="Flip" Grid.Column="1" Text="Flip card" Clicked="Turn"/>
+   <Button x:Name="Heart" Grid.Column="2" Text="♡" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/>
+   <Button x:Name="Next" Grid.Column="3" Text="›" Clicked="Forward" SemanticProperties.Description="Next card"/>
+  </Grid>
+ </Grid>
+</ContentPage>

@@ -2,11 +2,20 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Name="ScannerPage"
-             Title="Scanner">
+             Title="VocaLens" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+    <ContentPage.Resources>
+        <Style TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#5530C7"/>
+            <Setter Property="TextColor" Value="White"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="12,5"/>
+        </Style>
+    </ContentPage.Resources>
     <Grid Padding="10" RowDefinitions="Auto,*,Auto" RowSpacing="8" SizeChanged="ResizeWorkspace">
         <FlexLayout Wrap="Wrap" AlignItems="Center">
             <Button Text="Open image" Command="{Binding SelectImageCommand}" />
-            <Button Text="{Binding CardDrafts.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards" />
+            <Button Text="{Binding Library.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards" />
             <Grid WidthRequest="225" ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button BackgroundColor="#475569" Text="Word" Command="{Binding SelectWordModeCommand}">
                     <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
@@ -18,7 +27,7 @@
 
 
         </FlexLayout>
-        <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0">
+        <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8">
             <ScrollView x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
                 <AbsoluteLayout x:Name="Canvas" HorizontalOptions="Start" VerticalOptions="Start">
                     <AbsoluteLayout.GestureRecognizers><PinchGestureRecognizer PinchUpdated="Pinched" /></AbsoluteLayout.GestureRecognizers>
@@ -28,17 +37,17 @@
             <Label Text="Open an image to select its words." HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
                 <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger></Label.Triggers>
             </Label>
-            <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" StrokeShape="RoundRectangle 12" Padding="10">
+            <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" Stroke="#C7B9F2" StrokeShape="RoundRectangle 18" Padding="14">
                 <ScrollView><VerticalStackLayout Spacing="8">
                     <Button x:Name="ClosePanel" Text="Close" Clicked="TogglePanel" />
-            <Label Text="Selection Basket" FontAttributes="Bold" FontSize="18" />
+            <Label Text="{Binding SelectionBasket.Count, StringFormat='Selection Basket ({0})'}" FontAttributes="Bold" FontSize="18" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
                             <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="Remove"
+                            <Button Grid.Column="2" Text="×" SemanticProperties.Description="Remove item"
                                     Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
@@ -50,7 +59,7 @@
             <Picker Title="Provider"
                     ItemsSource="{Binding Providers}"
                     SelectedItem="{Binding SelectedProvider}" />
-            <Button Text="Enrich Cards"
+            <Button Text="Send to AI"
                     Command="{Binding EnrichCardsCommand}"
                     IsEnabled="{Binding CanEnrich}" />
             <Button Text="Cancel"
@@ -62,69 +71,12 @@
                 <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
             </HorizontalStackLayout>
 
-            <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10" IsVisible="{Binding AreCardsVisible}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Cards" FontAttributes="Bold" FontSize="18" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding CardDrafts}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Border Stroke="#E0E0E0" StrokeThickness="1" Padding="16" Margin="0,4" StrokeShape="RoundRectangle 12">
-                                    <VerticalStackLayout Spacing="8">
-                                        <Label Text="{Binding DisplayText}" FontAttributes="Bold" FontSize="16" />
-                                        <Label Text="{Binding Translation, TargetNullValue='Enrich this card to see its translation.'}" FlowDirection="RightToLeft" FontSize="18" />
-                                        <Label Text="{Binding Definition}" />
-                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                                            <CheckBox x:Name="Favorite" IsChecked="{Binding IsFavorite, Mode=TwoWay}" SemanticProperties.Description="Favorite card" />
-                                            <Label Grid.Column="1" Text="Favorite" VerticalOptions="Center" />
-                                            <Label Grid.Column="2" Text="Details" VerticalOptions="Center" />
-                                            <Switch x:Name="Details" Grid.Column="3" SemanticProperties.Description="Show card details" />
-                                        </Grid>
-                                        <Grid IsVisible="{Binding Source={x:Reference Details}, Path=IsToggled}" ColumnDefinitions="Auto,*" ColumnSpacing="10" RowSpacing="2">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-                                            <Label Text="Id" FontAttributes="Bold"/><Label Grid.Column="1" Text="{Binding Id}"/>
-                                            <Label Grid.Row="1" Text="Type" FontAttributes="Bold"/><Label Grid.Row="1" Grid.Column="1" Text="{Binding CardType}"/>
-                                            <Label Grid.Row="2" Text="Original" FontAttributes="Bold"/><Label Grid.Row="2" Grid.Column="1" Text="{Binding OriginalText}"/>
-                                            <Label Grid.Row="3" Text="Corrected" FontAttributes="Bold"/><Label Grid.Row="3" Grid.Column="1" Text="{Binding CorrectedTextDisplay}"/>
-                                            <Label Grid.Row="4" Text="Lemma" FontAttributes="Bold"/><Label Grid.Row="4" Grid.Column="1" Text="{Binding LemmaDisplay}"/>
-                                            <Label Grid.Row="5" Text="Part of speech" FontAttributes="Bold"/><Label Grid.Row="5" Grid.Column="1" Text="{Binding PartOfSpeechDisplay}"/>
-                                            <Label Grid.Row="6" Text="Translation" FontAttributes="Bold"/><Label Grid.Row="6" Grid.Column="1" Text="{Binding TranslationDisplay}"/>
-                                            <Label Grid.Row="7" Text="Definition" FontAttributes="Bold"/><Label Grid.Row="7" Grid.Column="1" Text="{Binding DefinitionDisplay}"/>
-                                            <Label Grid.Row="8" Text="Colloquial" FontAttributes="Bold"/><Label Grid.Row="8" Grid.Column="1" Text="{Binding ColloquialMeaningDisplay}"/>
-                                            <Label Grid.Row="9" Text="Synonyms" FontAttributes="Bold"/><Label Grid.Row="9" Grid.Column="1" Text="{Binding SynonymsDisplay}"/>
-                                            <Label Grid.Row="10" Text="Antonyms" FontAttributes="Bold"/><Label Grid.Row="10" Grid.Column="1" Text="{Binding AntonymsDisplay}"/>
-                                            <Label Grid.Row="11" Text="Examples" FontAttributes="Bold"/><Label Grid.Row="11" Grid.Column="1" Text="{Binding ExamplesDisplay}"/>
-                                            <Label Grid.Row="12" Text="Article / Plural" FontAttributes="Bold"/><Label Grid.Row="12" Grid.Column="1"><Label.FormattedText><FormattedString><Span Text="{Binding ArticleDisplay}"/><Span Text=" / "/><Span Text="{Binding PluralDisplay}"/></FormattedString></Label.FormattedText></Label>
-                                            <Label Grid.Row="13" Text="Partizip II" FontAttributes="Bold"/><Label Grid.Row="13" Grid.Column="1" Text="{Binding PartizipIIDisplay}"/>
-                                            <Label Grid.Row="14" Text="PrÃ¤teritum" FontAttributes="Bold"/><Label Grid.Row="14" Grid.Column="1" Text="{Binding PraeteritumDisplay}"/>
-                                            <Label Grid.Row="15" Text="Auxiliary" FontAttributes="Bold"/><Label Grid.Row="15" Grid.Column="1" Text="{Binding AuxiliaryVerbDisplay}"/>
-                                            <Label Grid.Row="16" Text="Prepositions" FontAttributes="Bold"/><Label Grid.Row="16" Grid.Column="1" Text="{Binding PrepositionsDisplay}"/>
-                                            <Label Grid.Row="17" Text="Level" FontAttributes="Bold"/><Label Grid.Row="17" Grid.Column="1" Text="{Binding LanguageLevelDisplay}"/>
-                                            <Label Grid.Row="18" Text="Grammar" FontAttributes="Bold"/><Label Grid.Row="18" Grid.Column="1" Text="{Binding GrammarNotesDisplay}"/>
-                                            <Label Grid.Row="19" Text="Difficulty" FontAttributes="Bold"/><Label Grid.Row="19" Grid.Column="1" Text="{Binding DifficultyDisplay}"/>
-                                            <Label Grid.Row="20" Text="Favorite" FontAttributes="Bold"/><Label Grid.Row="20" Grid.Column="1" Text="{Binding IsFavorite}"/>
-                                            <Label Grid.Row="21" Text="Categories / Tags" FontAttributes="Bold"/><Label Grid.Row="21" Grid.Column="1"><Label.FormattedText><FormattedString><Span Text="{Binding CategoriesDisplay}"/><Span Text=" / "/><Span Text="{Binding TagsDisplay}"/></FormattedString></Label.FormattedText></Label>
-                                            <Label Grid.Row="22" Text="Token indexes" FontAttributes="Bold"/><Label Grid.Row="22" Grid.Column="1" Text="{Binding WordIndexesText}"/>
-                                            <Label Grid.Row="23" Text="Created" FontAttributes="Bold"/><Label Grid.Row="23" Grid.Column="1" Text="{Binding CreatedAt}"/>
-                                        </Grid>
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
                     <HorizontalStackLayout Spacing="8"><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                     <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"
                             AutoSize="TextChanges"
                             MaximumHeightRequest="240" />
-                </VerticalStackLayout>
-            </Border>
+
 
 
                 </VerticalStackLayout></ScrollView>

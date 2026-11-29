@@ -22,9 +22,9 @@ public partial class ScannerView : ContentPage
                 SemanticProperties.SetDescription(button, word.Text);
                 void Paint() // Highlights the active selection
                 {
-                    button.BorderColor = word.IsSelected ? Colors.DarkGreen :
-                        word.IsAdded ? Colors.SteelBlue : Color.FromArgb("#9075898A");
-                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#8054C9A6") :
+                    button.BorderColor = word.IsSelected ? Color.FromArgb("#854CFF") :
+                        word.IsAdded ? Color.FromArgb("#167C79") : Color.FromArgb("#9075898A");
+                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#888354FF") :
                         word.IsAdded ? Color.FromArgb("#556A83B7") : Color.FromArgb("#1075898A");
                 }
                 word.PropertyChanged += (_, _) => Paint();
@@ -53,12 +53,9 @@ public partial class ScannerView : ContentPage
         Panel.IsVisible = wide || !Panel.IsVisible;
     }
 
-    private void ShowCards(object? sender, EventArgs e) // Opens card details
+    private async void ShowCards(object? sender, EventArgs e) // Opens the card library
     {
-        Panel.IsVisible = true;
-        model.AreCardsVisible = true;
-        if (Panel.Content is ScrollView scroll && scroll.Content is VerticalStackLayout stack)
-            _ = scroll.ScrollToAsync((Element)stack.Children.Last(), ScrollToPosition.Start, false);
+        await Navigation.PushAsync(new CardsView(model));
     }
 
     private void ViewportChanged(object? sender, EventArgs e) => ResizePhoto(); // Fits the scan
