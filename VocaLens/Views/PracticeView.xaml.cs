@@ -19,6 +19,7 @@ public partial class PracticeView : ContentPage
         this.destination = destination;
         source = model.Library.OrderByDescending(card => card.CreatedAt).ToList();
         InitializeComponent();
+        PageHeader.Attach(this);
         LimitPanel.IsVisible = destination == null;
         if (destination != null) Title = $"Add to {destination}";
         var names = model.FolderNames.Concat(source.SelectMany(FoldersOf)).Distinct(StringComparer.OrdinalIgnoreCase).Order();

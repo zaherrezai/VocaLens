@@ -1,6 +1,5 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="VocaLens.Views.CardsView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
- <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <ContentPage.Resources><Style TargetType="Button">
   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#302A42}"/>
   <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=#DFD2FF}"/>
@@ -9,7 +8,7 @@
  </Style></ContentPage.Resources>
  <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
   <VerticalStackLayout Spacing="4">
-   <views:BackButton/>
+
    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/></Grid>
 
   </VerticalStackLayout>

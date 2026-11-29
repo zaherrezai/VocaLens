@@ -15,6 +15,7 @@ public partial class LibraryView : ContentPage
         this.folder = folder;
         this.matches = matches ?? (_ => true);
         InitializeComponent();
+        PageHeader.Attach(this);
         Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" };
         Sort.SelectedIndex = 0;
     }
@@ -39,7 +40,7 @@ public partial class LibraryView : ContentPage
         FolderActions.IsVisible = folder != null;
         Heading.Text = $"{folder ?? "Cards"} ({visible.Count})";
         List.IsVisible = folder != null;
-        FolderPane.IsVisible = NewFolder.IsVisible = folder == null;
+        FolderPane.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
         List.ItemsSource = folder == null ? null : visible;
         Folders.Clear();
         if (folder != null) return;
@@ -88,12 +89,23 @@ public partial class LibraryView : ContentPage
     private void Remove(object? sender, EventArgs e) // Removes this membership
     {
         if (folder == null || sender is not Button { BindingContext: CardDraft card }) return;
+        RemoveMembership(card, folder);
+        model.SaveLibrary();
+        Reload();
+    }
+
+    internal static void RemoveMembership(CardDraft card, string folder) // Removes only the current folder link
+    {
         card.Categories.RemoveAll(name => name.Equals(folder, StringComparison.OrdinalIgnoreCase));
         card.ScanFolders.RemoveAll(name => name.Equals(folder, StringComparison.OrdinalIgnoreCase));
         if (folder == "Earlier cards" && card.Categories.Count + card.ScanFolders.Count == 0)
             card.Categories.Add("Unfiled");
-        model.SaveLibrary();
-        Reload();
+    }
+
+    private async void ChooseRemoval(object? sender, EventArgs e) // Selects folder members to remove
+    {
+        if (folder != null && visible.Count > 0)
+            await Navigation.PushAsync(new FolderSelectionView(model, folder, visible, null));
     }
 
     private async void OpenCard(object? sender, SelectionChangedEventArgs e) // Opens one saved card

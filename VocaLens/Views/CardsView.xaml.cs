@@ -14,6 +14,7 @@ public partial class CardsView : ContentPage
         this.model = model;
         cards = deck.ToList();
         InitializeComponent();
+        PageHeader.Attach(this);
         Render();
     }
 
