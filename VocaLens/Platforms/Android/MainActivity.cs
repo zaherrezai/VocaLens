@@ -33,9 +33,42 @@ namespace VocaLens
             finally { pendingPhoto = null; }
         }
 
+        private const int CaptureRequest = 4912;
+        private TaskCompletionSource<bool>? pendingCapture;
+
+        internal async Task<FileResult?> CaptureImage() // Receives the camera's original photo
+        {
+            if (pendingCapture != null) return null;
+            var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "camera"));
+            using var file = Java.IO.File.CreateTempFile("Capture-", ".jpg", new Java.IO.File(folder.FullName));
+            var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, PackageName + ".capture", file);
+            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pendingCapture = result;
+            bool received = false;
+            try
+            {
+                using var intent = new Intent(Android.Provider.MediaStore.ActionImageCapture);
+                intent.PutExtra(Android.Provider.MediaStore.ExtraOutput, uri);
+                intent.ClipData = ClipData.NewRawUri("photo", uri);
+                intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+                StartActivityForResult(intent, CaptureRequest);
+                if (!await result.Task) return null;
+                if (file.Length() == 0) throw new InvalidDataException("The camera returned an empty photo.");
+                received = true;
+                return new FileResult(file.AbsolutePath);
+            }
+            finally
+            {
+                pendingCapture = null;
+                RevokeUriPermission(uri, ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+                if (!received) file.Delete();
+            }
+        }
+
         protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data) // Receives the selected photo
         {
             base.OnActivityResult(requestCode, resultCode, data);
+            if (requestCode == CaptureRequest) pendingCapture?.TrySetResult(resultCode == Result.Ok);
             if (requestCode == PickImageRequest) pendingPhoto?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
         }
     }

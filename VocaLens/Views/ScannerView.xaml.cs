@@ -81,14 +81,16 @@ public partial class ScannerView : ContentPage
 
     private async void Capture(object? sender, EventArgs e) // Opens the camera
     {
+        var stage = "Opening camera";
         try
         {
+#if !ANDROID
             if (!MediaPicker.Default.IsCaptureSupported)
             {
                 await DisplayAlertAsync("Camera unavailable", "Choose a photo from the gallery on this device.", "OK");
                 return;
             }
-#if ANDROID
+#else
             if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
             {
                 if (await DisplayAlertAsync("Camera access", "Allow camera access in app settings to take a photo.", "Settings", "Cancel"))
@@ -96,13 +98,25 @@ public partial class ScannerView : ContentPage
                 return;
             }
 #endif
+#if ANDROID
+            var file = await ((MainActivity)Platform.CurrentActivity!).CaptureImage();
+#else
             var file = await MediaPicker.Default.CapturePhotoAsync();
-            if (file != null) await model.ScanImage(file);
+#endif
+            if (file == null) return;
+            stage = "Reading captured photo";
+            try { await model.ScanImage(file); }
+            finally
+            {
+#if ANDROID
+                File.Delete(file.FullPath);
+#endif
+            }
         }
         catch (OperationCanceledException) { }
-        catch (Exception)
+        catch (Exception error)
         {
-            await DisplayAlertAsync("Camera", "Could not scan the photo. Check camera access or choose a gallery image.", "OK");
+            await DisplayAlertAsync(stage, $"{error.GetType().Name}: {error.GetBaseException().Message}", "OK");
         }
     }
 
