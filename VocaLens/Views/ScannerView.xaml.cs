@@ -2,9 +2,89 @@ namespace VocaLens.Views;
 using VocaLens.ViewModels;
 public partial class ScannerView : ContentPage
 {
+    private readonly ScannerViewModel model = new();
+    private double zoom = 1, pinchZoom;
+    private bool wide;
 	public ScannerView()
 	{
 		InitializeComponent();
-		BindingContext = new ScannerViewModel();
+		BindingContext = model;
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(model.HasScan)) return;
+            zoom = 1;
+            while (Canvas.Children.Count > 1) Canvas.Children.RemoveAt(Canvas.Children.Count - 1);
+            foreach (var word in model.Words)
+            {
+                var button = new Button { BindingContext = word, BackgroundColor = Colors.Transparent,
+                    Padding = 0, MinimumHeightRequest = 0, MinimumWidthRequest = 0, BorderWidth = 0,
+                    CornerRadius = 3, Command = model.ToggleTokenCommand, CommandParameter = word };
+                SemanticProperties.SetDescription(button, word.Text);
+                void Paint() // Highlights the active selection
+                {
+                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#6654C9A6") :
+                        word.IsAdded ? Color.FromArgb("#556A83B7") : Colors.Transparent;
+                }
+                word.PropertyChanged += (_, _) => Paint();
+                Canvas.Children.Add(button);
+            }
+            ResizePhoto();
+        };
 	}
+
+    private void ResizeWorkspace(object? sender, EventArgs e) // Adapts the basket
+    {
+        if (Panel == null) return;
+        bool next = Width >= 850;
+        if (next != wide) Panel.IsVisible = next;
+        wide = next;
+        Workspace.ColumnDefinitions[1].Width = new GridLength(wide ? 320 : 0);
+        Grid.SetColumn(Panel, wide ? 1 : 0);
+        Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
+        Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
+        ClosePanel.IsVisible = !wide;
+    }
+
+    private void TogglePanel(object? sender, EventArgs e) // Opens the basket
+    {
+        Panel.IsVisible = wide || !Panel.IsVisible;
+    }
+
+    private void ShowCards(object? sender, EventArgs e) // Opens card details
+    {
+        Panel.IsVisible = true;
+        model.AreCardsVisible = true;
+        if (Panel.Content is ScrollView scroll && scroll.Content is VerticalStackLayout stack)
+            _ = scroll.ScrollToAsync((Element)stack.Children.Last(), ScrollToPosition.Start, false);
+    }
+
+    private void ViewportChanged(object? sender, EventArgs e) => ResizePhoto(); // Fits the scan
+    private void ZoomIn(object? sender, EventArgs e) => SetZoom(zoom * 1.25); // Enlarges the scan
+    private void ZoomOut(object? sender, EventArgs e) => SetZoom(zoom / 1.25); // Shrinks the scan
+
+    private void Pinched(object? sender, PinchGestureUpdatedEventArgs e) // Handles touch zoom
+    {
+        if (e.Status == GestureStatus.Started) pinchZoom = zoom;
+        if (e.Status == GestureStatus.Running) SetZoom(pinchZoom *= e.Scale);
+    }
+
+    private void SetZoom(double value) // Limits zoom
+    {
+        zoom = Math.Clamp(value, 1, 5);
+        ResizePhoto();
+    }
+
+    private void ResizePhoto() // Aligns words with image pixels
+    {
+        if (!model.HasScan || Viewport.Width <= 0 || Viewport.Height <= 0) return;
+        double scale = zoom * Math.Min(Viewport.Width / model.ScanWidth, Viewport.Height / model.ScanHeight);
+        Canvas.WidthRequest = model.ScanWidth * scale;
+        Canvas.HeightRequest = model.ScanHeight * scale;
+        AbsoluteLayout.SetLayoutBounds(Photo, new Rect(0, 0, Canvas.WidthRequest, Canvas.HeightRequest));
+        foreach (var button in Canvas.Children.OfType<Button>())
+        {
+            var r = ((WordToken)button.BindingContext).Bounds;
+            AbsoluteLayout.SetLayoutBounds(button, new Rect(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale));
+        }
+    }
 }

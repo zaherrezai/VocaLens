@@ -142,10 +142,13 @@ internal class ScannerViewModel : BaseViewModel
 
     public async Task SelectImage() // Reads text from an image
     {
-        FileResult? file = await FilePicker.Default.PickAsync();
+        FileResult? file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
         if (file == null) return;
 
-        SelectedImage = ImageSource.FromFile(file.FullPath);
+        using var input = await file.OpenReadAsync();
+        using var buffer = new MemoryStream();
+        await input.CopyToAsync(buffer);
+        var pixels = buffer.ToArray();
         string tessdataPath = Path.Combine(FileSystem.AppDataDirectory, "tessdata");
         Directory.CreateDirectory(tessdataPath);
 
@@ -157,11 +160,37 @@ internal class ScannerViewModel : BaseViewModel
         }
 
         using var engine = new TesseractEngine(tessdataPath, "deu", EngineMode.Default);
-        using var img = Pix.LoadFromFile(file.FullPath);
+        using var img = Pix.LoadFromMemory(pixels);
         using var page = engine.Process(img);
         ExtractedText = page.GetText();
-        LoadWords(ExtractedText);
+        LoadWords(string.Empty);
+        ScanWidth = img.Width;
+        ScanHeight = img.Height;
+        using var iterator = page.GetIterator();
+        iterator.Begin();
+        int offset = 0;
+        do
+        {
+            var raw = iterator.GetText(PageIteratorLevel.Word)?.Trim();
+            if (string.IsNullOrEmpty(raw) || !iterator.TryGetBoundingBox(PageIteratorLevel.Word, out var box)) continue;
+            int start = ExtractedText.IndexOf(raw, offset, StringComparison.Ordinal);
+            if (start < 0) continue;
+            offset = start + raw.Length;
+            var match = Regex.Match(raw, @"\p{L}+(?:[-’']\p{L}+)*");
+            if (match.Success)
+                Words.Add(new WordToken(match.Value, Words.Count, start + match.Index, match.Length)
+                {
+                    Bounds = new Microsoft.Maui.Graphics.Rect(box.X1, box.Y1, box.Width, box.Height),
+                    IsPhraseMode = IsPhraseMode
+                });
+        } while (iterator.Next(PageIteratorLevel.Word));
+        SelectedImage = ImageSource.FromStream(() => new MemoryStream(pixels, false));
+        OnPropertyChanged(nameof(HasScan));
     }
+
+    public int ScanWidth { get; private set; }
+    public int ScanHeight { get; private set; }
+    public bool HasScan => ScanWidth > 0;
 
     internal void LoadWords(string text) // Creates words in text order
     {
@@ -739,6 +768,7 @@ internal class ScannerViewModel : BaseViewModel
 
 internal sealed class WordToken : INotifyPropertyChanged
 {
+    public Microsoft.Maui.Graphics.Rect Bounds { get; init; }
     private bool _isWordSelected;
     private bool _isPhraseSelected;
     private bool _isInWordBasket;

@@ -3,12 +3,64 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Name="ScannerPage"
              Title="Scanner">
-    <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="800" HorizontalOptions="Fill">
-            <Label Text="Scan vocabulary" FontSize="28" FontAttributes="Bold" />
-            <Image Source="{Binding SelectedImage}" HeightRequest="260" WidthRequest="400" Aspect="AspectFit"><Image.Triggers><DataTrigger TargetType="Image" Binding="{Binding SelectedImage}" Value="{x:Null}"><Setter Property="IsVisible" Value="False" /></DataTrigger></Image.Triggers></Image>
-            <Button Text="Select Image" Command="{Binding SelectImageCommand}" />
-            <Button Text="{Binding CardDrafts.Count, StringFormat='Cards ({0})'}" Command="{Binding ToggleCardsCommand}" />
+    <Grid Padding="10" RowDefinitions="Auto,*,Auto" RowSpacing="8" SizeChanged="ResizeWorkspace">
+        <FlexLayout Wrap="Wrap" AlignItems="Center">
+            <Button Text="Open image" Command="{Binding SelectImageCommand}" />
+            <Button Text="{Binding CardDrafts.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards" />
+            <Grid WidthRequest="225" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button BackgroundColor="#475569" Text="Word" Command="{Binding SelectWordModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+                <Button Grid.Column="1" BackgroundColor="#475569" Text="Phrase" Command="{Binding SelectPhraseModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+            </Grid>
+
+
+        </FlexLayout>
+        <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0">
+            <ScrollView x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
+                <AbsoluteLayout x:Name="Canvas" HorizontalOptions="Start" VerticalOptions="Start">
+                    <AbsoluteLayout.GestureRecognizers><PinchGestureRecognizer PinchUpdated="Pinched" /></AbsoluteLayout.GestureRecognizers>
+                    <Image x:Name="Photo" Source="{Binding SelectedImage}" Aspect="Fill" InputTransparent="True" />
+                </AbsoluteLayout>
+            </ScrollView>
+            <Label Text="Open an image to select its words." HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
+                <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger></Label.Triggers>
+            </Label>
+            <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" StrokeShape="RoundRectangle 12" Padding="10">
+                <ScrollView><VerticalStackLayout Spacing="8">
+                    <Button x:Name="ClosePanel" Text="Close" Clicked="TogglePanel" />
+            <Label Text="Selection Basket" FontAttributes="Bold" FontSize="18" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
+                            <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
+                            <Button Grid.Column="2" Text="Remove"
+                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Button Text="Create Cards" Command="{Binding CreateCardsCommand}" />
+            <Picker Title="Provider"
+                    ItemsSource="{Binding Providers}"
+                    SelectedItem="{Binding SelectedProvider}" />
+            <Button Text="Enrich Cards"
+                    Command="{Binding EnrichCardsCommand}"
+                    IsEnabled="{Binding CanEnrich}" />
+            <Button Text="Cancel"
+                    Command="{Binding CancelGeminiCommand}"
+                    IsVisible="{Binding IsEnriching}" />
+            <HorizontalStackLayout Spacing="8">
+                <ActivityIndicator IsRunning="{Binding IsEnriching}"
+                                   IsVisible="{Binding IsEnriching}" />
+                <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
 
             <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10" IsVisible="{Binding AreCardsVisible}">
                 <VerticalStackLayout Spacing="8">
@@ -74,65 +126,15 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button BackgroundColor="#475569" Text="Word Selection" Command="{Binding SelectWordModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
-                </Button>
-                <Button Grid.Column="1" BackgroundColor="#475569" Text="Phrase Selection" Command="{Binding SelectPhraseModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
-                </Button>
-            </Grid>
 
-            <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10">
-                <VerticalStackLayout Spacing="8">
-                    <FlexLayout Direction="Row" Wrap="Wrap" BindableLayout.ItemsSource="{Binding Words}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Button Text="{Binding Text}" Margin="3" Padding="8"
-                                        Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.ToggleTokenCommand}"
-                                        CommandParameter="{Binding .}">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsAdded}" Value="True"><Setter Property="BackgroundColor" Value="#6C757D"/><Setter Property="TextColor" Value="White"/></DataTrigger>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True"><Setter Property="BackgroundColor" Value="#00897B"/><Setter Property="TextColor" Value="White"/></DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </FlexLayout>
-                    <Button Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
-                </VerticalStackLayout>
+                </VerticalStackLayout></ScrollView>
             </Border>
-
-            <Label Text="Selection Basket" FontAttributes="Bold" FontSize="18" />
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
-                            <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="Remove"
-                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
-                                    CommandParameter="{Binding .}" />
-                        </Grid>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-
-            <Button Text="Create Cards" Command="{Binding CreateCardsCommand}" />
-            <Picker Title="Provider"
-                    ItemsSource="{Binding Providers}"
-                    SelectedItem="{Binding SelectedProvider}" />
-            <Button Text="Enrich Cards"
-                    Command="{Binding EnrichCardsCommand}"
-                    IsEnabled="{Binding CanEnrich}" />
-            <Button Text="Cancel"
-                    Command="{Binding CancelGeminiCommand}"
-                    IsVisible="{Binding IsEnriching}" />
-            <HorizontalStackLayout Spacing="8">
-                <ActivityIndicator IsRunning="{Binding IsEnriching}"
-                                   IsVisible="{Binding IsEnriching}" />
-                <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-        </VerticalStackLayout>
-    </ScrollView>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+            <Button Text="−" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
+            <Button Grid.Column="1" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
+            <Button Grid.Column="2" Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
+            <Button Grid.Column="3" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/>
+        </Grid>
+    </Grid>
 </ContentPage>
