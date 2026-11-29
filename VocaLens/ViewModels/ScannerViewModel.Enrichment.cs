@@ -24,22 +24,23 @@ internal partial class ScannerViewModel
         {
             _geminiCancellation = new CancellationTokenSource();
             AiSettings settings = ReadSettings();
+            var providerName = SelectedProvider;
             var provider = await GetProviderSettings(settings);
             if (provider == null) return;
 
             var target = Preferences.Default.Get("translation.language", "fa");
             var prompt = CardProviderClient.CreatePrompt(context, batch, source, target);
-            var client = new CardProviderClient(SelectedProvider, prompt, status => ProviderStatus = status);
+            var client = new CardProviderClient(providerName, prompt, batch.Select(card => card.Id).ToArray(), status => ProviderStatus = status);
             string responseText = await client.SendAsync(provider, _geminiCancellation.Token);
 
-            string json = SelectedProvider == "Google Gemini"
+            string json = providerName == "Google Gemini"
                 ? ReadGeminiText(responseText)
                 : ReadOpenAiText(responseText);
-            MergeGeminiResponse(json, batch);
+            MergeCards(json, batch, providerName);
             foreach (var card in batch) card.TranslationLanguage = target;
             OnPropertyChanged(nameof(CardsJson));
             GeminiResultJson = json;
-            ProviderStatus = $"{batch.Length} cards updated with {SelectedProvider}.";
+            ProviderStatus = $"{batch.Length} cards updated with {providerName}.";
             foreach (var item in SelectionBasket) item.CreatedHere = false;
             SaveLibrary();
             AreCardsVisible = true;

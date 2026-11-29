@@ -12,12 +12,12 @@ internal static class CardResponse
             JsonSerializer.Serialize(input, JsonOptions());
     }
 
-    internal static object GeminiSchema() // Defines the Gemini output
+    internal static object GeminiSchema(Guid[]? expectedIds = null) // Defines the Gemini output
     {
         object text = new { type = "string" };
         object optionalText = new { type = new[] { "string", "null" } };
         object list = new { type = "array", items = text };
-        return new
+        var schema = new
         {
             type = "object",
             additionalProperties = false,
@@ -46,6 +46,13 @@ internal static class CardResponse
             },
             required = new[] { "cards" }
         };
+        if (expectedIds == null) return schema;
+        var root = JsonSerializer.SerializeToNode(schema)!;
+        var cards = root["properties"]!["cards"]!;
+        cards["minItems"] = expectedIds.Length;
+        cards["maxItems"] = expectedIds.Length;
+        cards["items"]!["properties"]!["id"]!["enum"] = JsonSerializer.SerializeToNode(expectedIds);
+        return root;
     }
 
     internal static string ReadGeminiText(string responseJson) // Reads structured output
@@ -108,7 +115,7 @@ internal static class CardResponse
         throw new InvalidOperationException("Provider returned no structured output.");
     }
 
-    internal static void MergeGeminiResponse(string json, IReadOnlyCollection<CardDraft> cards) // Validates and merges Gemini cards
+    internal static void MergeCards(string json, IReadOnlyCollection<CardDraft> cards, string provider) // Validates and merges returned cards
     {
         GeminiCardResponse? result;
         try
@@ -117,22 +124,22 @@ internal static class CardResponse
         }
         catch (JsonException exception)
         {
-            throw new InvalidOperationException("Gemini returned invalid JSON.", exception);
+            throw new InvalidOperationException($"{provider} returned invalid JSON.", exception);
         }
 
-        if (result?.Cards == null) throw new InvalidOperationException("Gemini returned no cards.");
+        if (result?.Cards == null) throw new InvalidOperationException($"{provider} returned no cards.");
         if (result.Cards.GroupBy(card => card.Id).Any(group => group.Count() > 1))
-            throw new InvalidOperationException("Gemini returned duplicate card IDs.");
+            throw new InvalidOperationException($"{provider} returned duplicate card IDs.");
 
         Dictionary<Guid, GeminiCard> returned = result.Cards.ToDictionary(card => card.Id);
         if (returned.Count != cards.Count || cards.Any(card => !returned.ContainsKey(card.Id)))
-            throw new InvalidOperationException("Gemini did not return every card.");
+            throw new InvalidOperationException($"{provider} returned {cards.Count(card => returned.ContainsKey(card.Id))} of {cards.Count} matching cards. No cards were changed.");
 
         foreach (CardDraft card in cards)
         {
             GeminiCard value = returned[card.Id];
-            if (value.CardType != card.CardType) throw new InvalidOperationException("Gemini changed a card type.");
-            if (value.OriginalText != card.OriginalText) throw new InvalidOperationException("Gemini changed original text.");
+            if (value.CardType != card.CardType) throw new InvalidOperationException($"{provider} changed a card type.");
+            if (value.OriginalText != card.OriginalText) throw new InvalidOperationException($"{provider} changed original text.");
         }
 
         foreach (CardDraft card in cards)

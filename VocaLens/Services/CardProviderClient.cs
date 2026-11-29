@@ -5,7 +5,7 @@ using static VocaLens.ViewModels.CardResponse;
 
 namespace VocaLens.Services;
 
-internal sealed class CardProviderClient(string providerName, string prompt, Action<string> report)
+internal sealed class CardProviderClient(string providerName, string prompt, Guid[] expectedIds, Action<string> report)
 {
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
@@ -118,7 +118,7 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
                     type = "json_schema",
                     name = "vocalens_cards",
                     strict = true,
-                    schema = GeminiSchema()
+                    schema = GeminiSchema(custom ? null : expectedIds)
                 }
             }
         };
