@@ -6,7 +6,7 @@
   <Setter Property="BorderColor" Value="#CFC2EB"/><Setter Property="BorderWidth" Value="1"/>
   <Setter Property="CornerRadius" Value="20"/><Setter Property="MinimumHeightRequest" Value="44"/>
  </Style></ContentPage.Resources>
- <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="720" HorizontalOptions="Fill">
+ <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
   <VerticalStackLayout Spacing="4">
    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/><Button Grid.Column="2" Text="Filters" Clicked="ToggleFilters"/></Grid>
    <ScrollView x:Name="Filters" IsVisible="False" MaximumHeightRequest="220"><VerticalStackLayout Spacing="4">
@@ -19,18 +19,27 @@
   </VerticalStackLayout>
   <Border Grid.Row="1" Padding="20" Stroke="#9469F5" StrokeThickness="2" StrokeShape="RoundRectangle 24" BackgroundColor="{AppThemeBinding Light=#FFFEFF, Dark=#262135}">
    <Grid><Label x:Name="Empty" Text="No matching cards" HorizontalOptions="Center" VerticalOptions="Center"/>
-    <VerticalStackLayout x:Name="Front" VerticalOptions="Center" Spacing="14">
-     <Label Text="{Binding DisplayText}" FontSize="38" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
-     <Label Text="{Binding Pronunciation}" HorizontalTextAlignment="Center"/>
-     <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" HorizontalTextAlignment="Center" TextColor="#5629A5"/></Border>
-     <Label Text="{Binding TranslationDisplay}" FlowDirection="RightToLeft" FontSize="24" HorizontalTextAlignment="Center"/>
-    </VerticalStackLayout>
-    <ScrollView x:Name="Back"><VerticalStackLayout x:Name="Details" Spacing="8"/></ScrollView>
+    <ScrollView x:Name="Front" VerticalScrollBarVisibility="Never">
+     <VerticalStackLayout VerticalOptions="Center" Padding="8,32" Spacing="18">
+      <Label Text="{Binding DisplayText}" FontSize="42" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+      <Label x:Name="Sound" Text="{Binding Pronunciation}" FontSize="17" HorizontalTextAlignment="Center"/>
+      <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" TextColor="#5629A5"/></Border>
+      <Border HorizontalOptions="Center" Margin="0,10" Padding="18" StrokeThickness="0" BackgroundColor="#F1EBFF" StrokeShape="RoundRectangle 24">
+       <Path Data="M2,4 Q7,2 12,6 Q17,2 22,4 L22,19 Q17,17 12,21 Q7,17 2,19 Z M12,6 L12,21" Stroke="#7444C9" StrokeThickness="1.6" HeightRequest="42" WidthRequest="46" Aspect="Uniform"/>
+      </Border>
+      <Label x:Name="Meaning" FontSize="24" HorizontalTextAlignment="Center"/>
+     </VerticalStackLayout>
+    </ScrollView>
+    <Path x:Name="Ribbon" Data="M0,0 L20,0 L20,34 L10,27 L0,34 Z" WidthRequest="20" HeightRequest="34" Fill="#7941DC" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"/>
+    <ScrollView x:Name="Back"><VerticalStackLayout Padding="4,8" Spacing="12">
+     <Label Text="{Binding DisplayText}" FontSize="28" FontAttributes="Bold"/>
+     <VerticalStackLayout x:Name="Details" Spacing="10"/>
+    </VerticalStackLayout></ScrollView>
    </Grid>
   </Border>
   <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto" HorizontalOptions="Center" ColumnSpacing="12">
    <Button x:Name="Prev" Text="‹" Clicked="Previous" SemanticProperties.Description="Previous card"/>
-   <Button x:Name="Flip" Grid.Column="1" Text="Flip card" Clicked="Turn"/>
+   <Button x:Name="Flip" Grid.Column="1" Text="&#8635;  Flip card" Clicked="Turn"/>
    <Button x:Name="Next" Grid.Column="2" Text="›" Clicked="Forward" SemanticProperties.Description="Next card"/>
   </Grid>
  </Grid>

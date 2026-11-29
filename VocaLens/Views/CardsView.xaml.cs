@@ -66,7 +66,13 @@ public partial class CardsView : ContentPage
         Prev.IsEnabled = index > 0;
         Next.IsEnabled = index + 1 < cards.Count;
         Flip.IsEnabled = Heart.IsEnabled = card != null;
+        Ribbon.IsVisible = card != null && !flipped && card.IsFavorite;
         if (card == null) return;
+        Sound.IsVisible = !string.IsNullOrWhiteSpace(card.Pronunciation);
+        bool hasMeaning = !string.IsNullOrWhiteSpace(card.Translation);
+        Meaning.Text = hasMeaning ? card.Translation : "Translation pending";
+        Meaning.FontSize = hasMeaning ? 26 : 16;
+        Meaning.FlowDirection = hasMeaning ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         Heart.Text = card.IsFavorite ? "♥" : "♡";
         Kind.Text = string.Join(" · ", new[] { card.CardType.ToString(), card.PartOfSpeech, card.LanguageLevel }.Where(s => !string.IsNullOrWhiteSpace(s)));
         Details.Clear();
@@ -76,20 +82,27 @@ public partial class CardsView : ContentPage
         AddDetail("Synonyms", string.Join(", ", card.Synonyms));
         AddDetail("Antonyms", string.Join(", ", card.Antonyms));
         AddDetail("Word family", string.Join(", ", card.WordFamily ?? []));
-        AddDetail("Grammar", string.Join(" · ", new[] { card.Article, card.Plural, card.Genitive, card.PartizipII, card.Praeteritum, card.AuxiliaryVerb, card.GrammarNotes }.Where(s => !string.IsNullOrWhiteSpace(s))));
+        var grammar = new[] { ("Article", card.Article), ("Plural", card.Plural), ("Genitive", card.Genitive),
+            ("Partizip II", card.PartizipII), ("Präteritum", card.Praeteritum), ("Auxiliary", card.AuxiliaryVerb) };
+        AddDetail("Grammar", string.Join("\n", grammar.Where(pair => !string.IsNullOrWhiteSpace(pair.Item2))
+            .Select(pair => $"{pair.Item1}   {pair.Item2}").Append(card.GrammarNotes).Where(line => !string.IsNullOrWhiteSpace(line))));
         AddDetail("Prepositions", string.Join(", ", card.Prepositions));
         AddDetail("Colloquial meaning", card.ColloquialMeaning);
         AddDetail("Lemma", card.Lemma);
-        AddDetail("Original", card.OriginalText);
-        AddDetail("Added", card.CreatedAt.ToString("d"));
+        if (Details.Count == 0 && !hasMeaning)
+            AddDetail("Draft", "Choose Send to AI in the scanner to fill in language details for newly created cards.");
+        AddDetail("Source", $"{card.OriginalText}  ·  {card.CreatedAt:d}");
         AddDetail("Categories and tags", string.Join(", ", card.Categories.Concat(card.Tags)));
     }
 
     private void AddDetail(string title, string? value) // Shows a filled detail
     {
         if (string.IsNullOrWhiteSpace(value)) return;
-        Details.Add(new Label { Text = title, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0,8,0,0) });
-        Details.Add(new Label { Text = value, FontSize = 17 });
+        Details.Add(new BoxView { HeightRequest = 1, Color = Color.FromArgb("#D6CAEA") });
+        var heading = new Label { Text = title, FontAttributes = FontAttributes.Bold, FontSize = 16 };
+        heading.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#543B83"), Color.FromArgb("#DBC9FF"));
+        Details.Add(heading);
+        Details.Add(new Label { Text = value, FontSize = 17, LineHeight = 1.2 });
     }
 
     private void ToggleFilters(object? sender, EventArgs e) => Filters.IsVisible = !Filters.IsVisible; // Shows practice filters
