@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Name="ScannerPage"
-             Shell.NavBarIsVisible="False" Title="VocaLens" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+             Shell.NavBarIsVisible="False" Title="VocaLens" FlowDirection="{DynamicResource UiFlow}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
     <ContentPage.Resources>
         <Style TargetType="Button">
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#312946}"/>
@@ -57,7 +57,9 @@
             <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" Stroke="#C7B9F2" StrokeShape="RoundRectangle 18" Padding="14">
                 <ScrollView><VerticalStackLayout Spacing="8">
                     <Button x:Name="ClosePanel" Text="{DynamicResource UiClose}" Clicked="TogglePanel" />
-            <Label Text="{Binding SelectionBasket.Count, StringFormat='Selection Basket ({0})'}" FontAttributes="Bold" FontSize="18" />
+            <Label FontAttributes="Bold" FontSize="18">
+              <Label.FormattedText><FormattedString><Span Text="{DynamicResource UiBasketName}"/><Span Text=" ("/><Span Text="{Binding SelectionBasket.Count}"/><Span Text=")"/></FormattedString></Label.FormattedText>
+            </Label>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate>

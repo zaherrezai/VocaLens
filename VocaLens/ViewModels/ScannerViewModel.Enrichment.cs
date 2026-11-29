@@ -15,6 +15,9 @@ internal partial class ScannerViewModel
             return;
         }
 
+        var batch = CardDrafts.ToArray();
+        var context = ExtractedText;
+        var source = scanLanguage;
         IsEnriching = true;
         _cancelledByUser = false;
         try
@@ -25,18 +28,18 @@ internal partial class ScannerViewModel
             if (provider == null) return;
 
             var target = Preferences.Default.Get("translation.language", "fa");
-            var prompt = CardProviderClient.CreatePrompt(ExtractedText, CardDrafts, scanLanguage, target);
+            var prompt = CardProviderClient.CreatePrompt(context, batch, source, target);
             var client = new CardProviderClient(SelectedProvider, prompt, status => ProviderStatus = status);
             string responseText = await client.SendAsync(provider, _geminiCancellation.Token);
 
             string json = SelectedProvider == "Google Gemini"
                 ? ReadGeminiText(responseText)
                 : ReadOpenAiText(responseText);
-            MergeGeminiResponse(json, CardDrafts);
-            foreach (var card in CardDrafts) card.TranslationLanguage = target;
+            MergeGeminiResponse(json, batch);
+            foreach (var card in batch) card.TranslationLanguage = target;
             OnPropertyChanged(nameof(CardsJson));
             GeminiResultJson = json;
-            ProviderStatus = $"{CardDrafts.Count} cards updated with {SelectedProvider}.";
+            ProviderStatus = $"{batch.Length} cards updated with {SelectedProvider}.";
             foreach (var item in SelectionBasket) item.CreatedHere = false;
             SaveLibrary();
             AreCardsVisible = true;
@@ -124,8 +127,14 @@ internal partial class ScannerViewModel
     {
         var provider = ProviderFor(settings);
         provider.Model = Preferences.Default.Get($"ai.model.{SelectedProvider}", provider.Model ?? string.Empty);
-        var saved = await SecureStorage.Default.GetAsync("provider.key." + SelectedProvider);
-        if (!string.IsNullOrWhiteSpace(saved)) provider.ApiKey = saved;
+        try
+        {
+            var saved = await SecureStorage.Default.GetAsync("provider.key." + SelectedProvider);
+            if (!string.IsNullOrWhiteSpace(saved)) provider.ApiKey = saved;
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(provider.ApiKey))
+        {
+        }
         if (string.IsNullOrWhiteSpace(provider.ApiKey))
         {
             ProviderStatus = $"Add an API key for {SelectedProvider} in Settings.";

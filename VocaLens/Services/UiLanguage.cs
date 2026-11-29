@@ -19,6 +19,7 @@ internal static class UiLanguage
         ["No cards match these filters. Reset to practice this folder."] = ("UiNoMatches", "Keine Treffer. Setze die Filter zurück.", "هیچ کارتی با این فیلترها سازگار نیست. فیلترها را بازنشانی کن."),
         ["{0} unique cards in scope · {1} match"] = ("UiMatches", "{0} verschiedene Karten · {1} Treffer", "{0} کارت یکتا · {1} مطابق فیلتر"),
         ["Selection Basket ({0})"] = ("UiBasketCount", "Auswahlkorb ({0})", "سبد انتخاب ({0})"),
+        ["Selection basket"] = ("UiBasketName", "Auswahlkorb", "سبد انتخاب"),
         ["Home"] = ("UiHome", "Start", "خانه"),
         ["Cards"] = ("UiCards", "Karten", "کارت‌ها"),
         ["Lists"] = ("UiLists", "Listen", "فهرست‌ها"),

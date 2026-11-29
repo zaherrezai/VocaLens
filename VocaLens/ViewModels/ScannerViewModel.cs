@@ -199,7 +199,7 @@ internal partial class ScannerViewModel : BaseViewModel
         try
         {
             using var stream = await FileSystem.OpenAppPackageFileAsync("market_sample.png");
-            await ScanStream(stream, "Am Wochenmarkt", ScanLanguages.All[0]);
+            await ScanStream(stream, "Am Wochenmarkt", ScanLanguages.German);
         }
         catch (Exception) { ProviderStatus = "Could not read the sample image."; }
     }

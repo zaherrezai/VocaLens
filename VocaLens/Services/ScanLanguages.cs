@@ -9,13 +9,18 @@ internal static class ScanLanguages
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(2) };
     internal static readonly ScanLanguage[] All =
     [
+#if WINDOWS
+        new("فارسی", "fa", "fas", "DB1C0A91208AFF00D3CF1ED2C1D23F76419AFD5F024688B4F71ADC3F2CE4A505"),
+        new("العربية", "ar", "ara", "E3206D3DC87FD50C24A0FB9F01838615911D25168F4E64415244B67D2BB3E729"),
+#endif
         new("Deutsch", "de", "deu", ""),
         new("English", "en", "eng", "7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2"),
         new("Français", "fr", "fra", "CED037562E8C80C13122DECE28DD477D399AF80911A28791A66A63AC1E3445CA"),
         new("Italiano", "it", "ita", "B8F89E1E785118DAC4D51AE042C029A64EDB5C3EE42EF73027A6D412748D8827"),
         new("Español", "es", "spa", "6F2E04D02774A18F01BED44B1111F2CD7F3BA7AC9DC4373CD3F898A40EA6B464")
     ];
-    internal static ScanLanguage Current => All.FirstOrDefault(x => x.Code == Preferences.Default.Get("scan.language", "de")) ?? All[0];
+    internal static ScanLanguage German => All.First(x => x.Code == "de");
+    internal static ScanLanguage Current => All.FirstOrDefault(x => x.Code == Preferences.Default.Get("scan.language", "de")) ?? German;
     internal static string DirectoryPath => Path.Combine(FileSystem.AppDataDirectory, "tessdata");
 
     internal static bool Available(ScanLanguage language) // Checks offline availability
