@@ -35,6 +35,7 @@ internal class ScannerViewModel : BaseViewModel
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         EnrichCardsCommand = new RelayCommand(EnrichCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
+        RestoreLibrary();
         AiSettings settings = ReadSettings();
         if (Providers.Contains(settings.Provider)) _selectedProvider = settings.Provider;
     }
@@ -65,6 +66,39 @@ internal class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
+    public ObservableCollection<CardDraft> Library { get; } = new();
+    private bool libraryReadable = true;
+    private static string LibraryPath => Path.Combine(FileSystem.AppDataDirectory, "cards.json");
+
+    private void RestoreLibrary() // Loads saved cards
+    {
+        try
+        {
+            if (!File.Exists(LibraryPath)) return;
+            var cards = JsonSerializer.Deserialize<List<CardDraft>>(File.ReadAllText(LibraryPath));
+            foreach (var card in cards ?? []) Library.Add(card);
+        }
+        catch (Exception)
+        {
+            libraryReadable = false;
+            ProviderStatus = "Could not open the saved library. Changes will stay in this session.";
+        }
+    }
+
+    internal void SaveLibrary() // Saves the card collection
+    {
+        if (!libraryReadable) return;
+        try
+        {
+            File.WriteAllText(LibraryPath + ".tmp", JsonSerializer.Serialize(Library));
+            File.Move(LibraryPath + ".tmp", LibraryPath, true);
+        }
+        catch (Exception)
+        {
+            ProviderStatus = "Could not save cards on this device.";
+        }
+    }
+
     public string CardsJson => JsonSerializer.Serialize(
         CardDrafts,
         new JsonSerializerOptions
@@ -313,8 +347,10 @@ internal class ScannerViewModel : BaseViewModel
                 ? CardDraft.FromWord(item.Word)
                 : CardDraft.FromPhrase(item.Phrase!);
             CardDrafts.Add(item.Draft);
+            if (!Library.Contains(item.Draft)) Library.Add(item.Draft);
         }
 
+        SaveLibrary();
         AreCardsVisible = true;
         OnPropertyChanged(nameof(CardsJson));
     }
@@ -353,6 +389,7 @@ internal class ScannerViewModel : BaseViewModel
             MergeGeminiResponse(json);
             GeminiResultJson = json;
             ProviderStatus = $"{CardDrafts.Count} cards updated with {SelectedProvider}.";
+            SaveLibrary();
             AreCardsVisible = true;
         }
         catch (OperationCanceledException)
@@ -656,9 +693,9 @@ internal class ScannerViewModel : BaseViewModel
                             colloquialMeaning = optionalText, synonyms = list, antonyms = list, examples = list,
                             article = optionalText, plural = optionalText, partizipII = optionalText,
                             praeteritum = optionalText, auxiliaryVerb = optionalText, prepositions = list,
-                            languageLevel = optionalText, grammarNotes = optionalText
+                            languageLevel = optionalText, grammarNotes = optionalText, pronunciation = optionalText, wordFamily = list, genitive = optionalText
                         },
-                        required = new[] { "id", "originalText", "correctedText", "lemma", "cardType", "partOfSpeech", "translation", "definition", "colloquialMeaning", "synonyms", "antonyms", "examples", "article", "plural", "partizipII", "praeteritum", "auxiliaryVerb", "prepositions", "languageLevel", "grammarNotes" }
+                        required = new[] { "id", "originalText", "correctedText", "lemma", "cardType", "partOfSpeech", "translation", "definition", "colloquialMeaning", "synonyms", "antonyms", "examples", "article", "plural", "partizipII", "praeteritum", "auxiliaryVerb", "prepositions", "languageLevel", "grammarNotes", "pronunciation", "wordFamily", "genitive" }
                     }
                 }
             },
@@ -897,16 +934,17 @@ internal sealed class SelectionItem
 
 internal sealed class CardDraft : INotifyPropertyChanged
 {
-    private CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
+    [JsonConstructor]
+    public CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
     {
         Id = Guid.NewGuid();
         CardType = cardType;
         OriginalText = originalText;
         WordIndexes = wordIndexes;
-        CreatedAt = DateTimeOffset.UtcNow;
+        CreatedAt = DateTimeOffset.Now;
     }
 
-    public Guid Id { get; }
+    public Guid Id { get; init; }
     public string OriginalText { get; }
     public string? CorrectedText { get; set; }
     public string? Lemma { get; set; }
@@ -925,10 +963,13 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public string? AuxiliaryVerb { get; set; }
     public List<string> Prepositions { get; set; } = new();
     public string? LanguageLevel { get; set; }
+    public string? Pronunciation { get; set; }
+    public List<string>? WordFamily { get; set; }
+    public string? Genitive { get; set; }
     public string? GrammarNotes { get; set; }
     public bool IsFavorite { get; set; }
     public int? Difficulty { get; set; }
-    public DateTimeOffset CreatedAt { get; }
+    public DateTimeOffset CreatedAt { get; init; }
     public List<string> Categories { get; set; } = new();
     public List<string> Tags { get; set; } = new();
     public IReadOnlyList<int> WordIndexes { get; }
@@ -1006,6 +1047,9 @@ internal sealed class CardDraft : INotifyPropertyChanged
         AuxiliaryVerb = value.AuxiliaryVerb;
         Prepositions = value.Prepositions ?? new();
         LanguageLevel = value.LanguageLevel;
+        Pronunciation = value.Pronunciation;
+        WordFamily = value.WordFamily;
+        Genitive = value.Genitive;
         GrammarNotes = value.GrammarNotes;
         foreach (PropertyDescriptor property in TypeDescriptor.GetProperties(this))
         {
@@ -1057,6 +1101,9 @@ internal sealed class GeminiCard
     public string? AuxiliaryVerb { get; set; }
     public List<string>? Prepositions { get; set; }
     public string? LanguageLevel { get; set; }
+    public string? Pronunciation { get; set; }
+    public List<string>? WordFamily { get; set; }
+    public string? Genitive { get; set; }
     public string? GrammarNotes { get; set; }
 }
 
