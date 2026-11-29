@@ -1,8 +1,14 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="VocaLens.Views.CardsView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ <ContentPage.Resources><Style TargetType="Button">
+  <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#302A42}"/>
+  <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=#DFD2FF}"/>
+  <Setter Property="BorderColor" Value="#CFC2EB"/><Setter Property="BorderWidth" Value="1"/>
+  <Setter Property="CornerRadius" Value="20"/><Setter Property="MinimumHeightRequest" Value="44"/>
+ </Style></ContentPage.Resources>
  <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="720" HorizontalOptions="Fill">
   <VerticalStackLayout Spacing="4">
-   <Grid ColumnDefinitions="*,Auto"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button Grid.Column="1" Text="Filters" Clicked="ToggleFilters"/></Grid>
+   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/><Button Grid.Column="2" Text="Filters" Clicked="ToggleFilters"/></Grid>
    <ScrollView x:Name="Filters" IsVisible="False" MaximumHeightRequest="220"><VerticalStackLayout Spacing="4">
     <Picker x:Name="Period" Title="Date added" SelectedIndexChanged="FilterChanged"/>
     <Picker x:Name="Weekday" Title="Day of the week" SelectedIndexChanged="FilterChanged"/>
@@ -16,17 +22,16 @@
     <VerticalStackLayout x:Name="Front" VerticalOptions="Center" Spacing="14">
      <Label Text="{Binding DisplayText}" FontSize="38" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
      <Label Text="{Binding Pronunciation}" HorizontalTextAlignment="Center"/>
-     <Label x:Name="Kind" HorizontalTextAlignment="Center" TextColor="#9965ED"/>
+     <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" HorizontalTextAlignment="Center" TextColor="#5629A5"/></Border>
      <Label Text="{Binding TranslationDisplay}" FlowDirection="RightToLeft" FontSize="24" HorizontalTextAlignment="Center"/>
     </VerticalStackLayout>
     <ScrollView x:Name="Back"><VerticalStackLayout x:Name="Details" Spacing="8"/></ScrollView>
    </Grid>
   </Border>
-  <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+  <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto" HorizontalOptions="Center" ColumnSpacing="12">
    <Button x:Name="Prev" Text="‹" Clicked="Previous" SemanticProperties.Description="Previous card"/>
    <Button x:Name="Flip" Grid.Column="1" Text="Flip card" Clicked="Turn"/>
-   <Button x:Name="Heart" Grid.Column="2" Text="♡" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/>
-   <Button x:Name="Next" Grid.Column="3" Text="›" Clicked="Forward" SemanticProperties.Description="Next card"/>
+   <Button x:Name="Next" Grid.Column="2" Text="›" Clicked="Forward" SemanticProperties.Description="Next card"/>
   </Grid>
  </Grid>
 </ContentPage>

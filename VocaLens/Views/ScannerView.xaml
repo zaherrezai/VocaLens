@@ -2,41 +2,50 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Name="ScannerPage"
-             Title="VocaLens" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+             Shell.NavBarIsVisible="False" Title="VocaLens" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
     <ContentPage.Resources>
         <Style TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#5530C7"/>
-            <Setter Property="TextColor" Value="White"/>
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#312946}"/>
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#37246F, Dark=#F3EDFF}"/>
+            <Setter Property="BorderColor" Value="#C9BEE7"/>
+            <Setter Property="BorderWidth" Value="1"/>
             <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinimumHeightRequest" Value="44"/>
+            <Setter Property="Padding" Value="14,7"/>
         </Style>
     </ContentPage.Resources>
     <Grid x:Name="FrameGrid" Padding="10" ColumnDefinitions="0,*" RowDefinitions="*,Auto" SizeChanged="ResizeWorkspace">
       <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-        <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
-            <Button Text="Open image" Command="{Binding SelectImageCommand}" />
-            <Grid WidthRequest="225" ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button BackgroundColor="#475569" Text="Word" Command="{Binding SelectWordModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
-                </Button>
-                <Button Grid.Column="1" BackgroundColor="#475569" Text="Phrase" Command="{Binding SelectPhraseModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
-                </Button>
-            </Grid>
-
-
-        </FlexLayout>
+        <Grid ColumnDefinitions="*,Auto" Padding="6,2">
+            <HorizontalStackLayout Spacing="9">
+                <Border Padding="8" StrokeThickness="0" BackgroundColor="#682BE3" StrokeShape="RoundRectangle 10">
+                    <Path Data="M2,4 Q7,2 12,6 Q17,2 22,4 L22,19 Q17,17 12,21 Q7,17 2,19 Z M12,6 L12,21" Stroke="White" StrokeThickness="1.6" WidthRequest="23" HeightRequest="23" Aspect="Uniform"/>
+                </Border>
+                <Label Text="VocaLens" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
+            </HorizontalStackLayout>
+            <Button Grid.Column="1" Text="Change image" Command="{Binding SelectImageCommand}" IsVisible="{Binding HasScan}"/>
+        </Grid>
         <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8">
+            <Border Stroke="#CDC4EB" StrokeShape="RoundRectangle 20" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#211E2B}">
+                <Grid>
             <ScrollView x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
                 <AbsoluteLayout x:Name="Canvas" HorizontalOptions="Start" VerticalOptions="Start">
                     <AbsoluteLayout.GestureRecognizers><PinchGestureRecognizer PinchUpdated="Pinched" /></AbsoluteLayout.GestureRecognizers>
                     <Image x:Name="Photo" Source="{Binding SelectedImage}" Aspect="Fill" InputTransparent="True" />
                 </AbsoluteLayout>
             </ScrollView>
-            <Label Text="Open an image to select its words." HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
-                <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger></Label.Triggers>
-            </Label>
+                    <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="14" Padding="16">
+                        <VerticalStackLayout.Triggers><DataTrigger TargetType="VerticalStackLayout" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False"/></DataTrigger></VerticalStackLayout.Triggers>
+                        <Border HorizontalOptions="Center" Stroke="#BBA8F4" BackgroundColor="#F2ECFF" Padding="20,14" StrokeShape="RoundRectangle 18">
+                            <Label Text="Aa" TextColor="#5632AB" FontSize="36" FontAttributes="Bold"/>
+                        </Border>
+                        <Label Text="Scan an image" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+                        <Label Text="Choose a photo, then tap words to make cards." HorizontalTextAlignment="Center"/>
+                        <Button BackgroundColor="#6032D5" TextColor="White" Text="Open image" HorizontalOptions="Center" Command="{Binding SelectImageCommand}"/>
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
             <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" Stroke="#C7B9F2" StrokeShape="RoundRectangle 18" Padding="14">
                 <ScrollView><VerticalStackLayout Spacing="8">
                     <Button x:Name="ClosePanel" Text="Close" Clicked="TogglePanel" />
@@ -55,11 +64,11 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
-            <Button Text="Create Cards" Command="{Binding CreateCardsCommand}" />
+            <Button BackgroundColor="#6032D5" TextColor="White" Text="Create Cards" Command="{Binding CreateCardsCommand}" />
             <Picker Title="Provider"
                     ItemsSource="{Binding Providers}"
                     SelectedItem="{Binding SelectedProvider}" />
-            <Button Text="Send to AI"
+            <Button BackgroundColor="#6032D5" TextColor="White" Text="Send to AI"
                     Command="{Binding EnrichCardsCommand}"
                     IsEnabled="{Binding CanEnrich}" />
             <Button Text="Cancel"
@@ -71,7 +80,7 @@
                 <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
             </HorizontalStackLayout>
 
-                    <HorizontalStackLayout Spacing="8"><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                     <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"
                             AutoSize="TextChanges"
@@ -82,18 +91,44 @@
                 </VerticalStackLayout></ScrollView>
             </Border>
         </Grid>
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+        <VerticalStackLayout Grid.Row="2" Spacing="6" IsVisible="{Binding HasScan}">
+            <Grid HorizontalOptions="Center" WidthRequest="220" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Word" Command="{Binding SelectWordModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+                <Button Grid.Column="1" Text="Phrase" Command="{Binding SelectPhraseModeCommand}">
+                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+                </Button>
+            </Grid>
+        <Grid HorizontalOptions="Center" ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="4">
             <Button Text="&#8722;" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
             <Button Grid.Column="1" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
             <Button Grid.Column="2" Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
             <Button Grid.Column="3" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/>
         </Grid>
+        </VerticalStackLayout>
       </Grid>
-      <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8" Padding="4">
-        <Border StrokeThickness="0" BackgroundColor="#E5DAFF" Padding="14,8" StrokeShape="RoundRectangle 14">
-          <Label Text="Home" TextColor="#45249B" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+      <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="2" Padding="2">
+        <Border StrokeThickness="0" BackgroundColor="#E8DFFF" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Home">
+          <VerticalStackLayout Spacing="3"><Path Data="M2,11 L12,2 L22,11 L22,22 L15,22 L15,15 L9,15 L9,22 L2,22 Z" Stroke="#6126DC" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
+          <Label Text="Home" FontSize="11" TextColor="{AppThemeBinding Light=#6126DC, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
         </Border>
-        <Button Text="{Binding Library.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards"/>
+        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Cards">
+          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowCards"/></Border.GestureRecognizers><VerticalStackLayout Spacing="3"><Path Data="M2,8 L12,2 L22,8 L12,14 Z M2,13 L12,19 L22,13 M2,18 L12,24 L22,18" Stroke="#534B68" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
+          <Label Text="Cards" FontSize="11" TextColor="{AppThemeBinding Light=#534B68, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
+        </Border>
+        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Lists">
+          <VerticalStackLayout Spacing="3"><Path Data="M2,6 L9,6 L11,9 L22,9 L22,20 L2,20 Z" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
+          <Label Text="Lists" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
+        </Border>
+        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Progress">
+          <VerticalStackLayout Spacing="3"><Path Data="M4,21 L4,12 M11,21 L11,3 M18,21 L18,8" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
+          <Label Text="Progress" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
+        </Border>
+        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Settings">
+          <VerticalStackLayout Spacing="3"><Path Data="M12,2 L15,5 L19,5 L19,9 L22,12 L19,15 L19,19 L15,19 L12,22 L9,19 L5,19 L5,15 L2,12 L5,9 L5,5 L9,5 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
+          <Label Text="Settings" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
+        </Border>
       </StackLayout>
     </Grid>
 </ContentPage>
