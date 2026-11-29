@@ -1,11 +1,9 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
-using Tesseract;
+using VocaLens.Services;
 
 namespace VocaLens.ViewModels;
 
@@ -21,7 +19,6 @@ internal partial class ScannerViewModel : BaseViewModel
     private string _selectedProvider = "Google Gemini";
     private CancellationTokenSource? _geminiCancellation;
     private bool _cancelledByUser;
-    private static readonly HttpClient GeminiClient = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public ScannerViewModel() // Sets up commands
     {
@@ -71,15 +68,11 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
     public ObservableCollection<CardDraft> Library { get; } = new();
     private bool libraryReadable = true;
-    private static string LibraryPath => Path.Combine(FileSystem.AppDataDirectory, "cards.json");
-
     private void RestoreLibrary() // Loads saved cards
     {
         try
         {
-            if (!File.Exists(LibraryPath)) return;
-            var cards = JsonSerializer.Deserialize<List<CardDraft>>(File.ReadAllText(LibraryPath));
-            foreach (var card in cards ?? []) Library.Add(card);
+            foreach (var card in CardLibrary.Load()) Library.Add(card);
         }
         catch (Exception)
         {
@@ -93,8 +86,7 @@ internal partial class ScannerViewModel : BaseViewModel
         if (!libraryReadable) return;
         try
         {
-            File.WriteAllText(LibraryPath + ".tmp", JsonSerializer.Serialize(Library));
-            File.Move(LibraryPath + ".tmp", LibraryPath, true);
+            CardLibrary.Save(Library);
         }
         catch (Exception)
         {
@@ -185,46 +177,17 @@ internal partial class ScannerViewModel : BaseViewModel
 
     internal async Task ScanImage(FileResult file) // Scans a selected or captured image
     {
-        using var input = await file.OpenReadAsync();
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer);
-        var pixels = buffer.ToArray();
-        string tessdataPath = Path.Combine(FileSystem.AppDataDirectory, "tessdata");
-        Directory.CreateDirectory(tessdataPath);
-
-        using var sourceStream = await FileSystem.OpenAppPackageFileAsync("tessdata/deu.traineddata");
-        string filePath = Path.Combine(tessdataPath, "deu.traineddata");
-        using (var destinationStream = File.Create(filePath))
-        {
-            await sourceStream.CopyToAsync(destinationStream);
-        }
-
-        using var engine = new TesseractEngine(tessdataPath, "deu", EngineMode.Default);
-        using var img = Pix.LoadFromMemory(pixels);
-        using var page = engine.Process(img);
-        var recognized = new System.Text.StringBuilder();
+        var scan = await ImageScanner.ReadAsync(file);
         LoadWords(string.Empty);
-        ScanWidth = img.Width;
-        ScanHeight = img.Height;
-        using var iterator = page.GetIterator();
-        iterator.Begin();
-        do
+        ScanWidth = scan.Width;
+        ScanHeight = scan.Height;
+        foreach (var word in scan.Words)
         {
-            var raw = iterator.GetText(PageIteratorLevel.Word)?.Trim();
-            if (string.IsNullOrEmpty(raw) || !iterator.TryGetBoundingBox(PageIteratorLevel.Word, out var box)) continue;
-            if (recognized.Length > 0) recognized.Append(' ');
-            int start = recognized.Length;
-            recognized.Append(raw);
-            var match = Regex.Match(raw, @"\p{L}+(?:[-’']\p{L}+)*");
-            if (match.Success)
-                Words.Add(new WordToken(match.Value, Words.Count, start + match.Index, match.Length)
-                {
-                    Bounds = new Microsoft.Maui.Graphics.Rect(box.X1, box.Y1, box.Width, box.Height),
-                    IsPhraseMode = IsPhraseMode
-                });
-        } while (iterator.Next(PageIteratorLevel.Word));
-        ExtractedText = recognized.ToString();
-        SelectedImage = ImageSource.FromStream(() => new MemoryStream(pixels, false));
+            word.IsPhraseMode = IsPhraseMode;
+            Words.Add(word);
+        }
+        ExtractedText = scan.Text;
+        SelectedImage = ImageSource.FromStream(() => new MemoryStream(scan.Pixels, false));
         OnPropertyChanged(nameof(HasScan));
     }
 
