@@ -81,9 +81,21 @@ public partial class LibraryView : ContentPage
         if (choice == urgent) card.IsUrgent = !card.IsUrgent;
         else if (choice == "Folders")
         {
-            var names = await DisplayPromptAsync("Folders", "Separate folder names with commas.", initialValue: string.Join(", ", card.Categories));
-            if (names == null) return;
-            card.Categories = names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var names = model.FolderNames.Concat(model.Library.SelectMany(entry => entry.Categories))
+                .Except(model.Library.SelectMany(entry => entry.ScanFolders), StringComparer.OrdinalIgnoreCase)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
+            if (names.Length == 0)
+            {
+                await DisplayAlertAsync("Folders", "Create a personal folder from the library first.", "OK");
+                return;
+            }
+            var labels = names.Select(name => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase) ? $"✓ {name}" : name).ToArray();
+            var selected = await DisplayActionSheetAsync("Choose a folder to add or remove", "Cancel", null, labels);
+            int position = Array.IndexOf(labels, selected);
+            if (position < 0) return;
+            string name = names[position];
+            if (card.Categories.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0)
+                card.Categories.Add(name);
         }
         else if (choice == "Difficulty")
         {

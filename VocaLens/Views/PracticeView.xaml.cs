@@ -8,6 +8,8 @@ public partial class PracticeView : ContentPage
     private readonly List<CardDraft> source;
     private List<CardDraft> cards = [];
     private bool ready;
+    private readonly HashSet<string> include = [];
+    private readonly HashSet<string> exclude = [];
 
     internal PracticeView(ScannerViewModel model, List<CardDraft> source) // Sets up a practice session
     {
@@ -16,9 +18,17 @@ public partial class PracticeView : ContentPage
         InitializeComponent();
         Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" };
         Weekday.ItemsSource = new[] { "Every weekday" }.Concat(Enum.GetNames<DayOfWeek>()).ToArray();
-        Type.ItemsSource = new[] { "All types", "Word", "Noun", "Adjective", "Verb", "Phrase" };
+        var labels = new[] { "Word", "Phrase", "Noun", "Verb", "Adjective" }
+            .Concat(source.SelectMany(card => card.Tags.Concat(card.Categories).Append(card.PartOfSpeech ?? "")))
+            .Where(term => !string.IsNullOrWhiteSpace(term)).DistinctBy(Normalize);
+        foreach (var label in labels)
+        {
+            var button = new Button { Text = label, CommandParameter = label, Margin = new Thickness(0,0,6,4) };
+            button.Clicked += ToggleTerm;
+            Types.Children.Add(button);
+        }
         Level.ItemsSource = new[] { "All difficulties", "Easy", "Medium", "Hard" };
-        Period.SelectedIndex = Weekday.SelectedIndex = Type.SelectedIndex = Level.SelectedIndex = 0;
+        Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
         From.Date = DateTime.Today.AddMonths(-1);
         Through.Date = DateTime.Today;
         ready = true;
@@ -38,9 +48,29 @@ public partial class PracticeView : ContentPage
         };
     }
 
-    private static string[] Terms(string? text) // Reads comma-separated terms
+    private void ToggleTerm(object? sender, EventArgs e) // Cycles a filter choice
     {
-        return (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Normalize).ToArray();
+        if (sender is not Button { CommandParameter: string label } button) return;
+        var key = Normalize(label);
+        if (include.Remove(key)) exclude.Add(key);
+        else if (!exclude.Remove(key)) include.Add(key);
+        button.Text = include.Contains(key) ? $"+ {label}" : exclude.Contains(key) ? $"− {label}" : label;
+        button.BackgroundColor = Color.FromArgb(include.Contains(key) ? "#DCCEFF" : exclude.Contains(key) ? "#F7D5DE" : "#EEE8FA");
+        Refresh();
+    }
+
+    private void Reset(object? sender, EventArgs e) // Clears practice filters
+    {
+        include.Clear();
+        exclude.Clear();
+        foreach (var button in Types.Children.OfType<Button>())
+        {
+            button.Text = (string)button.CommandParameter;
+            button.BackgroundColor = Color.FromArgb("#EEE8FA");
+        }
+        Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
+        Favorites.IsChecked = Urgent.IsChecked = false;
+        Refresh();
     }
 
     private void Refresh() // Applies all practice filters
@@ -48,20 +78,20 @@ public partial class PracticeView : ContentPage
         if (!ready) return;
         Dates.IsVisible = Period.SelectedIndex == 4;
         var end = Dates.IsVisible ? Through.Date ?? DateTime.Today : DateTime.MaxValue;
-        var include = Terms(Include.Text);
-        var exclude = Terms(Exclude.Text);
         var today = DateTime.Today;
         var start = Period.SelectedIndex switch { 1 => today, 2 => today.AddDays(-6), 3 => today.AddMonths(-1), 4 => From.Date ?? today, _ => DateTime.MinValue };
         cards = source.Where(card =>
         {
             var date = card.CreatedAt.Date;
             var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
-            var type = Type.SelectedItem as string;
-            return (Type.SelectedIndex <= 0 || labels.Contains(Normalize(type!))) &&
+            return 
                 (Level.SelectedIndex <= 0 || card.Difficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
-                && (!Favorites.IsChecked || card.IsFavorite) && (include.Length == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
+                && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
         }).Take((int)Count.Value).ToList();
+        Reason.Text = source.Count == 0 ? "This folder has no cards yet." :
+            cards.Count == 0 ? "No cards match these filters. Reset to practice this folder." : "";
+        Reason.IsVisible = cards.Count == 0;
         Start.IsEnabled = cards.Count > 0;
         Start.Text = $"Start practice ({cards.Count})";
     }
