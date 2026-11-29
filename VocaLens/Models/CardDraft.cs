@@ -39,6 +39,7 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public string? Genitive { get; set; }
     public string? GrammarNotes { get; set; }
     public bool IsFavorite { get; set; }
+    public List<string> ScanFolders { get; set; } = [];
     public bool IsUrgent { get; set; }
     public int? Difficulty { get; set; }
     public DateTimeOffset CreatedAt { get; init; }

@@ -66,6 +66,17 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
+    private string? currentScanFolder;
+    internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
+
+    internal bool AddFolder(string name) // Saves an empty or populated folder
+    {
+        if (FolderNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;
+        FolderNames.Add(name);
+        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
+        return true;
+    }
+
     public ObservableCollection<CardDraft> Library { get; } = new();
     private bool libraryReadable = true;
     private void RestoreLibrary() // Loads saved cards
@@ -178,6 +189,11 @@ internal partial class ScannerViewModel : BaseViewModel
     internal async Task ScanImage(FileResult file) // Scans a selected or captured image
     {
         var scan = await ImageScanner.ReadAsync(file);
+        string stem = Path.GetFileNameWithoutExtension(file.FileName);
+        string name = $"{(string.IsNullOrWhiteSpace(stem) ? "Scan" : stem)} · {DateTime.Now:g}";
+        currentScanFolder = name;
+        int suffix = 2;
+        while (!AddFolder(currentScanFolder)) currentScanFolder = $"{name} ({suffix++})";
         LoadWords(string.Empty);
         ScanWidth = scan.Width;
         ScanHeight = scan.Height;
@@ -337,6 +353,8 @@ internal partial class ScannerViewModel : BaseViewModel
                 item.CreatedHere = true;
                 created++;
             }
+            if (currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
+                card.ScanFolders.Add(currentScanFolder);
             item.Draft = card;
             if (!CardDrafts.Contains(card) && string.IsNullOrWhiteSpace(card.Translation)) CardDrafts.Add(card);
         }

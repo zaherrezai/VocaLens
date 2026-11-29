@@ -27,18 +27,36 @@ public partial class LibraryView : ContentPage
     {
         visible = model.Library.Where(matches).OrderByDescending(card => card.CreatedAt).ToList();
         Heading.Text = $"{folder ?? "Cards"} ({visible.Count})";
-        List.ItemsSource = visible;
+        List.IsVisible = folder != null;
+        FolderPane.IsVisible = NewFolder.IsVisible = folder == null;
+        List.ItemsSource = folder == null ? null : visible;
         Folders.Clear();
         if (folder != null) return;
-        AddFolder("Words", card => card.CardType == CardType.Word);
-        AddFolder("Phrases", card => card.CardType == CardType.Phrase);
-        var names = visible.SelectMany(card => card.Categories).Distinct(StringComparer.OrdinalIgnoreCase).Order();
-        foreach (var name in names) AddFolder(name, card => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase));
+        var names = model.FolderNames.Concat(visible.SelectMany(card => card.ScanFolders.Concat(card.Categories)))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase);
+        foreach (var name in names)
+            AddFolder(name, card => card.ScanFolders.Concat(card.Categories).Contains(name, StringComparer.OrdinalIgnoreCase));
+        if (visible.Any(card => card.ScanFolders.Count == 0 && card.Categories.Count == 0))
+            AddFolder("Earlier cards", card => card.ScanFolders.Count == 0 && card.Categories.Count == 0);
+        if (Folders.Count == 0) Folders.Add(new Label { Text = "Scan an image or create your first folder." });
     }
 
-    private void AddFolder(string name, Func<CardDraft, bool> filter) // Adds a folder shortcut
+    private async void CreateFolder(object? sender, EventArgs e) // Creates a personal folder
     {
-        var button = new Button { Text = $"{name}  ({visible.Count(filter)})   ›", HorizontalOptions = LayoutOptions.Fill };
+        var name = (await DisplayPromptAsync("New folder", "Folder name", maxLength: 80))?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        if (name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase) ||
+            model.Library.Any(card => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase)) || !model.AddFolder(name))
+            await DisplayAlertAsync("Folders", "This folder already exists.", "OK");
+        Reload();
+    }
+
+    private void AddFolder(string name, Func<CardDraft, bool> filter) // Opens a folder from its row
+    {
+        var button = new Button { Text = $"{name}   ({visible.Count(filter)})   ›", CornerRadius = 14,
+            BorderColor = Color.FromArgb("#CBBCE7"), BorderWidth = 1, Padding = new Thickness(14,8) };
+        button.SetAppThemeColor(Button.BackgroundColorProperty, Colors.White, Color.FromArgb("#30283C"));
+        button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
         button.Clicked += async (_, _) => await Navigation.PushAsync(new LibraryView(model, name, filter));
         Folders.Add(button);
     }
