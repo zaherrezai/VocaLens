@@ -51,6 +51,8 @@ internal static class CardResponse
     internal static string ReadGeminiText(string responseJson) // Reads structured output
     {
         using JsonDocument document = JsonDocument.Parse(responseJson);
+        if (document.RootElement.TryGetProperty("status", out var state) && state.GetString() != "completed")
+            throw new InvalidOperationException($"Gemini {state.GetString()}: {ReadSafeError(responseJson)}");
         if (!document.RootElement.TryGetProperty("steps", out JsonElement steps))
             throw new InvalidOperationException("Gemini returned no interaction steps.");
         foreach (JsonElement step in steps.EnumerateArray())
@@ -72,14 +74,14 @@ internal static class CardResponse
         try
         {
             using JsonDocument document = JsonDocument.Parse(responseText);
-            if (document.RootElement.TryGetProperty("error", out JsonElement error) &&
-                error.TryGetProperty("message", out JsonElement message))
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("error", out JsonElement error) && error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("message", out JsonElement message) && message.ValueKind == JsonValueKind.String)
                 return Limit(message.GetString());
         }
         catch (JsonException)
         {
         }
-        return Limit(responseText);
+        return "The provider returned no error details.";
     }
 
     internal static string Limit(string? text) // Limits provider error text

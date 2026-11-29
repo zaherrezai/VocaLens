@@ -23,8 +23,7 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
 
     internal async Task<string> SendAsync(ProviderSettings provider, CancellationToken cancellationToken) // Sends with limited retries
     {
-        if (providerName == "Google Gemini")
-            return await SendGeminiBackground(provider, cancellationToken);
+        bool gemini = providerName == "Google Gemini";
 
         int timeoutSeconds = GetTimeoutSeconds(provider);
         int maxRetries = GetMaxRetries(provider);
@@ -32,7 +31,7 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
         for (int attempt = 1; attempt <= attempts; attempt++)
         {
             report($"{providerName}: attempt {attempt} of {attempts}...");
-            using var request = BuildOpenAiRequest(provider, providerName == "Custom");
+            using var request = gemini ? BuildGeminiRequest(provider) : BuildOpenAiRequest(provider, providerName == "Custom");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
             try
@@ -59,68 +58,6 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
         throw new TimeoutException("Provider request did not complete.");
     }
 
-    private async Task<string> SendGeminiBackground(ProviderSettings provider, CancellationToken cancellationToken) // Polls one Gemini interaction
-    {
-        int timeoutSeconds = GetTimeoutSeconds(provider);
-        int maxRetries = GetMaxRetries(provider);
-        using var overall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        overall.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-        string? interactionId = null;
-        string responseText = string.Empty;
-
-        for (int attempt = 1; attempt <= maxRetries + 1; attempt++)
-        {
-            report($"Google Gemini: starting interaction ({attempt}/{maxRetries + 1})...");
-            using var request = BuildGeminiRequest(provider);
-            using HttpResponseMessage response = await Client.SendAsync(request, overall.Token);
-            responseText = await response.Content.ReadAsStringAsync(overall.Token);
-            if (response.IsSuccessStatusCode) break;
-            bool retryable = IsRetryable(response.StatusCode);
-            if (!retryable || attempt > maxRetries)
-                throw new InvalidOperationException($"Google Gemini request failed ({(int)response.StatusCode}): {ReadSafeError(responseText)}");
-            int delay = attempt * 2;
-            report($"Google Gemini: service busy, retrying in {delay} seconds...");
-            await Task.Delay(TimeSpan.FromSeconds(delay), overall.Token);
-        }
-
-        string status = ReadInteractionState(responseText, out interactionId);
-        if (status == "completed") return responseText;
-        if (string.IsNullOrWhiteSpace(interactionId)) throw new InvalidOperationException("Gemini did not return an interaction ID.");
-
-        int pollFailures = 0;
-        while (!overall.IsCancellationRequested)
-        {
-            report($"Google Gemini: {status}, waiting for completion...");
-            await Task.Delay(TimeSpan.FromSeconds(3), overall.Token);
-            using var poll = new HttpRequestMessage(
-                HttpMethod.Get,
-                $"https://generativelanguage.googleapis.com/v1beta/interactions/{Uri.EscapeDataString(interactionId)}");
-            poll.Headers.Add("x-goog-api-key", provider.ApiKey);
-            using HttpResponseMessage response = await Client.SendAsync(poll, overall.Token);
-            responseText = await response.Content.ReadAsStringAsync(overall.Token);
-            if (!response.IsSuccessStatusCode)
-            {
-                bool retryable = IsRetryable(response.StatusCode);
-                if (retryable && pollFailures++ < maxRetries) continue;
-                throw new InvalidOperationException($"Gemini status check failed ({(int)response.StatusCode}): {ReadSafeError(responseText)}");
-            }
-            pollFailures = 0;
-            status = ReadInteractionState(responseText, out _);
-            if (status == "completed") return responseText;
-            if (status == "failed") throw new InvalidOperationException($"Gemini interaction failed: {ReadSafeError(responseText)}");
-        }
-        throw new OperationCanceledException(overall.Token);
-    }
-
-    private static string ReadInteractionState(string responseJson, out string? id) // Reads interaction progress
-    {
-        using JsonDocument document = JsonDocument.Parse(responseJson);
-        id = document.RootElement.TryGetProperty("id", out JsonElement idElement) ? idElement.GetString() : null;
-        return document.RootElement.TryGetProperty("status", out JsonElement statusElement)
-            ? statusElement.GetString() ?? "unknown"
-            : "unknown";
-    }
-
     private static int GetTimeoutSeconds(ProviderSettings provider) // Limits request timeout
     {
         return Math.Clamp(provider.TimeoutSeconds ?? 300, 30, 300);
@@ -143,7 +80,7 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
         {
             model = NormalizeGeminiModel(provider.Model),
             input = prompt,
-            background = true,
+            background = false,
             response_format = new
             {
                 type = "text",
@@ -155,6 +92,7 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
             HttpMethod.Post,
             "https://generativelanguage.googleapis.com/v1beta/interactions");
         request.Headers.Add("x-goog-api-key", provider.ApiKey);
+        request.Headers.Add("Api-Revision", "2026-05-20");
         request.Content = JsonContent.Create(body, options: JsonOptions());
         return request;
     }
