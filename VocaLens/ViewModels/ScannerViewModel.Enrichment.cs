@@ -15,19 +15,17 @@ internal partial class ScannerViewModel
             return;
         }
 
-        AiSettings settings = ReadSettings();
-        ProviderSettings? provider = GetProviderSettings(settings);
-        if (provider == null)
-        {
-            return;
-        }
-
         IsEnriching = true;
         _cancelledByUser = false;
         try
         {
             _geminiCancellation = new CancellationTokenSource();
-            var prompt = CardProviderClient.CreatePrompt(ExtractedText, CardDrafts);
+            AiSettings settings = ReadSettings();
+            var provider = await GetProviderSettings(settings);
+            if (provider == null) return;
+
+            var target = Preferences.Default.Get("translation.language", "fa");
+            var prompt = CardProviderClient.CreatePrompt(ExtractedText, CardDrafts, scanLanguage, target);
             var client = new CardProviderClient(SelectedProvider, prompt, status => ProviderStatus = status);
             string responseText = await client.SendAsync(provider, _geminiCancellation.Token);
 
@@ -35,6 +33,7 @@ internal partial class ScannerViewModel
                 ? ReadGeminiText(responseText)
                 : ReadOpenAiText(responseText);
             MergeGeminiResponse(json, CardDrafts);
+            foreach (var card in CardDrafts) card.TranslationLanguage = target;
             OnPropertyChanged(nameof(CardsJson));
             GeminiResultJson = json;
             ProviderStatus = $"{CardDrafts.Count} cards updated with {SelectedProvider}.";
@@ -121,13 +120,15 @@ internal partial class ScannerViewModel
         };
     }
 
-    private ProviderSettings? GetProviderSettings(AiSettings settings) // Validates provider settings
+    private async Task<ProviderSettings?> GetProviderSettings(AiSettings settings) // Validates provider settings
     {
         var provider = ProviderFor(settings);
         provider.Model = Preferences.Default.Get($"ai.model.{SelectedProvider}", provider.Model ?? string.Empty);
+        var saved = await SecureStorage.Default.GetAsync("provider.key." + SelectedProvider);
+        if (!string.IsNullOrWhiteSpace(saved)) provider.ApiKey = saved;
         if (string.IsNullOrWhiteSpace(provider.ApiKey))
         {
-            ProviderStatus = $"Add an API key for {SelectedProvider} to gemini.local.json.";
+            ProviderStatus = $"Add an API key for {SelectedProvider} in Settings.";
             return null;
         }
         if (string.IsNullOrWhiteSpace(provider.Model))

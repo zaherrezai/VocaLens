@@ -9,12 +9,12 @@ internal sealed class CardProviderClient(string providerName, string prompt, Act
 {
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    internal static string CreatePrompt(string context, IEnumerable<CardDraft> cards) // Captures the request content
+    internal static string CreatePrompt(string context, IEnumerable<CardDraft> cards, string sourceLanguage, string targetLanguage) // Captures the request content
     {
         var input = new
         {
-            sourceLanguage = "de",
-            targetLanguage = "fa",
+            sourceLanguage,
+            targetLanguage,
             context = string.IsNullOrWhiteSpace(context) ? null : context,
             cards = cards.Select(card => new { card.Id, card.OriginalText, card.CardType })
         };

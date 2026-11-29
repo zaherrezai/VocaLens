@@ -8,7 +8,7 @@ internal static class CardResponse
     internal static string BuildPrompt(object input) // Builds the shared prompt
     {
         return "Fill the linguistic fields for every card. Keep id, originalText, and cardType unchanged. " +
-            "Definition must be German and translation must be Persian. Return every card exactly once. Input:\n" +
+            "Write definitions in sourceLanguage and translations in targetLanguage. Use sourceLanguage grammar and leave inapplicable fields null. Return every card exactly once. Input:\n" +
             JsonSerializer.Serialize(input, JsonOptions());
     }
 

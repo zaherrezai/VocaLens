@@ -8,7 +8,7 @@ internal sealed record ScanResult(byte[] Pixels, int Width, int Height, string T
 
 internal static class ImageScanner
 {
-    internal static async Task<ScanResult> ReadAsync(Stream input) // Recognizes words and their bounds
+    internal static async Task<ScanResult> ReadAsync(Stream input, ScanLanguage language) // Recognizes words and their bounds
     {
         using var buffer = new MemoryStream();
         await input.CopyToAsync(buffer);
@@ -16,17 +16,8 @@ internal static class ImageScanner
 #if ANDROID
         return await AndroidImageScanner.ReadAsync(pixels);
 #else
-        string tessdataPath = Path.Combine(FileSystem.AppDataDirectory, "tessdata");
-        Directory.CreateDirectory(tessdataPath);
-
-        using var sourceStream = await FileSystem.OpenAppPackageFileAsync("tessdata/deu.traineddata");
-        string filePath = Path.Combine(tessdataPath, "deu.traineddata");
-        using (var destinationStream = File.Create(filePath))
-        {
-            await sourceStream.CopyToAsync(destinationStream);
-        }
-
-        using var engine = new TesseractEngine(tessdataPath, "deu", EngineMode.Default);
+        await ScanLanguages.PrepareAsync(language, false);
+        using var engine = new TesseractEngine(ScanLanguages.DirectoryPath, language.Pack, EngineMode.Default);
         using var img = Pix.LoadFromMemory(pixels);
         using var page = engine.Process(img);
         var recognized = new System.Text.StringBuilder();

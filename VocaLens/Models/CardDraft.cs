@@ -40,6 +40,8 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public string? GrammarNotes { get; set; }
     public bool IsFavorite { get; set; }
     public List<string> ScanFolders { get; set; } = [];
+    public string SourceLanguage { get; set; } = "de";
+    public string TranslationLanguage { get; set; } = "fa";
     public int ReviewCount { get; set; }
     public DateTimeOffset? LastReviewedAt { get; set; }
     public bool IsUrgent { get; set; }

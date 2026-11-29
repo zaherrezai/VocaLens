@@ -68,6 +68,7 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
+    private string scanLanguage = "de";
     private string? currentScanFolder;
     internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
 
@@ -198,7 +199,7 @@ internal partial class ScannerViewModel : BaseViewModel
         try
         {
             using var stream = await FileSystem.OpenAppPackageFileAsync("market_sample.png");
-            await ScanStream(stream, "Am Wochenmarkt");
+            await ScanStream(stream, "Am Wochenmarkt", ScanLanguages.All[0]);
         }
         catch (Exception) { ProviderStatus = "Could not read the sample image."; }
     }
@@ -206,12 +207,13 @@ internal partial class ScannerViewModel : BaseViewModel
     internal async Task ScanImage(FileResult file) // Opens a picked photo
     {
         using var stream = await file.OpenReadAsync();
-        await ScanStream(stream, Path.GetFileNameWithoutExtension(file.FileName));
+        await ScanStream(stream, Path.GetFileNameWithoutExtension(file.FileName), ScanLanguages.Current);
     }
 
-    private async Task ScanStream(Stream stream, string stem) // Loads the recognized words
+    private async Task ScanStream(Stream stream, string stem, ScanLanguage language) // Loads the recognized words
     {
-        var scan = await ImageScanner.ReadAsync(stream);
+        var scan = await ImageScanner.ReadAsync(stream, language);
+        scanLanguage = language.Code;
         string name = $"{(string.IsNullOrWhiteSpace(stem) ? "Scan" : stem)} · {DateTime.Now:g}";
         currentScanFolder = name;
         int suffix = 2;
@@ -366,11 +368,12 @@ internal partial class ScannerViewModel : BaseViewModel
         int created = 0;
         foreach (var item in SelectionBasket)
         {
-            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType &&
+            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType && existing.SourceLanguage == scanLanguage &&
                 (SameText(existing.OriginalText, item.Text) || SameText(existing.DisplayText, item.Text)));
             if (card == null)
             {
                 card = item.Word != null ? CardDraft.FromWord(item.Word) : CardDraft.FromPhrase(item.Phrase!);
+                card.SourceLanguage = scanLanguage;
                 Library.Add(card);
                 item.CreatedHere = true;
                 created++;
@@ -378,7 +381,7 @@ internal partial class ScannerViewModel : BaseViewModel
             if (currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
                 card.ScanFolders.Add(currentScanFolder);
             item.Draft = card;
-            if (!CardDrafts.Contains(card) && string.IsNullOrWhiteSpace(card.Translation)) CardDrafts.Add(card);
+            if (!CardDrafts.Contains(card) && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != Preferences.Default.Get("translation.language", "fa"))) CardDrafts.Add(card);
         }
         ProviderStatus = $"Created {created} · Already saved {SelectionBasket.Count - created} · Ready to translate {CardDrafts.Count}";
         SaveLibrary();
