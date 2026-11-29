@@ -17,15 +17,18 @@ public partial class ScannerView : ContentPage
             foreach (var word in model.Words)
             {
                 var button = new Button { BindingContext = word, BackgroundColor = Colors.Transparent,
-                    Padding = 0, MinimumHeightRequest = 0, MinimumWidthRequest = 0, BorderWidth = 0,
+                    Padding = 0, MinimumHeightRequest = 0, MinimumWidthRequest = 0, BorderWidth = 1, ZIndex = 2,
                     CornerRadius = 3, Command = model.ToggleTokenCommand, CommandParameter = word };
                 SemanticProperties.SetDescription(button, word.Text);
                 void Paint() // Highlights the active selection
                 {
-                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#6654C9A6") :
-                        word.IsAdded ? Color.FromArgb("#556A83B7") : Colors.Transparent;
+                    button.BorderColor = word.IsSelected ? Colors.DarkGreen :
+                        word.IsAdded ? Colors.SteelBlue : Color.FromArgb("#9075898A");
+                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#8054C9A6") :
+                        word.IsAdded ? Color.FromArgb("#556A83B7") : Color.FromArgb("#1075898A");
                 }
                 word.PropertyChanged += (_, _) => Paint();
+                Paint();
                 Canvas.Children.Add(button);
             }
             ResizePhoto();

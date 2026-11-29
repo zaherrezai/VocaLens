@@ -162,20 +162,19 @@ internal class ScannerViewModel : BaseViewModel
         using var engine = new TesseractEngine(tessdataPath, "deu", EngineMode.Default);
         using var img = Pix.LoadFromMemory(pixels);
         using var page = engine.Process(img);
-        ExtractedText = page.GetText();
+        var recognized = new System.Text.StringBuilder();
         LoadWords(string.Empty);
         ScanWidth = img.Width;
         ScanHeight = img.Height;
         using var iterator = page.GetIterator();
         iterator.Begin();
-        int offset = 0;
         do
         {
             var raw = iterator.GetText(PageIteratorLevel.Word)?.Trim();
             if (string.IsNullOrEmpty(raw) || !iterator.TryGetBoundingBox(PageIteratorLevel.Word, out var box)) continue;
-            int start = ExtractedText.IndexOf(raw, offset, StringComparison.Ordinal);
-            if (start < 0) continue;
-            offset = start + raw.Length;
+            if (recognized.Length > 0) recognized.Append(' ');
+            int start = recognized.Length;
+            recognized.Append(raw);
             var match = Regex.Match(raw, @"\p{L}+(?:[-’']\p{L}+)*");
             if (match.Success)
                 Words.Add(new WordToken(match.Value, Words.Count, start + match.Index, match.Length)
@@ -184,6 +183,7 @@ internal class ScannerViewModel : BaseViewModel
                     IsPhraseMode = IsPhraseMode
                 });
         } while (iterator.Next(PageIteratorLevel.Word));
+        ExtractedText = recognized.ToString();
         SelectedImage = ImageSource.FromStream(() => new MemoryStream(pixels, false));
         OnPropertyChanged(nameof(HasScan));
     }
