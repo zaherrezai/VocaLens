@@ -72,6 +72,14 @@ internal partial class ScannerViewModel : BaseViewModel
     private string? currentScanFolder;
     internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
 
+    internal void ForgetFolder(string name) // Saves folder removal
+    {
+        SaveLibrary();
+        FolderNames.RemoveAll(folder => folder.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (string.Equals(currentScanFolder, name, StringComparison.OrdinalIgnoreCase)) currentScanFolder = null;
+        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
+    }
+
     internal bool AddFolder(string name) // Saves an empty or populated folder
     {
         if (FolderNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;

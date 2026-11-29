@@ -69,7 +69,20 @@ public partial class LibraryView : ContentPage
         button.SetAppThemeColor(Button.BackgroundColorProperty, Colors.White, Color.FromArgb("#30283C"));
         button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
         button.Clicked += async (_, _) => await Navigation.PushAsync(new LibraryView(model, name, filter));
-        Folders.Add(button);
+        var remove = new Button { Text = "×", WidthRequest = 44, HeightRequest = 44, Padding = 0, FontSize = 22, BackgroundColor = Colors.Transparent };
+        remove.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#77506C"), Colors.Lavender);
+        SemanticProperties.SetDescription(remove, UiLanguage.Get("Delete folder") + " " + name);
+        remove.Clicked += async (_, _) =>
+        {
+            if (!await DisplayAlertAsync(name, UiLanguage.Get("Remove this folder? Its cards will stay in the library."), UiLanguage.Get("Delete folder"), UiLanguage.Get("Cancel"))) return;
+            foreach (var card in model.Library.Where(filter)) RemoveMembership(card, name);
+            model.ForgetFolder(name);
+            Reload();
+        };
+        var row = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        row.Add(button);
+        row.Add(remove, 1);
+        Folders.Add(row);
     }
 
     private void SortChanged(object? sender, EventArgs e) => Reload(); // Applies the folder order
