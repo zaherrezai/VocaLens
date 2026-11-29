@@ -1,5 +1,6 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="VocaLens.Views.CardsView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <ContentPage.Resources><Style TargetType="Button">
   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#302A42}"/>
   <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=#DFD2FF}"/>

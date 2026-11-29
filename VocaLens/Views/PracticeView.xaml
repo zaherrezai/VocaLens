@@ -1,4 +1,5 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="Practice settings" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <ContentPage.Resources>
   <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#282232}"/><Setter Property="Stroke" Value="#CBBCE7"/><Setter Property="StrokeShape" Value="RoundRectangle 16"/><Setter Property="Padding" Value="14,10"/></Style>
   <Style TargetType="Button"><Setter Property="CornerRadius" Value="14"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="#EEE8FA"/><Setter Property="TextColor" Value="#482D7B"/><Setter Property="Padding" Value="12,6"/></Style>
@@ -8,6 +9,11 @@
  <Border><VerticalStackLayout Spacing="4">
   <Label Text="Number of cards" FontAttributes="Bold"/>
   <HorizontalStackLayout Spacing="12"><Stepper x:Name="Count" Minimum="1" Maximum="500" Value="20" ValueChanged="FilterChanged"/><Label Text="{Binding Source={x:Reference Count}, Path=Value}" VerticalOptions="Center"/></HorizontalStackLayout>
+ </VerticalStackLayout></Border>
+ <Border><VerticalStackLayout Spacing="4">
+  <Label Text="Folders" FontAttributes="Bold"/>
+  <Label Text="No selection includes all folders." FontSize="12"/>
+  <VerticalStackLayout x:Name="FolderChoices"/>
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="4">
   <Label Text="Date added" FontAttributes="Bold"/>

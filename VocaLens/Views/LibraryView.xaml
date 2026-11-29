@@ -1,4 +1,5 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="NewFolder" Grid.Column="1" Text="+ Folder" Clicked="CreateFolder" BackgroundColor="#ECE5FF" TextColor="#4D308F" CornerRadius="14"/><Button Grid.Column="2" Text="Practice" CornerRadius="14" Clicked="Practice"/></Grid>
   <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>

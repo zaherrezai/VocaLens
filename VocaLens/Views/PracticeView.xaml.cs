@@ -8,14 +8,31 @@ public partial class PracticeView : ContentPage
     private readonly List<CardDraft> source;
     private List<CardDraft> cards = [];
     private bool ready;
+    private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> include = [];
     private readonly HashSet<string> exclude = [];
 
-    internal PracticeView(ScannerViewModel model, List<CardDraft> source) // Sets up a practice session
+    internal PracticeView(ScannerViewModel model, string? initialFolder) // Sets up a practice session
     {
         this.model = model;
-        this.source = source;
+        source = model.Library.OrderByDescending(card => card.CreatedAt).ToList();
         InitializeComponent();
+        var names = model.FolderNames.Concat(source.SelectMany(FoldersOf)).Distinct(StringComparer.OrdinalIgnoreCase).Order();
+        foreach (var name in names)
+        {
+            var check = new CheckBox { IsChecked = StringComparer.OrdinalIgnoreCase.Equals(initialFolder, name) };
+            SemanticProperties.SetDescription(check, name);
+            if (check.IsChecked) folders.Add(name);
+            check.CheckedChanged += (_, e) =>
+            {
+                if (e.Value) folders.Add(name); else folders.Remove(name);
+                Refresh();
+            };
+            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+            row.Add(check);
+            row.Add(new Label { Text = name, VerticalOptions = LayoutOptions.Center }, 1);
+            FolderChoices.Add(row);
+        }
         Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" };
         Weekday.ItemsSource = new[] { "Every weekday" }.Concat(Enum.GetNames<DayOfWeek>()).ToArray();
         var labels = new[] { "Word", "Phrase", "Noun", "Verb", "Adjective" }
@@ -33,6 +50,11 @@ public partial class PracticeView : ContentPage
         Through.Date = DateTime.Today;
         ready = true;
         Refresh();
+    }
+
+    private static IEnumerable<string> FoldersOf(CardDraft card) // Includes older unfiled cards
+    {
+        return card.ScanFolders.Concat(card.Categories).DefaultIfEmpty("Earlier cards");
     }
 
     private static string Normalize(string term) // Matches common grammar labels
@@ -61,6 +83,8 @@ public partial class PracticeView : ContentPage
 
     private void Reset(object? sender, EventArgs e) // Clears practice filters
     {
+        foreach (var row in FolderChoices.Children.OfType<Grid>())
+            foreach (var check in row.Children.OfType<CheckBox>()) check.IsChecked = false;
         include.Clear();
         exclude.Clear();
         foreach (var button in Types.Children.OfType<Button>())
@@ -84,7 +108,7 @@ public partial class PracticeView : ContentPage
         {
             var date = card.CreatedAt.Date;
             var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
-            return 
+            return (folders.Count == 0 || FoldersOf(card).Any(folders.Contains)) &&
                 (Level.SelectedIndex <= 0 || card.Difficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
                 && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);

@@ -70,7 +70,7 @@ public partial class LibraryView : ContentPage
 
     private async void Practice(object? sender, EventArgs e) // Configures practice for this folder
     {
-        await Navigation.PushAsync(new PracticeView(model, visible));
+        await Navigation.PushAsync(new PracticeView(model, folder));
     }
 
     private async void EditCard(object? sender, EventArgs e) // Organizes a saved card

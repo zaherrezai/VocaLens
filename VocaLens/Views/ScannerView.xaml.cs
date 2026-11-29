@@ -51,7 +51,13 @@ public partial class ScannerView : ContentPage
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
         ClosePanel.IsVisible = !wide;
+        StatusArea.WidthRequest = wide ? 240 : Math.Clamp(Width * .28, 72, 130);
         Grid.SetRow(ScanTools, wide ? 3 : 1);
+    }
+
+    private async void ShowStatus(object? sender, EventArgs e) // Shows the full status
+    {
+        await DisplayAlertAsync("Request status", model.ProviderStatus, "OK");
     }
 
     private async void ShowSettings(object? sender, EventArgs e) // Opens app settings

@@ -63,7 +63,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
                             <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="×" SemanticProperties.Description="Remove item"
+                            <Button Grid.Column="2" Text="×" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Remove item"
                                     Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
@@ -74,12 +74,15 @@
                 </VerticalStackLayout></ScrollView>
             </Border>
         </Grid>
-        <VerticalStackLayout x:Name="ScanTools" Grid.Row="1" Spacing="4">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                <ActivityIndicator HeightRequest="18" IsVisible="{Binding IsEnriching}" IsRunning="{Binding IsEnriching}"/>
-                <Label Grid.Column="1" Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" HorizontalTextAlignment="Center"/>
+        <Grid x:Name="ScanTools" Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="5" MaximumWidthRequest="800">
+            <Grid x:Name="StatusArea" ColumnDefinitions="Auto,*" WidthRequest="110" VerticalOptions="Center" ColumnSpacing="2">
+                <Grid.Triggers><DataTrigger TargetType="Grid" Binding="{Binding ProviderStatus}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></Grid.Triggers>
+                <Button Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
+                <Label Grid.Column="1" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center">
+                 <Label.GestureRecognizers><TapGestureRecognizer Tapped="ShowStatus"/></Label.GestureRecognizers>
+                </Label>
             </Grid>
-            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+            <ScrollView Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
               <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
 <ImageButton Source="scan_capture.png" SemanticProperties.Description="Camera" ToolTipProperties.Text="Camera" Clicked="Capture"/><ImageButton Source="scan_gallery.png" SemanticProperties.Description="Gallery" ToolTipProperties.Text="Gallery" Command="{Binding SelectImageCommand}"/>
                 <Button Text="Word" Clicked="ToggleMode" BackgroundColor="#6132DA" TextColor="White" SemanticProperties.Description="Toggle Word or Phrase selection">
@@ -87,10 +90,9 @@
                 </Button>
 <ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_basket.png" SemanticProperties.Description="Selection basket" ToolTipProperties.Text="Selection basket" Clicked="TogglePanel"/>
 <ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
-                <Button Text="&#215;" WidthRequest="40" HeightRequest="44" Padding="0" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
               </HorizontalStackLayout>
             </ScrollView>
-        </VerticalStackLayout>
+        </Grid>
       </Grid>
       <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="2" Padding="2">
         <Border StrokeThickness="0" BackgroundColor="#E8DFFF" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Home">
