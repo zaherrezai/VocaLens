@@ -1,12 +1,22 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
- x:Class="VocaLens.Views.SettingsView" Title="Settings">
+ x:Class="VocaLens.Views.SettingsView" Title="{DynamicResource UiSettings}">
  <ScrollView><VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="560">
 
-  <Label Text="AI provider" FontAttributes="Bold"/>
-  <Picker ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
-  <Label Text="Model" FontAttributes="Bold"/>
-  <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="Model ID" IsEnabled="{Binding CanEnrich}"/>
-  <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
+  <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
+  <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/><Picker x:Name="Theme" SelectedIndexChanged="ChangeTheme"/>
+  <Label Text="{DynamicResource UiTranslateinto}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
+  <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/><Picker x:Name="Scan" SelectedIndexChanged="ScanChoiceChanged"/>
+  <Button x:Name="Install" Text="{DynamicResource UiUsescanlanguage}" Clicked="InstallLanguage"/>
+  <Label x:Name="LanguageStatus"/>
+  <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
+  <Picker SelectedIndexChanged="ProviderChanged" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
+  <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
+  <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
+  <Label Text="{DynamicResource UiApikey}" FontAttributes="Bold"/>
+  <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"/>
+  <HorizontalStackLayout Spacing="6"><Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey"/><Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey"/></HorizontalStackLayout>
+  <Label x:Name="KeyStatus"/>
+  <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="{DynamicResource UiResponsejson}" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                     <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"
                             AutoSize="TextChanges"

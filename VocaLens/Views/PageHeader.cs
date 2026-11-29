@@ -5,6 +5,7 @@ internal static class PageHeader
     internal static void Attach(ContentPage page) // Places navigation above the page content
     {
         Shell.SetNavBarIsVisible(page, false);
+        page.SetDynamicResource(VisualElement.FlowDirectionProperty, "UiFlow");
         var content = page.Content;
         page.Content = null;
         var back = new ImageButton { Source = "nav_back.png", WidthRequest = 44, HeightRequest = 44,

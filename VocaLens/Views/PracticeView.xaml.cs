@@ -1,3 +1,4 @@
+using VocaLens.Services;
 using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
@@ -38,18 +39,18 @@ public partial class PracticeView : ContentPage
             row.Add(new Label { Text = $"{name} ({source.Count(card => FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase))})", VerticalOptions = LayoutOptions.Center }, 1);
             FolderChoices.Add(row);
         }
-        Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" };
-        Weekday.ItemsSource = new[] { "Every weekday" }.Concat(Enum.GetNames<DayOfWeek>()).ToArray();
+        Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" }.Select(UiLanguage.Get).ToArray();
+        Weekday.ItemsSource = new[] { UiLanguage.Get("Every weekday") }.Concat(System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.Current).DateTimeFormat.DayNames).ToArray();
         var labels = new[] { "Word", "Phrase", "Noun", "Verb", "Adjective" }
             .Concat(source.SelectMany(card => card.Tags.Concat(card.Categories).Append(card.PartOfSpeech ?? "")))
             .Where(term => !string.IsNullOrWhiteSpace(term)).DistinctBy(Normalize);
         foreach (var label in labels)
         {
-            var button = new Button { Text = label, CommandParameter = label, Margin = new Thickness(0,0,6,4) };
+            var button = new Button { Text = UiLanguage.Get(label), CommandParameter = label, Margin = new Thickness(0,0,6,4) };
             button.Clicked += ToggleTerm;
             Types.Children.Add(button);
         }
-        Level.ItemsSource = new[] { "All difficulties", "Easy", "Medium", "Hard" };
+        Level.ItemsSource = new[] { "All difficulties", "Easy", "Medium", "Hard" }.Select(UiLanguage.Get).ToArray();
         Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
         From.Date = DateTime.Today.AddMonths(-1);
         Through.Date = DateTime.Today;
@@ -81,7 +82,7 @@ public partial class PracticeView : ContentPage
         var key = Normalize(label);
         if (include.Remove(key)) exclude.Add(key);
         else if (!exclude.Remove(key)) include.Add(key);
-        button.Text = include.Contains(key) ? $"+ {label}" : exclude.Contains(key) ? $"− {label}" : label;
+        button.Text = include.Contains(key) ? $"+ {UiLanguage.Get(label)}" : exclude.Contains(key) ? $"− {UiLanguage.Get(label)}" : UiLanguage.Get(label);
         button.BackgroundColor = Color.FromArgb(include.Contains(key) ? "#DCCEFF" : exclude.Contains(key) ? "#F7D5DE" : "#EEE8FA");
         Refresh();
     }
@@ -94,7 +95,7 @@ public partial class PracticeView : ContentPage
         exclude.Clear();
         foreach (var button in Types.Children.OfType<Button>())
         {
-            button.Text = (string)button.CommandParameter;
+            button.Text = UiLanguage.Get((string)button.CommandParameter);
             button.BackgroundColor = Color.FromArgb("#EEE8FA");
         }
         Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
@@ -121,11 +122,11 @@ public partial class PracticeView : ContentPage
         }).ToList();
         int matching = cards.Count;
         if (destination == null) cards = cards.Take((int)Count.Value).ToList();
-        Reason.Text = source.Count == 0 ? "This folder has no cards yet." :
-            cards.Count == 0 ? "No cards match these filters. Reset to practice this folder." : $"{inFolders.Count} unique cards in scope · {matching} match";
+        Reason.Text = source.Count == 0 ? UiLanguage.Get("This folder has no cards yet.") :
+            cards.Count == 0 ? UiLanguage.Get("No cards match these filters. Reset to practice this folder.") : string.Format(UiLanguage.Get("{0} unique cards in scope · {1} match"), inFolders.Count, matching);
         Reason.IsVisible = true;
         Start.IsEnabled = cards.Count > 0;
-        Start.Text = destination == null ? $"Start practice ({cards.Count})" : $"Choose words ({cards.Count})";
+        Start.Text = destination == null ? $"{UiLanguage.Get("Start practice")} ({cards.Count})" : $"{UiLanguage.Get("Choose words")} ({cards.Count})";
     }
 
     private void FilterChanged(object? sender, EventArgs e) => Refresh(); // Updates matching count

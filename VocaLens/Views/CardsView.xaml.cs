@@ -1,3 +1,4 @@
+using VocaLens.Services;
 using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
@@ -37,14 +38,14 @@ public partial class CardsView : ContentPage
         if (card == null) return;
         Sound.IsVisible = !string.IsNullOrWhiteSpace(card.Pronunciation);
         bool hasMeaning = !string.IsNullOrWhiteSpace(card.Translation);
-        Meaning.Text = hasMeaning ? card.Translation : "Translation pending";
+        Meaning.Text = hasMeaning ? card.Translation : UiLanguage.Get("Translation pending");
         Meaning.FontSize = hasMeaning ? 26 : 16;
-        Meaning.FlowDirection = hasMeaning ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        Meaning.FlowDirection = hasMeaning && card.TranslationLanguage is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         Heart.Text = card.IsFavorite ? "♥" : "♡";
         Kind.Text = string.Join(" · ", new[] { card.CardType.ToString(), card.PartOfSpeech, card.LanguageLevel }.Where(s => !string.IsNullOrWhiteSpace(s)));
         Details.Clear();
         if (!flipped) return;
-        AddDetail("Definition (DE)", card.Definition);
+        AddDetail("Definition", card.Definition);
         AddDetail("Examples", string.Join("\n", card.Examples));
         var synonyms = card.Synonyms.Where(word => !string.IsNullOrWhiteSpace(word)).Distinct().ToList();
         if (synonyms.Count > 0)
@@ -54,7 +55,7 @@ public partial class CardsView : ContentPage
             foreach (var word in synonyms)
             {
                 var button = new Button { Text = word, CommandParameter = word, Margin = new Thickness(0, 0, 6, 4) };
-                SemanticProperties.SetDescription(button, $"Listen to {word} in German");
+                SemanticProperties.SetDescription(button, $"Listen to {word} in the card language");
                 button.Clicked += Speak;
                 row.Children.Add(button);
             }
@@ -85,7 +86,7 @@ public partial class CardsView : ContentPage
     private void AddHeading(string title) // Labels a card section
     {
         Details.Add(new BoxView { HeightRequest = 1, Color = Color.FromArgb("#D6CAEA") });
-        var heading = new Label { Text = title, FontAttributes = FontAttributes.Bold, FontSize = 16 };
+        var heading = new Label { Text = UiLanguage.Get(title), FontAttributes = FontAttributes.Bold, FontSize = 16 };
         heading.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#543B83"), Color.FromArgb("#DBC9FF"));
         Details.Add(heading);
     }
@@ -109,10 +110,10 @@ public partial class CardsView : ContentPage
         {
             var locales = await TextToSpeech.Default.GetLocalesAsync();
             request.Token.ThrowIfCancellationRequested();
-            var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals("de", StringComparison.OrdinalIgnoreCase));
+            var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals(cards[index].SourceLanguage, StringComparison.OrdinalIgnoreCase));
             if (german == null)
             {
-                await DisplayAlertAsync("Pronunciation", "Install a German speech voice in your device settings.", "OK");
+                await DisplayAlertAsync("Pronunciation", "Install a speech voice for this card language in your device settings.", "OK");
                 return;
             }
             await TextToSpeech.Default.SpeakAsync(text, new SpeechOptions { Locale = german }, request.Token);
@@ -120,7 +121,7 @@ public partial class CardsView : ContentPage
         catch (OperationCanceledException) { }
         catch (Exception) when (!request.IsCancellationRequested)
         {
-            await DisplayAlertAsync("Pronunciation", "Audio is unavailable. Check your device's German speech voice.", "OK");
+            await DisplayAlertAsync("Pronunciation", "Audio is unavailable. Check your device's speech voice for this card language.", "OK");
         }
         catch (Exception) when (request.IsCancellationRequested) { }
         finally

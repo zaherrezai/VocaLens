@@ -1,4 +1,4 @@
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="Practice settings" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="{DynamicResource UiPracticesettings}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
  <ContentPage.Resources>
   <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#282232}"/><Setter Property="Stroke" Value="#CBBCE7"/><Setter Property="StrokeShape" Value="RoundRectangle 16"/><Setter Property="Padding" Value="14,10"/></Style>
   <Style TargetType="Button"><Setter Property="CornerRadius" Value="14"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="#EEE8FA"/><Setter Property="TextColor" Value="#482D7B"/><Setter Property="Padding" Value="12,6"/></Style>
@@ -7,41 +7,41 @@
 
  <ScrollView><VerticalStackLayout Spacing="8">
  <Border x:Name="LimitPanel"><VerticalStackLayout Spacing="4">
-  <Label Text="Number of cards" FontAttributes="Bold"/>
+  <Label Text="{DynamicResource UiNumberofcards}" FontAttributes="Bold"/>
   <HorizontalStackLayout Spacing="12"><Stepper x:Name="Count" Minimum="1" Maximum="500" Value="20" ValueChanged="FilterChanged"/><Label Text="{Binding Source={x:Reference Count}, Path=Value}" VerticalOptions="Center"/></HorizontalStackLayout>
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="4">
-  <Label Text="Folders" FontAttributes="Bold"/>
-  <Label Text="No selection includes all folders." FontSize="12"/>
+  <Label Text="{DynamicResource UiFolders}" FontAttributes="Bold"/>
+  <Label Text="{DynamicResource UiNoselectionincludesallfolders}" FontSize="12"/>
   <VerticalStackLayout x:Name="FolderChoices"/>
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="4">
-  <Label Text="Date added" FontAttributes="Bold"/>
+  <Label Text="{DynamicResource UiDateadded}" FontAttributes="Bold"/>
     <Picker x:Name="Period" SelectedIndexChanged="FilterChanged"/>
     <Grid x:Name="Dates" IsVisible="False" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10">
-     <Label Text="From"/><Label Grid.Column="1" Text="Through"/>
+     <Label Text="{DynamicResource UiFrom}"/><Label Grid.Column="1" Text="{DynamicResource UiThrough}"/>
      <DatePicker Grid.Row="1" x:Name="From" DateSelected="FilterChanged"/>
      <DatePicker Grid.Row="1" Grid.Column="1" x:Name="Through" DateSelected="FilterChanged"/>
     </Grid>
-    <Picker x:Name="Weekday" Title="Day of the week" SelectedIndexChanged="FilterChanged"/>
+    <Picker x:Name="Weekday" Title="{DynamicResource UiDayoftheweek}" SelectedIndexChanged="FilterChanged"/>
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="6">
-  <Label Text="Word types and tags" FontAttributes="Bold"/>
-  <Label Text="Tap to include, tap again to exclude, then tap to clear." FontSize="12"/>
+  <Label Text="{DynamicResource UiWordtypesandtags}" FontAttributes="Bold"/>
+  <Label Text="{DynamicResource UiTaptoincludetapagaintoexcludethentaptoclear}" FontSize="12"/>
   <FlexLayout x:Name="Types" Wrap="Wrap"/>
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="6">
-  <Label Text="Difficulty" FontAttributes="Bold"/>
+  <Label Text="{DynamicResource UiDifficulty}" FontAttributes="Bold"/>
   <Picker x:Name="Level" SelectedIndexChanged="FilterChanged"/>
-  <HorizontalStackLayout><CheckBox x:Name="Urgent" CheckedChanged="FilterChanged"/><Label Text="Urgent only" VerticalOptions="Center"/></HorizontalStackLayout>
-  <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="Favorites only" VerticalOptions="Center"/></HorizontalStackLayout>
+  <HorizontalStackLayout><CheckBox x:Name="Urgent" CheckedChanged="FilterChanged"/><Label Text="{DynamicResource UiUrgentonly}" VerticalOptions="Center"/></HorizontalStackLayout>
+  <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="{DynamicResource UiFavoritesonly}" VerticalOptions="Center"/></HorizontalStackLayout>
  </VerticalStackLayout></Border>
  </VerticalStackLayout></ScrollView>
  <VerticalStackLayout Grid.Row="1" Spacing="4">
   <Label x:Name="Reason" HorizontalTextAlignment="Center" FontSize="13"/>
   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-   <Button Text="Reset" Clicked="Reset"/>
-   <Button Grid.Column="1" BackgroundColor="#6032D5" TextColor="White" x:Name="Start" Clicked="Begin" Text="Start practice"/>
+   <Button Text="{DynamicResource UiReset}" Clicked="Reset"/>
+   <Button Grid.Column="1" BackgroundColor="#6032D5" TextColor="White" x:Name="Start" Clicked="Begin" Text="{DynamicResource UiStartpractice}"/>
   </Grid>
  </VerticalStackLayout></Grid>
 </ContentPage>

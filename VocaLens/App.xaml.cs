@@ -7,6 +7,8 @@ namespace VocaLens
         public App()
         {
             InitializeComponent();
+            UserAppTheme = (AppTheme)Preferences.Default.Get("app.theme", (int)AppTheme.Unspecified);
+            Services.UiLanguage.Apply(this);
         }
 
         protected override Window CreateWindow(IActivationState? activationState)

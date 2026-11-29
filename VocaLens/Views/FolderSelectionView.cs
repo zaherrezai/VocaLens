@@ -1,3 +1,4 @@
+using VocaLens.Services;
 using VocaLens.ViewModels;
 using System.ComponentModel;
 
@@ -26,7 +27,7 @@ internal sealed class FolderSelectionView : ContentPage
     internal FolderSelectionView(ScannerViewModel model, string folder, List<CardDraft> cards, Page? filters) // Selects folder members
     {
         bool removing = filters == null;
-        string action = removing ? "Remove" : "Add";
+        string action = UiLanguage.Get(removing ? "Remove" : "Add");
         Title = removing ? $"Remove from {folder}" : $"Add to {folder}";
         var choices = cards.Select(card => new Choice(card)).ToList();
         var apply = new Button();
@@ -34,7 +35,7 @@ internal sealed class FolderSelectionView : ContentPage
         int selected = 0;
         void Update() // Updates selection actions
         {
-            all.Text = selected == choices.Count && selected > 0 ? "Clear selection" : "Select all";
+            all.Text = selected == choices.Count && selected > 0 ? UiLanguage.Get("Clear selection") : UiLanguage.Get("Select all");
             apply.Text = $"{action} ({selected})";
             apply.IsEnabled = selected > 0;
         }

@@ -1,3 +1,4 @@
+using VocaLens.Services;
 using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
@@ -16,7 +17,7 @@ public partial class LibraryView : ContentPage
         this.matches = matches ?? (_ => true);
         InitializeComponent();
         PageHeader.Attach(this);
-        Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" };
+        Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
         Sort.SelectedIndex = 0;
     }
 
@@ -38,7 +39,7 @@ public partial class LibraryView : ContentPage
             _ => members.OrderByDescending(card => card.CreatedAt)
         }).ToList();
         FolderActions.IsVisible = folder != null;
-        Heading.Text = $"{folder ?? "Cards"} ({visible.Count})";
+        Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({visible.Count})";
         List.IsVisible = folder != null;
         FolderPane.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
         List.ItemsSource = folder == null ? null : visible;
@@ -48,16 +49,16 @@ public partial class LibraryView : ContentPage
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase);
         foreach (var name in names)
             AddFolder(name, card => PracticeView.FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase));
-        if (Folders.Count == 0) Folders.Add(new Label { Text = "Scan an image or create your first folder." });
+        if (Folders.Count == 0) Folders.Add(new Label { Text = UiLanguage.Get("Scan an image or create your first folder.") });
     }
 
     private async void CreateFolder(object? sender, EventArgs e) // Creates a personal folder
     {
-        var name = (await DisplayPromptAsync("New folder", "Folder name", maxLength: 80))?.Trim();
+        var name = (await DisplayPromptAsync(UiLanguage.Get("New folder"), UiLanguage.Get("Folder name"), maxLength: 80))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
         if (name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase) ||
             model.Library.Any(card => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase)) || !model.AddFolder(name))
-            await DisplayAlertAsync("Folders", "This folder already exists.", "OK");
+            await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("This folder already exists."), "OK");
         Reload();
     }
 
@@ -123,31 +124,31 @@ public partial class LibraryView : ContentPage
     private async void EditCard(object? sender, EventArgs e) // Organizes a saved card
     {
         if (sender is not Button { BindingContext: CardDraft card }) return;
-        var urgent = card.IsUrgent ? "Clear urgent" : "Mark urgent";
-        var choice = await DisplayActionSheetAsync(card.DisplayText, "Cancel", null, "Folders", "Difficulty", urgent);
+        var urgent = card.IsUrgent ? UiLanguage.Get("Clear urgent") : UiLanguage.Get("Mark urgent");
+        var choice = await DisplayActionSheetAsync(card.DisplayText, UiLanguage.Get("Cancel"), null, UiLanguage.Get("Folders"), UiLanguage.Get("Difficulty"), urgent);
         if (choice == urgent) card.IsUrgent = !card.IsUrgent;
-        else if (choice == "Folders")
+        else if (choice == UiLanguage.Get("Folders"))
         {
             var names = model.FolderNames.Concat(model.Library.SelectMany(entry => entry.Categories))
                 .Except(model.Library.SelectMany(entry => entry.ScanFolders), StringComparer.OrdinalIgnoreCase)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
             if (names.Length == 0)
             {
-                await DisplayAlertAsync("Folders", "Create a personal folder from the library first.", "OK");
+                await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("Create a personal folder from the library first."), "OK");
                 return;
             }
             var labels = names.Select(name => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase) ? $"✓ {name}" : name).ToArray();
-            var selected = await DisplayActionSheetAsync("Choose a folder to add or remove", "Cancel", null, labels);
+            var selected = await DisplayActionSheetAsync(UiLanguage.Get("Choose a folder to add or remove"), UiLanguage.Get("Cancel"), null, labels);
             int position = Array.IndexOf(labels, selected);
             if (position < 0) return;
             string name = names[position];
             if (card.Categories.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0)
                 card.Categories.Add(name);
         }
-        else if (choice == "Difficulty")
+        else if (choice == UiLanguage.Get("Difficulty"))
         {
-            string[] levels = ["Easy", "Medium", "Hard"];
-            var level = await DisplayActionSheetAsync("Difficulty", "Cancel", null, levels);
+            string[] levels = [UiLanguage.Get("Easy"), UiLanguage.Get("Medium"), UiLanguage.Get("Hard")];
+            var level = await DisplayActionSheetAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Cancel"), null, levels);
             int selected = Array.IndexOf(levels, level);
             if (selected < 0) return;
             card.Difficulty = selected + 1;
