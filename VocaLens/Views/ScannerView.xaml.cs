@@ -51,7 +51,11 @@ public partial class ScannerView : ContentPage
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
         ClosePanel.IsVisible = !wide;
-        StatusArea.WidthRequest = wide ? 240 : Math.Clamp(Width * .28, 72, 130);
+        StatusArea.WidthRequest = wide ? 240 : -1;
+        Grid.SetRow(StatusArea, wide ? 0 : 1);
+        Grid.SetColumnSpan(StatusArea, wide ? 1 : 2);
+        Grid.SetColumn(ToolStrip, wide ? 1 : 0);
+        Grid.SetColumnSpan(ToolStrip, wide ? 1 : 2);
         Grid.SetRow(ScanTools, wide ? 3 : 1);
     }
 

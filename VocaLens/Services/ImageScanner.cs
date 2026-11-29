@@ -8,12 +8,14 @@ internal sealed record ScanResult(byte[] Pixels, int Width, int Height, string T
 
 internal static class ImageScanner
 {
-    internal static async Task<ScanResult> ReadAsync(FileResult file) // Recognizes words and their bounds
+    internal static async Task<ScanResult> ReadAsync(Stream input) // Recognizes words and their bounds
     {
-        using var input = await file.OpenReadAsync();
         using var buffer = new MemoryStream();
         await input.CopyToAsync(buffer);
         var pixels = buffer.ToArray();
+#if ANDROID
+        return await AndroidImageScanner.ReadAsync(pixels);
+#else
         string tessdataPath = Path.Combine(FileSystem.AppDataDirectory, "tessdata");
         Directory.CreateDirectory(tessdataPath);
 
@@ -46,5 +48,6 @@ internal static class ImageScanner
                 });
         } while (iterator.Next(PageIteratorLevel.Word));
         return new ScanResult(pixels, img.Width, img.Height, recognized.ToString(), words);
+#endif
     }
 }

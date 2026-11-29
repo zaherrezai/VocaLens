@@ -22,6 +22,7 @@ internal partial class ScannerViewModel : BaseViewModel
 
     public ScannerViewModel() // Sets up commands
     {
+        SampleCommand = new RelayCommand(OpenSample);
         SelectImageCommand = new RelayCommand(SelectImage);
         SelectWordModeCommand = new RelayCommand(SelectWordMode);
         SelectPhraseModeCommand = new RelayCommand(SelectPhraseMode);
@@ -38,6 +39,7 @@ internal partial class ScannerViewModel : BaseViewModel
         if (Providers.Contains(provider)) _selectedProvider = provider;
     }
 
+    public ICommand SampleCommand { get; }
     public ICommand SelectImageCommand { get; }
     public ICommand SelectWordModeCommand { get; }
     public ICommand SelectPhraseModeCommand { get; }
@@ -182,14 +184,34 @@ internal partial class ScannerViewModel : BaseViewModel
 
     public async Task SelectImage() // Reads text from an image
     {
-        FileResult? file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
-        if (file != null) await ScanImage(file);
+        try
+        {
+            var file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
+            if (file != null) await ScanImage(file);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { ProviderStatus = "Could not read this image. Try a JPEG or PNG."; }
     }
 
-    internal async Task ScanImage(FileResult file) // Scans a selected or captured image
+    private async Task OpenSample() // Opens the bundled practice image
     {
-        var scan = await ImageScanner.ReadAsync(file);
-        string stem = Path.GetFileNameWithoutExtension(file.FileName);
+        try
+        {
+            using var stream = await FileSystem.OpenAppPackageFileAsync("market_sample.png");
+            await ScanStream(stream, "Am Wochenmarkt");
+        }
+        catch (Exception) { ProviderStatus = "Could not read the sample image."; }
+    }
+
+    internal async Task ScanImage(FileResult file) // Opens a picked photo
+    {
+        using var stream = await file.OpenReadAsync();
+        await ScanStream(stream, Path.GetFileNameWithoutExtension(file.FileName));
+    }
+
+    private async Task ScanStream(Stream stream, string stem) // Loads the recognized words
+    {
+        var scan = await ImageScanner.ReadAsync(stream);
         string name = $"{(string.IsNullOrWhiteSpace(stem) ? "Scan" : stem)} · {DateTime.Now:g}";
         currentScanFolder = name;
         int suffix = 2;

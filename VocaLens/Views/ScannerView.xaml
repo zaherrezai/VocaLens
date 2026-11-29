@@ -49,6 +49,7 @@
                         </Border>
                         <Label Text="Scan an image" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
                         <Label Text="Choose a photo, then tap words to make cards." HorizontalTextAlignment="Center"/>
+                        <Button Text="Try sample image" Command="{Binding SampleCommand}" HorizontalOptions="Center"/>
                         <Button BackgroundColor="#6032D5" TextColor="White" Text="Open image" HorizontalOptions="Center" Command="{Binding SelectImageCommand}"/>
                     </VerticalStackLayout>
                 </Grid>
@@ -74,14 +75,14 @@
                 </VerticalStackLayout></ScrollView>
             </Border>
         </Grid>
-        <Grid x:Name="ScanTools" Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="5" MaximumWidthRequest="800">
+        <Grid x:Name="ScanTools" RowDefinitions="Auto,Auto" Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="5" MaximumWidthRequest="800">
             <Grid x:Name="StatusArea" ColumnDefinitions="Auto,*" WidthRequest="110" VerticalOptions="Center" ColumnSpacing="2">
                 <Button Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
                 <Label Grid.Column="1" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center">
                  <Label.GestureRecognizers><TapGestureRecognizer Tapped="ShowStatus"/></Label.GestureRecognizers>
                 </Label>
             </Grid>
-            <ScrollView Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
+            <ScrollView x:Name="ToolStrip" Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
               <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
 <ImageButton Source="scan_capture.png" SemanticProperties.Description="Camera" ToolTipProperties.Text="Camera" Clicked="Capture"/><ImageButton Source="scan_gallery.png" SemanticProperties.Description="Gallery" ToolTipProperties.Text="Gallery" Command="{Binding SelectImageCommand}"/>
                 <Button Text="Word" Clicked="ToggleMode" BackgroundColor="#6132DA" TextColor="White" SemanticProperties.Description="Toggle Word or Phrase selection">
