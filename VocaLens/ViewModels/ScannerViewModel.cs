@@ -276,12 +276,14 @@ internal class ScannerViewModel : BaseViewModel
 
     private void CreateCards() // Creates drafts from the basket
     {
+        if (IsEnriching) return;
         CardDrafts.Clear();
         foreach (SelectionItem item in SelectionBasket)
         {
-            CardDrafts.Add(item.Word != null
+            item.Draft ??= item.Word != null
                 ? CardDraft.FromWord(item.Word)
-                : CardDraft.FromPhrase(item.Phrase!));
+                : CardDraft.FromPhrase(item.Phrase!);
+            CardDrafts.Add(item.Draft);
         }
 
         AreCardsVisible = true;
@@ -837,6 +839,8 @@ internal sealed class SelectedPhrase
 
 internal sealed class SelectionItem
 {
+    public CardDraft? Draft { get; set; }
+
     private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase) // Stores one basket item
     {
         CardType = cardType;

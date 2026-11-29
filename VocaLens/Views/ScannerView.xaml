@@ -2,13 +2,13 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Name="ScannerPage"
-             Title="ScannerView">
+             Title="Scanner">
     <ScrollView>
-        <VerticalStackLayout Padding="12" Spacing="12">
-            <Label Text="your image will apear here !" HorizontalOptions="Center" />
-            <Image Source="{Binding SelectedImage}" HeightRequest="260" WidthRequest="400" Aspect="AspectFit" />
+        <VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="800" HorizontalOptions="Fill">
+            <Label Text="Scan vocabulary" FontSize="28" FontAttributes="Bold" />
+            <Image Source="{Binding SelectedImage}" HeightRequest="260" WidthRequest="400" Aspect="AspectFit"><Image.Triggers><DataTrigger TargetType="Image" Binding="{Binding SelectedImage}" Value="{x:Null}"><Setter Property="IsVisible" Value="False" /></DataTrigger></Image.Triggers></Image>
             <Button Text="Select Image" Command="{Binding SelectImageCommand}" />
-            <Button Text="Cards" Command="{Binding ToggleCardsCommand}" />
+            <Button Text="{Binding CardDrafts.Count, StringFormat='Cards ({0})'}" Command="{Binding ToggleCardsCommand}" />
 
             <Border Stroke="#D0D0D0" StrokeThickness="1" Padding="10" IsVisible="{Binding AreCardsVisible}">
                 <VerticalStackLayout Spacing="8">
@@ -16,10 +16,18 @@
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding CardDrafts}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate>
-                                <Border Stroke="#E0E0E0" StrokeThickness="1" Padding="8" Margin="0,3">
-                                    <VerticalStackLayout Spacing="3">
+                                <Border Stroke="#E0E0E0" StrokeThickness="1" Padding="16" Margin="0,4" StrokeShape="RoundRectangle 12">
+                                    <VerticalStackLayout Spacing="8">
                                         <Label Text="{Binding DisplayText}" FontAttributes="Bold" FontSize="16" />
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowSpacing="2">
+                                        <Label Text="{Binding Translation, TargetNullValue='Enrich this card to see its translation.'}" FlowDirection="RightToLeft" FontSize="18" />
+                                        <Label Text="{Binding Definition}" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                            <CheckBox x:Name="Favorite" IsChecked="{Binding IsFavorite, Mode=TwoWay}" SemanticProperties.Description="Favorite card" />
+                                            <Label Grid.Column="1" Text="Favorite" VerticalOptions="Center" />
+                                            <Label Grid.Column="2" Text="Details" VerticalOptions="Center" />
+                                            <Switch x:Name="Details" Grid.Column="3" SemanticProperties.Description="Show card details" />
+                                        </Grid>
+                                        <Grid IsVisible="{Binding Source={x:Reference Details}, Path=IsToggled}" ColumnDefinitions="Auto,*" ColumnSpacing="10" RowSpacing="2">
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
@@ -58,8 +66,8 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <Label Text="Gemini JSON" FontAttributes="Bold" />
-                    <Editor Text="{Binding GeminiResultJson}"
+                    <HorizontalStackLayout Spacing="8"><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
+                    <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"
                             AutoSize="TextChanges"
                             MaximumHeightRequest="240" />
@@ -67,10 +75,10 @@
             </Border>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Text="Word Selection" Command="{Binding SelectWordModeCommand}">
+                <Button BackgroundColor="#475569" Text="Word Selection" Command="{Binding SelectWordModeCommand}">
                     <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
                 </Button>
-                <Button Grid.Column="1" Text="Phrase Selection" Command="{Binding SelectPhraseModeCommand}">
+                <Button Grid.Column="1" BackgroundColor="#475569" Text="Phrase Selection" Command="{Binding SelectPhraseModeCommand}">
                     <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
                 </Button>
             </Grid>
