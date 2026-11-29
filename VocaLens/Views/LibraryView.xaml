@@ -1,16 +1,25 @@
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="Cards" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
  <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
+  <VerticalStackLayout Spacing="4"><views:BackButton/>
   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="NewFolder" Grid.Column="1" Text="+ Folder" Clicked="CreateFolder" BackgroundColor="#ECE5FF" TextColor="#4D308F" CornerRadius="14"/><Button Grid.Column="2" Text="Practice" CornerRadius="14" Clicked="Practice"/></Grid>
+  <Grid x:Name="FolderActions" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+   <Button Text="+ Add words" Clicked="AddWords"/>
+   <Picker Grid.Column="1" x:Name="Sort" Title="Order" SelectedIndexChanged="SortChanged"/>
+  </Grid></VerticalStackLayout>
   <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>
   <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
    
    <CollectionView.EmptyView><Label Text="No cards yet" Margin="12"/></CollectionView.EmptyView>
    <CollectionView.ItemTemplate><DataTemplate>
-    <Border Padding="12,8" Margin="0,2" Stroke="#D6CBEF" StrokeShape="RoundRectangle 12"><Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+    <Border Padding="12,8" Margin="0,2" Stroke="#D6CBEF" StrokeShape="RoundRectangle 12"><Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
      <Label Text="{Binding DisplayText}" FontSize="17" FontAttributes="Bold"/>
      <Label Grid.Row="1" Text="{Binding CardType}" FontSize="12"/>
-     <Button Grid.Column="1" Grid.RowSpan="2" Padding="6,0" BackgroundColor="Transparent" TextColor="#8765C0" Text="⋯" Clicked="EditCard" SemanticProperties.Description="Organize card"/>
+     <Button Grid.Column="1" Grid.RowSpan="2" Text="!" FontAttributes="Bold" SemanticProperties.Description="Toggle urgent" Clicked="Urgent" BackgroundColor="Transparent" TextColor="#847C93">
+       <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsUrgent}" Value="True"><Setter Property="BackgroundColor" Value="#F5D3DD"/><Setter Property="TextColor" Value="#912043"/></DataTrigger></Button.Triggers>
+     </Button>
+     <Button Grid.Column="2" Grid.RowSpan="2" Text="×" BackgroundColor="Transparent" TextColor="#8765C0" Clicked="Remove" SemanticProperties.Description="Remove from folder"/>
+     <Button Grid.Column="3" Grid.RowSpan="2" Padding="6,0" BackgroundColor="Transparent" TextColor="#8765C0" Text="⋯" Clicked="EditCard" SemanticProperties.Description="Organize card"/>
     </Grid></Border>
    </DataTemplate></CollectionView.ItemTemplate>
   </CollectionView>

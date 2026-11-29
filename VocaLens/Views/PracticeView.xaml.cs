@@ -7,16 +7,20 @@ public partial class PracticeView : ContentPage
     private readonly ScannerViewModel model;
     private readonly List<CardDraft> source;
     private List<CardDraft> cards = [];
+    private readonly string? destination;
     private bool ready;
     private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> include = [];
     private readonly HashSet<string> exclude = [];
 
-    internal PracticeView(ScannerViewModel model, string? initialFolder) // Sets up a practice session
+    internal PracticeView(ScannerViewModel model, string? initialFolder, string? destination = null) // Sets up a practice session
     {
         this.model = model;
+        this.destination = destination;
         source = model.Library.OrderByDescending(card => card.CreatedAt).ToList();
         InitializeComponent();
+        LimitPanel.IsVisible = destination == null;
+        if (destination != null) Title = $"Add to {destination}";
         var names = model.FolderNames.Concat(source.SelectMany(FoldersOf)).Distinct(StringComparer.OrdinalIgnoreCase).Order();
         foreach (var name in names)
         {
@@ -30,7 +34,7 @@ public partial class PracticeView : ContentPage
             };
             var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
             row.Add(check);
-            row.Add(new Label { Text = name, VerticalOptions = LayoutOptions.Center }, 1);
+            row.Add(new Label { Text = $"{name} ({source.Count(card => FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase))})", VerticalOptions = LayoutOptions.Center }, 1);
             FolderChoices.Add(row);
         }
         Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" };
@@ -52,7 +56,7 @@ public partial class PracticeView : ContentPage
         Refresh();
     }
 
-    private static IEnumerable<string> FoldersOf(CardDraft card) // Includes older unfiled cards
+    internal static IEnumerable<string> FoldersOf(CardDraft card) // Includes older unfiled cards
     {
         return card.ScanFolders.Concat(card.Categories).DefaultIfEmpty("Earlier cards");
     }
@@ -104,26 +108,31 @@ public partial class PracticeView : ContentPage
         var end = Dates.IsVisible ? Through.Date ?? DateTime.Today : DateTime.MaxValue;
         var today = DateTime.Today;
         var start = Period.SelectedIndex switch { 1 => today, 2 => today.AddDays(-6), 3 => today.AddMonths(-1), 4 => From.Date ?? today, _ => DateTime.MinValue };
-        cards = source.Where(card =>
+        var inFolders = source.Where(card => folders.Count == 0 || FoldersOf(card).Any(folders.Contains)).ToList();
+        cards = inFolders.Where(card =>
         {
             var date = card.CreatedAt.Date;
             var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
-            return (folders.Count == 0 || FoldersOf(card).Any(folders.Contains)) &&
+            return (destination == null || !FoldersOf(card).Contains(destination, StringComparer.OrdinalIgnoreCase)) &&
                 (Level.SelectedIndex <= 0 || card.Difficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
                 && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
-        }).Take((int)Count.Value).ToList();
+        }).ToList();
+        int matching = cards.Count;
+        if (destination == null) cards = cards.Take((int)Count.Value).ToList();
         Reason.Text = source.Count == 0 ? "This folder has no cards yet." :
-            cards.Count == 0 ? "No cards match these filters. Reset to practice this folder." : "";
-        Reason.IsVisible = cards.Count == 0;
+            cards.Count == 0 ? "No cards match these filters. Reset to practice this folder." : $"{inFolders.Count} unique cards in scope · {matching} match";
+        Reason.IsVisible = true;
         Start.IsEnabled = cards.Count > 0;
-        Start.Text = $"Start practice ({cards.Count})";
+        Start.Text = destination == null ? $"Start practice ({cards.Count})" : $"Choose words ({cards.Count})";
     }
 
     private void FilterChanged(object? sender, EventArgs e) => Refresh(); // Updates matching count
 
     private async void Begin(object? sender, EventArgs e) // Starts the selected session
     {
-        if (cards.Count > 0) await Navigation.PushAsync(new CardsView(model, cards));
+        if (cards.Count == 0) return;
+        if (destination == null) await Navigation.PushAsync(new CardsView(model, cards));
+        else await Navigation.PushAsync(new FolderSelectionView(model, destination, cards, this));
     }
 }

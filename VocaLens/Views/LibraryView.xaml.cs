@@ -15,6 +15,8 @@ public partial class LibraryView : ContentPage
         this.folder = folder;
         this.matches = matches ?? (_ => true);
         InitializeComponent();
+        Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" };
+        Sort.SelectedIndex = 0;
     }
 
     protected override void OnAppearing() // Reloads the folder contents
@@ -25,19 +27,26 @@ public partial class LibraryView : ContentPage
 
     private void Reload() // Refreshes card organization
     {
-        visible = model.Library.Where(matches).OrderByDescending(card => card.CreatedAt).ToList();
+        var members = model.Library.Where(matches);
+        visible = (Sort.SelectedIndex switch
+        {
+            1 => members.OrderBy(card => card.CreatedAt),
+            2 => members.OrderBy(card => card.DisplayText, StringComparer.CurrentCultureIgnoreCase),
+            3 => members.OrderByDescending(card => card.DisplayText, StringComparer.CurrentCultureIgnoreCase),
+            4 => members.OrderByDescending(card => card.IsUrgent).ThenBy(card => card.DisplayText),
+            _ => members.OrderByDescending(card => card.CreatedAt)
+        }).ToList();
+        FolderActions.IsVisible = folder != null;
         Heading.Text = $"{folder ?? "Cards"} ({visible.Count})";
         List.IsVisible = folder != null;
         FolderPane.IsVisible = NewFolder.IsVisible = folder == null;
         List.ItemsSource = folder == null ? null : visible;
         Folders.Clear();
         if (folder != null) return;
-        var names = model.FolderNames.Concat(visible.SelectMany(card => card.ScanFolders.Concat(card.Categories)))
+        var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf))
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase);
         foreach (var name in names)
-            AddFolder(name, card => card.ScanFolders.Concat(card.Categories).Contains(name, StringComparer.OrdinalIgnoreCase));
-        if (visible.Any(card => card.ScanFolders.Count == 0 && card.Categories.Count == 0))
-            AddFolder("Earlier cards", card => card.ScanFolders.Count == 0 && card.Categories.Count == 0);
+            AddFolder(name, card => PracticeView.FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase));
         if (Folders.Count == 0) Folders.Add(new Label { Text = "Scan an image or create your first folder." });
     }
 
@@ -59,6 +68,32 @@ public partial class LibraryView : ContentPage
         button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
         button.Clicked += async (_, _) => await Navigation.PushAsync(new LibraryView(model, name, filter));
         Folders.Add(button);
+    }
+
+    private void SortChanged(object? sender, EventArgs e) => Reload(); // Applies the folder order
+
+    private async void AddWords(object? sender, EventArgs e) // Filters words to add
+    {
+        await Navigation.PushAsync(new PracticeView(model, null, folder));
+    }
+
+    private void Urgent(object? sender, EventArgs e) // Marks a word for review
+    {
+        if (sender is not Button { BindingContext: CardDraft card }) return;
+        card.IsUrgent = !card.IsUrgent;
+        model.SaveLibrary();
+        Reload();
+    }
+
+    private void Remove(object? sender, EventArgs e) // Removes this membership
+    {
+        if (folder == null || sender is not Button { BindingContext: CardDraft card }) return;
+        card.Categories.RemoveAll(name => name.Equals(folder, StringComparison.OrdinalIgnoreCase));
+        card.ScanFolders.RemoveAll(name => name.Equals(folder, StringComparison.OrdinalIgnoreCase));
+        if (folder == "Earlier cards" && card.Categories.Count + card.ScanFolders.Count == 0)
+            card.Categories.Add("Unfiled");
+        model.SaveLibrary();
+        Reload();
     }
 
     private async void OpenCard(object? sender, SelectionChangedEventArgs e) // Opens one saved card

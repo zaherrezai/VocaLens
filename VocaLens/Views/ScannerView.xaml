@@ -76,7 +76,6 @@
         </Grid>
         <Grid x:Name="ScanTools" Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="5" MaximumWidthRequest="800">
             <Grid x:Name="StatusArea" ColumnDefinitions="Auto,*" WidthRequest="110" VerticalOptions="Center" ColumnSpacing="2">
-                <Grid.Triggers><DataTrigger TargetType="Grid" Binding="{Binding ProviderStatus}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></Grid.Triggers>
                 <Button Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
                 <Label Grid.Column="1" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center">
                  <Label.GestureRecognizers><TapGestureRecognizer Tapped="ShowStatus"/></Label.GestureRecognizers>

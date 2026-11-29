@@ -1,7 +1,8 @@
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="VocaLens.Views.SettingsView" Title="Settings">
  <Shell.BackButtonBehavior><BackButtonBehavior IsVisible="True" IsEnabled="True" TextOverride="Back"/></Shell.BackButtonBehavior>
  <ScrollView><VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="560">
+   <views:BackButton/>
   <Label Text="AI provider" FontAttributes="Bold"/>
   <Picker ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
   <Label Text="Model" FontAttributes="Bold"/>
