@@ -2,15 +2,21 @@
   "provider": "Google Gemini",
   "gemini": {
     "apiKey": "",
-    "model": "gemini-3.8-flash"
+    "model": "gemini-3.8-flash",
+    "timeoutSeconds": 300,
+    "maxRetries": 2
   },
   "openAI": {
     "apiKey": "",
-    "model": ""
+    "model": "",
+    "timeoutSeconds": 120,
+    "maxRetries": 2
   },
   "custom": {
     "baseUrl": "",
     "apiKey": "",
-    "model": ""
+    "model": "",
+    "timeoutSeconds": 120,
+    "maxRetries": 2
   }
 }
