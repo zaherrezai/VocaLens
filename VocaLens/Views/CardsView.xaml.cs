@@ -57,6 +57,7 @@ public partial class CardsView : ContentPage
 
     private void Render() // Displays the current face
     {
+        speech?.Cancel();
         var card = cards.ElementAtOrDefault(index);
         BindingContext = card;
         Empty.IsVisible = card == null;
@@ -79,7 +80,20 @@ public partial class CardsView : ContentPage
         if (!flipped) return;
         AddDetail("Definition (DE)", card.Definition);
         AddDetail("Examples", string.Join("\n", card.Examples));
-        AddDetail("Synonyms", string.Join(", ", card.Synonyms));
+        var synonyms = card.Synonyms.Where(word => !string.IsNullOrWhiteSpace(word)).Distinct().ToList();
+        if (synonyms.Count > 0)
+        {
+            AddHeading("Synonyms");
+            var row = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+            foreach (var word in synonyms)
+            {
+                var button = new Button { Text = word, CommandParameter = word, Margin = new Thickness(0, 0, 6, 4) };
+                SemanticProperties.SetDescription(button, $"Listen to {word} in German");
+                button.Clicked += Speak;
+                row.Children.Add(button);
+            }
+            Details.Add(row);
+        }
         AddDetail("Antonyms", string.Join(", ", card.Antonyms));
         AddDetail("Word family", string.Join(", ", card.WordFamily ?? []));
         var grammar = new[] { ("Article", card.Article), ("Plural", card.Plural), ("Genitive", card.Genitive),
@@ -98,11 +112,55 @@ public partial class CardsView : ContentPage
     private void AddDetail(string title, string? value) // Shows a filled detail
     {
         if (string.IsNullOrWhiteSpace(value)) return;
+        AddHeading(title);
+        Details.Add(new Label { Text = value, FontSize = 17, LineHeight = 1.2 });
+    }
+
+    private void AddHeading(string title) // Labels a card section
+    {
         Details.Add(new BoxView { HeightRequest = 1, Color = Color.FromArgb("#D6CAEA") });
         var heading = new Label { Text = title, FontAttributes = FontAttributes.Bold, FontSize = 16 };
         heading.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#543B83"), Color.FromArgb("#DBC9FF"));
         Details.Add(heading);
-        Details.Add(new Label { Text = value, FontSize = 17, LineHeight = 1.2 });
+    }
+
+    private CancellationTokenSource? speech;
+
+    protected override void OnDisappearing() // Stops pronunciation
+    {
+        speech?.Cancel();
+        base.OnDisappearing();
+    }
+
+    private async void Speak(object? sender, EventArgs e) // Pronounces German text
+    {
+        var text = sender switch { ImageButton icon => icon.CommandParameter as string, Button chip => chip.CommandParameter as string, _ => null };
+        if (string.IsNullOrWhiteSpace(text)) return;
+        speech?.Cancel();
+        using var request = new CancellationTokenSource();
+        speech = request;
+        try
+        {
+            var locales = await TextToSpeech.Default.GetLocalesAsync();
+            request.Token.ThrowIfCancellationRequested();
+            var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals("de", StringComparison.OrdinalIgnoreCase));
+            if (german == null)
+            {
+                await DisplayAlertAsync("Pronunciation", "Install a German speech voice in your device settings.", "OK");
+                return;
+            }
+            await TextToSpeech.Default.SpeakAsync(text, new SpeechOptions { Locale = german }, request.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) when (!request.IsCancellationRequested)
+        {
+            await DisplayAlertAsync("Pronunciation", "Audio is unavailable. Check your device's German speech voice.", "OK");
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (speech == request) speech = null;
+        }
     }
 
     private void ToggleFilters(object? sender, EventArgs e) => Filters.IsVisible = !Filters.IsVisible; // Shows practice filters

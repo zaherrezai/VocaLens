@@ -24,15 +24,13 @@
       <Label Text="{Binding DisplayText}" FontSize="42" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
       <Label x:Name="Sound" Text="{Binding Pronunciation}" FontSize="17" HorizontalTextAlignment="Center"/>
       <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" TextColor="#5629A5"/></Border>
-      <Border HorizontalOptions="Center" Margin="0,10" Padding="18" StrokeThickness="0" BackgroundColor="#F1EBFF" StrokeShape="RoundRectangle 24">
-       <Path Data="M2,4 Q7,2 12,6 Q17,2 22,4 L22,19 Q17,17 12,21 Q7,17 2,19 Z M12,6 L12,21" Stroke="#7444C9" StrokeThickness="1.6" HeightRequest="42" WidthRequest="46" Aspect="Uniform"/>
-      </Border>
-      <Label x:Name="Meaning" FontSize="24" HorizontalTextAlignment="Center"/>
+      <ImageButton Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding DisplayText}" SemanticProperties.Description="Listen in German"/>
      </VerticalStackLayout>
     </ScrollView>
     <Path x:Name="Ribbon" Data="M0,0 L20,0 L20,34 L10,27 L0,34 Z" WidthRequest="20" HeightRequest="34" Fill="#7941DC" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"/>
     <ScrollView x:Name="Back"><VerticalStackLayout Padding="4,8" Spacing="12">
-     <Label Text="{Binding DisplayText}" FontSize="28" FontAttributes="Bold"/>
+     <Grid ColumnDefinitions="*,Auto"><Label Text="{Binding DisplayText}" FontSize="28" FontAttributes="Bold" VerticalOptions="Center"/><ImageButton Grid.Column="1" Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding DisplayText}" SemanticProperties.Description="Listen in German"/></Grid>
+     <Label x:Name="Meaning" HorizontalTextAlignment="Start"/>
      <VerticalStackLayout x:Name="Details" Spacing="10"/>
     </VerticalStackLayout></ScrollView>
    </Grid>
