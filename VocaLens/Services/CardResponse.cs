@@ -1,0 +1,148 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace VocaLens.ViewModels;
+
+internal static class CardResponse
+{
+    internal static string BuildPrompt(object input) // Builds the shared prompt
+    {
+        return "Fill the linguistic fields for every card. Keep id, originalText, and cardType unchanged. " +
+            "Definition must be German and translation must be Persian. Return every card exactly once. Input:\n" +
+            JsonSerializer.Serialize(input, JsonOptions());
+    }
+
+    internal static object GeminiSchema() // Defines the Gemini output
+    {
+        object text = new { type = "string" };
+        object optionalText = new { type = new[] { "string", "null" } };
+        object list = new { type = "array", items = text };
+        return new
+        {
+            type = "object",
+            additionalProperties = false,
+            properties = new
+            {
+                cards = new
+                {
+                    type = "array",
+                    items = new
+                    {
+                        type = "object",
+                        additionalProperties = false,
+                        properties = new
+                        {
+                            id = text, originalText = text, correctedText = optionalText, lemma = optionalText,
+                            cardType = new { type = "string", @enum = new[] { "Word", "Phrase" } },
+                            partOfSpeech = optionalText, translation = optionalText, definition = optionalText,
+                            colloquialMeaning = optionalText, synonyms = list, antonyms = list, examples = list,
+                            article = optionalText, plural = optionalText, partizipII = optionalText,
+                            praeteritum = optionalText, auxiliaryVerb = optionalText, prepositions = list,
+                            languageLevel = optionalText, grammarNotes = optionalText, pronunciation = optionalText, wordFamily = list, genitive = optionalText
+                        },
+                        required = new[] { "id", "originalText", "correctedText", "lemma", "cardType", "partOfSpeech", "translation", "definition", "colloquialMeaning", "synonyms", "antonyms", "examples", "article", "plural", "partizipII", "praeteritum", "auxiliaryVerb", "prepositions", "languageLevel", "grammarNotes", "pronunciation", "wordFamily", "genitive" }
+                    }
+                }
+            },
+            required = new[] { "cards" }
+        };
+    }
+
+    internal static string ReadGeminiText(string responseJson) // Reads structured output
+    {
+        using JsonDocument document = JsonDocument.Parse(responseJson);
+        if (!document.RootElement.TryGetProperty("steps", out JsonElement steps))
+            throw new InvalidOperationException("Gemini returned no interaction steps.");
+        foreach (JsonElement step in steps.EnumerateArray())
+        {
+            if (!step.TryGetProperty("type", out JsonElement stepType) || stepType.GetString() != "model_output") continue;
+            if (!step.TryGetProperty("content", out JsonElement content)) continue;
+            foreach (JsonElement block in content.EnumerateArray())
+            {
+                if (block.TryGetProperty("type", out JsonElement blockType) && blockType.GetString() == "text" &&
+                    block.TryGetProperty("text", out JsonElement text))
+                    return text.GetString() ?? throw new InvalidOperationException("Gemini returned empty output.");
+            }
+        }
+        throw new InvalidOperationException("Gemini returned no structured output.");
+    }
+
+    internal static string ReadSafeError(string responseText) // Reads a safe provider error
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(responseText);
+            if (document.RootElement.TryGetProperty("error", out JsonElement error) &&
+                error.TryGetProperty("message", out JsonElement message))
+                return Limit(message.GetString());
+        }
+        catch (JsonException)
+        {
+        }
+        return Limit(responseText);
+    }
+
+    internal static string Limit(string? text) // Limits provider error text
+    {
+        string value = string.IsNullOrWhiteSpace(text) ? "No error details returned." : text.Trim();
+        return value.Length <= 240 ? value : value[..240] + "...";
+    }
+
+    internal static string ReadOpenAiText(string responseJson) // Reads an OpenAI response
+    {
+        using JsonDocument document = JsonDocument.Parse(responseJson);
+        if (!document.RootElement.TryGetProperty("output", out JsonElement output))
+            throw new InvalidOperationException("Provider returned no output.");
+        foreach (JsonElement item in output.EnumerateArray())
+        {
+            if (!item.TryGetProperty("content", out JsonElement content)) continue;
+            foreach (JsonElement part in content.EnumerateArray())
+            {
+                if (part.TryGetProperty("type", out JsonElement type) && type.GetString() == "output_text" &&
+                    part.TryGetProperty("text", out JsonElement text))
+                    return text.GetString() ?? throw new InvalidOperationException("Provider returned empty output.");
+            }
+        }
+        throw new InvalidOperationException("Provider returned no structured output.");
+    }
+
+    internal static void MergeGeminiResponse(string json, IReadOnlyCollection<CardDraft> cards) // Validates and merges Gemini cards
+    {
+        GeminiCardResponse? result;
+        try
+        {
+            result = JsonSerializer.Deserialize<GeminiCardResponse>(json, JsonOptions());
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("Gemini returned invalid JSON.", exception);
+        }
+
+        if (result?.Cards == null) throw new InvalidOperationException("Gemini returned no cards.");
+        if (result.Cards.GroupBy(card => card.Id).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("Gemini returned duplicate card IDs.");
+
+        Dictionary<Guid, GeminiCard> returned = result.Cards.ToDictionary(card => card.Id);
+        if (returned.Count != cards.Count || cards.Any(card => !returned.ContainsKey(card.Id)))
+            throw new InvalidOperationException("Gemini did not return every card.");
+
+        foreach (CardDraft card in cards)
+        {
+            GeminiCard value = returned[card.Id];
+            if (value.CardType != card.CardType) throw new InvalidOperationException("Gemini changed a card type.");
+            if (value.OriginalText != card.OriginalText) throw new InvalidOperationException("Gemini changed original text.");
+        }
+
+        foreach (CardDraft card in cards)
+        {
+            card.Apply(returned[card.Id]);
+        }
+    }
+
+    internal static JsonSerializerOptions JsonOptions() // Sets JSON naming
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
+    }
+}
