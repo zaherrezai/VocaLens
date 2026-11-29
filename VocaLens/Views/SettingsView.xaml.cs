@@ -6,7 +6,7 @@ namespace VocaLens.Views;
 public partial class SettingsView : ContentPage
 {
     private readonly ScannerViewModel model;
-    private readonly string[] targets = ["fa", "en", "de", "fr", "it", "es", "ar"];
+    private readonly string[] targets = ["fa", "en", "de", "fr", "it", "es", "ar", "uk", "tr"];
     private bool ready;
 
     internal SettingsView(ScannerViewModel model) // Opens provider preferences
@@ -15,10 +15,10 @@ public partial class SettingsView : ContentPage
         InitializeComponent();
         PageHeader.Attach(this);
         BindingContext = model;
-        InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی" };
+        InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی", "Українська", "Türkçe" };
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
         SetThemes();
-        Target.ItemsSource = new[] { "فارسی", "English", "Deutsch", "Français", "Italiano", "Español", "العربية" };
+        Target.ItemsSource = new[] { "فارسی", "English", "Deutsch", "Français", "Italiano", "Español", "العربية", "Українська", "Türkçe" };
         Target.SelectedIndex = Array.IndexOf(targets, Preferences.Default.Get("translation.language", "fa"));
         Scan.ItemsSource = ScanLanguages.All.Select(x => x.Name).ToArray();
         Scan.SelectedIndex = Array.IndexOf(ScanLanguages.All, ScanLanguages.Current);
