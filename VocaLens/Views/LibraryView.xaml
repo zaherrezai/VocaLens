@@ -1,0 +1,16 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="Cards">
+ <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
+  <Grid ColumnDefinitions="*,Auto"><Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/><Button Grid.Column="1" Text="Practice" Clicked="Practice"/></Grid>
+  <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
+   <CollectionView.Header><VerticalStackLayout x:Name="Folders" Spacing="5" Padding="0,0,0,10"/></CollectionView.Header>
+   <CollectionView.EmptyView><Label Text="No cards yet" Margin="12"/></CollectionView.EmptyView>
+   <CollectionView.ItemTemplate><DataTemplate>
+    <Border Padding="12,8" Margin="0,2" Stroke="#D6CBEF" StrokeShape="RoundRectangle 12"><Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+     <Label Text="{Binding DisplayText}" FontSize="17" FontAttributes="Bold"/>
+     <Label Grid.Row="1" Text="{Binding CardType}" FontSize="12"/>
+     <Button Grid.Column="1" Grid.RowSpan="2" Text="⋯" Clicked="EditCard" SemanticProperties.Description="Organize card"/>
+    </Grid></Border>
+   </DataTemplate></CollectionView.ItemTemplate>
+  </CollectionView>
+ </Grid>
+</ContentPage>

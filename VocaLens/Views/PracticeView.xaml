@@ -1,0 +1,23 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="Practice settings">
+ <ScrollView><VerticalStackLayout MaximumWidthRequest="540" Padding="20" Spacing="8">
+  <Label Text="Number of cards" FontAttributes="Bold"/>
+  <HorizontalStackLayout Spacing="12"><Stepper x:Name="Count" Minimum="1" Maximum="500" Value="20" ValueChanged="FilterChanged"/><Label Text="{Binding Source={x:Reference Count}, Path=Value}" VerticalOptions="Center"/></HorizontalStackLayout>
+  <Label Text="Date added" FontAttributes="Bold"/>
+    <Picker x:Name="Period" Title="Date added" SelectedIndexChanged="FilterChanged"/>
+    <Grid x:Name="Dates" IsVisible="False" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10">
+     <Label Text="From"/><Label Grid.Column="1" Text="Through"/>
+     <DatePicker Grid.Row="1" x:Name="From" DateSelected="FilterChanged"/>
+     <DatePicker Grid.Row="1" Grid.Column="1" x:Name="Through" DateSelected="FilterChanged"/>
+    </Grid>
+    <Picker x:Name="Weekday" Title="Day of the week" SelectedIndexChanged="FilterChanged"/>
+    <Entry x:Name="Include" Placeholder="Include any: adjective, phrase, tag…" TextChanged="FilterChanged"/>
+    <Entry x:Name="Exclude" Placeholder="Exclude: verb, category, tag…" TextChanged="FilterChanged"/>
+    <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="Favorites only" VerticalOptions="Center"/></HorizontalStackLayout>
+  <Label Text="Word type" FontAttributes="Bold"/>
+  <Picker x:Name="Type" SelectedIndexChanged="FilterChanged"/>
+  <Label Text="Difficulty" FontAttributes="Bold"/>
+  <Picker x:Name="Level" SelectedIndexChanged="FilterChanged"/>
+  <HorizontalStackLayout><CheckBox x:Name="Urgent" CheckedChanged="FilterChanged"/><Label Text="Urgent only" VerticalOptions="Center"/></HorizontalStackLayout>
+  <Button x:Name="Start" Clicked="Begin" Text="Start practice"/>
+ </VerticalStackLayout></ScrollView>
+</ContentPage>

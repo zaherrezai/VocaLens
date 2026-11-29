@@ -8,14 +8,8 @@
  </Style></ContentPage.Resources>
  <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
   <VerticalStackLayout Spacing="4">
-   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/><Button Grid.Column="2" Text="Filters" Clicked="ToggleFilters"/></Grid>
-   <ScrollView x:Name="Filters" IsVisible="False" MaximumHeightRequest="220"><VerticalStackLayout Spacing="4">
-    <Picker x:Name="Period" Title="Date added" SelectedIndexChanged="FilterChanged"/>
-    <Picker x:Name="Weekday" Title="Day of the week" SelectedIndexChanged="FilterChanged"/>
-    <Entry x:Name="Include" Placeholder="Include any: adjective, phrase, tag…" TextChanged="FilterChanged"/>
-    <Entry x:Name="Exclude" Placeholder="Exclude: verb, category, tag…" TextChanged="FilterChanged"/>
-    <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="Favorites only" VerticalOptions="Center"/></HorizontalStackLayout>
-   </VerticalStackLayout></ScrollView>
+   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/></Grid>
+
   </VerticalStackLayout>
   <Border Grid.Row="1" Padding="20" Stroke="#9469F5" StrokeThickness="2" StrokeShape="RoundRectangle 24" BackgroundColor="{AppThemeBinding Light=#FFFEFF, Dark=#262135}">
    <Grid><Label x:Name="Empty" Text="No matching cards" HorizontalOptions="Center" VerticalOptions="Center"/>

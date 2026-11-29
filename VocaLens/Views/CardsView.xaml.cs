@@ -9,49 +9,11 @@ public partial class CardsView : ContentPage
     private int index;
     private bool flipped;
 
-    internal CardsView(ScannerViewModel model) // Opens the saved library
+    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck) // Opens the selected deck
     {
         this.model = model;
+        cards = deck.ToList();
         InitializeComponent();
-        Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month" };
-        Weekday.ItemsSource = new[] { "Every weekday" }.Concat(Enum.GetNames<DayOfWeek>()).ToArray();
-        Period.SelectedIndex = Weekday.SelectedIndex = 0;
-        Refresh();
-    }
-
-    private static string Normalize(string term) // Matches common grammar labels
-    {
-        return term.Trim().ToLowerInvariant() switch
-        {
-            "v" or "verben" or "verbs" => "verb",
-            "adjektiv" or "adj" or "adjectives" => "adjective",
-            "nomen" or "substantiv" or "nouns" => "noun",
-            "phrases" => "phrase",
-            "words" => "word",
-            var value => value
-        };
-    }
-
-    private static string[] Terms(string? text) // Reads comma-separated terms
-    {
-        return (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Normalize).ToArray();
-    }
-
-    private void Refresh() // Applies all practice filters
-    {
-        var include = Terms(Include.Text);
-        var exclude = Terms(Exclude.Text);
-        var today = DateTime.Today;
-        var start = Period.SelectedIndex switch { 1 => today, 2 => today.AddDays(-6), 3 => today.AddMonths(-1), _ => DateTime.MinValue };
-        cards = model.Library.Reverse().Where(card =>
-        {
-            var date = card.CreatedAt.Date;
-            var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
-            return date >= start && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
-                && (!Favorites.IsChecked || card.IsFavorite) && (include.Length == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
-        }).ToList();
-        index = 0;
-        flipped = false;
         Render();
     }
 
@@ -163,8 +125,6 @@ public partial class CardsView : ContentPage
         }
     }
 
-    private void ToggleFilters(object? sender, EventArgs e) => Filters.IsVisible = !Filters.IsVisible; // Shows practice filters
-    private void FilterChanged(object? sender, EventArgs e) => Refresh(); // Updates the deck
     private void Previous(object? sender, EventArgs e) { index--; flipped = false; Render(); } // Opens previous card
     private void Forward(object? sender, EventArgs e) { index++; flipped = false; Render(); } // Opens next card
     private void Turn(object? sender, EventArgs e) { flipped = !flipped; Render(); } // Flips the card
@@ -173,6 +133,6 @@ public partial class CardsView : ContentPage
     {
         cards[index].IsFavorite = !cards[index].IsFavorite;
         model.SaveLibrary();
-        if (Favorites.IsChecked) Refresh(); else Render();
+        Render();
     }
 }

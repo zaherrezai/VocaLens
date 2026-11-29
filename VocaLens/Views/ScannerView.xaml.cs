@@ -91,7 +91,7 @@ public partial class ScannerView : ContentPage
 
     private async void ShowCards(object? sender, EventArgs e) // Opens the card library
     {
-        await Navigation.PushAsync(new CardsView(model));
+        await Navigation.PushAsync(new LibraryView(model));
     }
 
     private void ViewportChanged(object? sender, EventArgs e) => ResizePhoto(); // Fits the scan
