@@ -12,10 +12,10 @@
             <Setter Property="Padding" Value="12,5"/>
         </Style>
     </ContentPage.Resources>
-    <Grid Padding="10" RowDefinitions="Auto,*,Auto" RowSpacing="8" SizeChanged="ResizeWorkspace">
-        <FlexLayout Wrap="Wrap" AlignItems="Center">
+    <Grid x:Name="FrameGrid" Padding="10" ColumnDefinitions="0,*" RowDefinitions="*,Auto" SizeChanged="ResizeWorkspace">
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
             <Button Text="Open image" Command="{Binding SelectImageCommand}" />
-            <Button Text="{Binding Library.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards" />
             <Grid WidthRequest="225" ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button BackgroundColor="#475569" Text="Word" Command="{Binding SelectWordModeCommand}">
                     <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
@@ -47,7 +47,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
                             <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="�" SemanticProperties.Description="Remove item"
+                            <Button Grid.Column="2" Text="×" SemanticProperties.Description="Remove item"
                                     Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
@@ -83,10 +83,17 @@
             </Border>
         </Grid>
         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
-            <Button Text="−" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
+            <Button Text="âˆ’" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
             <Button Grid.Column="1" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
             <Button Grid.Column="2" Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
             <Button Grid.Column="3" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/>
         </Grid>
+      </Grid>
+      <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8" Padding="4">
+        <Border StrokeThickness="0" BackgroundColor="#E5DAFF" Padding="14,8" StrokeShape="RoundRectangle 14">
+          <Label Text="Home" TextColor="#45249B" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+        </Border>
+        <Button Text="{Binding Library.Count, StringFormat='Cards ({0})'}" Clicked="ShowCards"/>
+      </StackLayout>
     </Grid>
 </ContentPage>

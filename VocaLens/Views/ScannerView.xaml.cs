@@ -37,10 +37,15 @@ public partial class ScannerView : ContentPage
 
     private void ResizeWorkspace(object? sender, EventArgs e) // Adapts the basket
     {
-        if (Panel == null) return;
+        if (Panel == null || NavigationBar == null) return;
         bool next = Width >= 850;
         if (next != wide) Panel.IsVisible = next;
         wide = next;
+        FrameGrid.ColumnDefinitions[0].Width = new GridLength(wide ? 110 : 0);
+        Grid.SetRow(NavigationBar, wide ? 0 : 1);
+        Grid.SetColumn(NavigationBar, wide ? 0 : 1);
+        NavigationBar.Orientation = wide ? StackOrientation.Vertical : StackOrientation.Horizontal;
+        NavigationBar.HorizontalOptions = wide ? LayoutOptions.Fill : LayoutOptions.Center;
         Workspace.ColumnDefinitions[1].Width = new GridLength(wide ? 320 : 0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
