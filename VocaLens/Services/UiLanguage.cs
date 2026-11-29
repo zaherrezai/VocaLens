@@ -54,7 +54,6 @@ internal static class UiLanguage
         ["Total reviews"] = ("UiTotalreviews", "Wiederholungen insgesamt", "مجموع مرورها", "Усього повторень", "Toplam tekrar"),
         ["Open image"] = ("UiOpenimage", "Bild öffnen", "باز کردن عکس", "Відкрити зображення", "Görsel aç"),
         ["Scan an image"] = ("UiScananimage", "Bild scannen", "اسکن عکس", "Сканувати зображення", "Görsel tara"),
-        ["Try sample image"] = ("UiTrysampleimage", "Beispielbild öffnen", "باز کردن عکس نمونه", "Спробувати зразок", "Örnek görseli dene"),
         ["Choose a photo, then tap words to make cards."] = ("UiChooseaphotothentapwordstomakecards", "Wähle ein Foto und tippe auf Wörter, um Karten zu erstellen.", "یک عکس باز کن و برای ساخت کارت روی کلمه‌ها بزن.", "Виберіть фото й торкніться слів, щоб створити картки.", "Fotoğraf seçin ve kart oluşturmak için sözcüklere dokunun."),
         ["Word"] = ("UiWord", "Wort", "کلمه", "Слово", "Sözcük"),
         ["Phrase"] = ("UiPhrase", "Ausdruck", "عبارت", "Фраза", "İfade"),

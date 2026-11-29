@@ -49,7 +49,6 @@
                         </Border>
                         <Label Text="{DynamicResource UiScananimage}" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
                         <Label Text="{DynamicResource UiChooseaphotothentapwordstomakecards}" HorizontalTextAlignment="Center"/>
-                        <Button Text="{DynamicResource UiTrysampleimage}" Command="{Binding SampleCommand}" HorizontalOptions="Center"/>
                         <Button BackgroundColor="#6032D5" TextColor="White" Text="{DynamicResource UiOpenimage}" HorizontalOptions="Center" Command="{Binding SelectImageCommand}"/>
                     </VerticalStackLayout>
                 </Grid>

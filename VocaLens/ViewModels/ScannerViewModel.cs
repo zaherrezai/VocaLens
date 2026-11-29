@@ -22,7 +22,6 @@ internal partial class ScannerViewModel : BaseViewModel
 
     public ScannerViewModel() // Sets up commands
     {
-        SampleCommand = new RelayCommand(OpenSample);
         SelectImageCommand = new RelayCommand(SelectImage);
         SelectWordModeCommand = new RelayCommand(SelectWordMode);
         SelectPhraseModeCommand = new RelayCommand(SelectPhraseMode);
@@ -39,7 +38,6 @@ internal partial class ScannerViewModel : BaseViewModel
         if (Providers.Contains(provider)) _selectedProvider = provider;
     }
 
-    public ICommand SampleCommand { get; }
     public ICommand SelectImageCommand { get; }
     public ICommand SelectWordModeCommand { get; }
     public ICommand SelectPhraseModeCommand { get; }
@@ -195,21 +193,20 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         try
         {
+#if ANDROID
+            var photo = await ((MainActivity)Platform.CurrentActivity!).PickPhoto();
+            if (photo is { } picked)
+            {
+                using var image = picked.Content;
+                await ScanStream(image, picked.Name, ScanLanguages.Current);
+            }
+#else
             var file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
             if (file != null) await ScanImage(file);
+#endif
         }
         catch (OperationCanceledException) { }
         catch (Exception) { ProviderStatus = "Could not read this image. Try a JPEG or PNG."; }
-    }
-
-    private async Task OpenSample() // Opens the bundled practice image
-    {
-        try
-        {
-            using var stream = await FileSystem.OpenAppPackageFileAsync("market_sample.png");
-            await ScanStream(stream, "Am Wochenmarkt", ScanLanguages.German);
-        }
-        catch (Exception) { ProviderStatus = "Could not read the sample image."; }
     }
 
     internal async Task ScanImage(FileResult file) // Opens a picked photo

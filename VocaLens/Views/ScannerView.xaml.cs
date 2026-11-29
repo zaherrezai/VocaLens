@@ -88,6 +88,14 @@ public partial class ScannerView : ContentPage
                 await DisplayAlertAsync("Camera unavailable", "Choose a photo from the gallery on this device.", "OK");
                 return;
             }
+#if ANDROID
+            if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
+            {
+                if (await DisplayAlertAsync("Camera access", "Allow camera access in app settings to take a photo.", "Settings", "Cancel"))
+                    AppInfo.ShowSettingsUI();
+                return;
+            }
+#endif
             var file = await MediaPicker.Default.CapturePhotoAsync();
             if (file != null) await model.ScanImage(file);
         }
