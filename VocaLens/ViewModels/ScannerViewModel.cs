@@ -177,8 +177,11 @@ internal class ScannerViewModel : BaseViewModel
     public async Task SelectImage() // Reads text from an image
     {
         FileResult? file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
-        if (file == null) return;
+        if (file != null) await ScanImage(file);
+    }
 
+    internal async Task ScanImage(FileResult file) // Scans a selected or captured image
+    {
         using var input = await file.OpenReadAsync();
         using var buffer = new MemoryStream();
         await input.CopyToAsync(buffer);

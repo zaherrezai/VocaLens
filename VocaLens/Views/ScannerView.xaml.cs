@@ -50,7 +50,33 @@ public partial class ScannerView : ContentPage
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
-        ClosePanel.IsVisible = !wide;
+        ClosePanel.IsVisible = BasketButton.IsVisible = !wide;
+    }
+
+    private void ToggleOptions(object? sender, EventArgs e) => Options.IsVisible = !Options.IsVisible; // Shows provider settings
+
+    private void ToggleMode(object? sender, EventArgs e) // Switches selection mode
+    {
+        (model.IsPhraseMode ? model.SelectWordModeCommand : model.SelectPhraseModeCommand).Execute(null);
+    }
+
+    private async void Capture(object? sender, EventArgs e) // Opens the camera
+    {
+        try
+        {
+            if (!MediaPicker.Default.IsCaptureSupported)
+            {
+                await DisplayAlertAsync("Camera unavailable", "Choose a photo from the gallery on this device.", "OK");
+                return;
+            }
+            var file = await MediaPicker.Default.CapturePhotoAsync();
+            if (file != null) await model.ScanImage(file);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            await DisplayAlertAsync("Camera", "Could not scan the photo. Check camera access or choose a gallery image.", "OK");
+        }
     }
 
     private void TogglePanel(object? sender, EventArgs e) // Opens the basket

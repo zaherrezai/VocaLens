@@ -14,6 +14,11 @@
             <Setter Property="MinimumHeightRequest" Value="44"/>
             <Setter Property="Padding" Value="14,7"/>
         </Style>
+        <Style TargetType="ImageButton">
+            <Setter Property="WidthRequest" Value="44"/><Setter Property="HeightRequest" Value="44"/>
+            <Setter Property="Padding" Value="10"/><Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="BackgroundColor" Value="#F2EDFF"/><Setter Property="BorderColor" Value="#D8CCF4"/><Setter Property="BorderWidth" Value="1"/>
+        </Style>
     </ContentPage.Resources>
     <Grid x:Name="FrameGrid" Padding="10" ColumnDefinitions="0,*" RowDefinitions="*,Auto" SizeChanged="ResizeWorkspace">
       <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
@@ -24,7 +29,7 @@
                 </Border>
                 <Label Text="VocaLens" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
             </HorizontalStackLayout>
-            <Button Grid.Column="1" Text="Change image" Command="{Binding SelectImageCommand}" IsVisible="{Binding HasScan}"/>
+            <HorizontalStackLayout Grid.Column="1" Spacing="4"><Button x:Name="BasketButton" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/><Button Text="&#8943;" Clicked="ToggleOptions" SemanticProperties.Description="AI provider and response"/></HorizontalStackLayout>
         </Grid>
         <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8">
             <Border Stroke="#CDC4EB" StrokeShape="RoundRectangle 20" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#211E2B}">
@@ -35,6 +40,9 @@
                     <Image x:Name="Photo" Source="{Binding SelectedImage}" Aspect="Fill" InputTransparent="True" />
                 </AbsoluteLayout>
             </ScrollView>
+                    <HorizontalStackLayout VerticalOptions="End" HorizontalOptions="End" Margin="8" Spacing="4" IsVisible="{Binding HasScan}">
+                        <Button Text="&#8722;" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/><Button Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
+                    </HorizontalStackLayout>
                     <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="14" Padding="16">
                         <VerticalStackLayout.Triggers><DataTrigger TargetType="VerticalStackLayout" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False"/></DataTrigger></VerticalStackLayout.Triggers>
                         <Border HorizontalOptions="Center" Stroke="#BBA8F4" BackgroundColor="#F2ECFF" Padding="20,14" StrokeShape="RoundRectangle 18">
@@ -64,22 +72,13 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
-            <Button BackgroundColor="#6032D5" TextColor="White" Text="Create Cards" Command="{Binding CreateCardsCommand}" />
-            <Picker Title="Provider"
+                </VerticalStackLayout></ScrollView>
+            </Border>
+        </Grid>
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
+            <VerticalStackLayout x:Name="Options" IsVisible="False">            <Picker Title="Provider"
                     ItemsSource="{Binding Providers}"
                     SelectedItem="{Binding SelectedProvider}" />
-            <Button BackgroundColor="#6032D5" TextColor="White" Text="Send to AI"
-                    Command="{Binding EnrichCardsCommand}"
-                    IsEnabled="{Binding CanEnrich}" />
-            <Button Text="Cancel"
-                    Command="{Binding CancelGeminiCommand}"
-                    IsVisible="{Binding IsEnriching}" />
-            <HorizontalStackLayout Spacing="8">
-                <ActivityIndicator IsRunning="{Binding IsEnriching}"
-                                   IsVisible="{Binding IsEnriching}" />
-                <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-
                     <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                     <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"
@@ -88,24 +87,26 @@
 
 
 
-                </VerticalStackLayout></ScrollView>
-            </Border>
-        </Grid>
-        <VerticalStackLayout Grid.Row="2" Spacing="6" IsVisible="{Binding HasScan}">
-            <Grid HorizontalOptions="Center" WidthRequest="220" ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Text="Word" Command="{Binding SelectWordModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsWordMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
+</VerticalStackLayout>
+            <HorizontalStackLayout HorizontalOptions="Center">            <Button Text="Cancel"
+                    Command="{Binding CancelGeminiCommand}"
+                    IsVisible="{Binding IsEnriching}" />
+            <HorizontalStackLayout Spacing="8">
+                <ActivityIndicator IsRunning="{Binding IsEnriching}"
+                                   IsVisible="{Binding IsEnriching}" />
+                <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+</HorizontalStackLayout>
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+              <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
+<ImageButton Source="scan_capture.png" SemanticProperties.Description="Camera" ToolTipProperties.Text="Camera" Clicked="Capture"/><ImageButton Source="scan_gallery.png" SemanticProperties.Description="Gallery" ToolTipProperties.Text="Gallery" Command="{Binding SelectImageCommand}"/>
+                <Button Text="Word" Clicked="ToggleMode" BackgroundColor="#6132DA" TextColor="White" SemanticProperties.Description="Toggle Word or Phrase selection">
+                 <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="Text" Value="Phrase"/></DataTrigger></Button.Triggers>
                 </Button>
-                <Button Grid.Column="1" Text="Phrase" Command="{Binding SelectPhraseModeCommand}">
-                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="BackgroundColor" Value="#512BD4"/><Setter Property="TextColor" Value="White"/></DataTrigger></Button.Triggers>
-                </Button>
-            </Grid>
-        <Grid HorizontalOptions="Center" ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="4">
-            <Button Text="&#8722;" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
-            <Button Grid.Column="1" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
-            <Button Grid.Column="2" Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
-            <Button Grid.Column="3" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/>
-        </Grid>
+<ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
+              </HorizontalStackLayout>
+            </ScrollView>
         </VerticalStackLayout>
       </Grid>
       <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="2" Padding="2">
