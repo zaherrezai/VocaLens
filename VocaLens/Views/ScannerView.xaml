@@ -83,7 +83,7 @@
             </Border>
         </Grid>
         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
-            <Button Text="âˆ’" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
+            <Button Text="&#8722;" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
             <Button Grid.Column="1" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
             <Button Grid.Column="2" Text="{Binding AddButtonText}" Command="{Binding AddSelectionCommand}" />
             <Button Grid.Column="3" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/>
