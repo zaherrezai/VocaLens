@@ -21,7 +21,7 @@
         </Style>
     </ContentPage.Resources>
     <Grid x:Name="FrameGrid" Padding="10" ColumnDefinitions="0,*" RowDefinitions="*,Auto" SizeChanged="ResizeWorkspace">
-      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
         <Grid ColumnDefinitions="*,Auto" Padding="6,2">
             <HorizontalStackLayout Spacing="9">
                 <Border Padding="8" StrokeThickness="0" BackgroundColor="#682BE3" StrokeShape="RoundRectangle 10">
@@ -29,9 +29,8 @@
                 </Border>
                 <Label Text="VocaLens" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
             </HorizontalStackLayout>
-            <HorizontalStackLayout Grid.Column="1" Spacing="4"><Button x:Name="BasketButton" Text="{Binding SelectionBasket.Count, StringFormat='Basket ({0})'}" Clicked="TogglePanel"/><Button Text="&#8943;" Clicked="ToggleOptions" SemanticProperties.Description="AI provider and response"/></HorizontalStackLayout>
         </Grid>
-        <Grid x:Name="Workspace" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8">
+        <Grid x:Name="Workspace" Grid.Row="2" ColumnDefinitions="*,0" ColumnSpacing="8">
             <Border Stroke="#CDC4EB" StrokeShape="RoundRectangle 20" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#211E2B}">
                 <Grid>
             <ScrollView x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
@@ -75,19 +74,7 @@
                 </VerticalStackLayout></ScrollView>
             </Border>
         </Grid>
-        <VerticalStackLayout Grid.Row="2" Spacing="4">
-            <VerticalStackLayout x:Name="Options" IsVisible="False">            <Picker Title="Provider"
-                    ItemsSource="{Binding Providers}"
-                    SelectedItem="{Binding SelectedProvider}" />
-                    <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
-                    <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
-                            IsReadOnly="True"
-                            AutoSize="TextChanges"
-                            MaximumHeightRequest="240" />
-
-
-
-</VerticalStackLayout>
+        <VerticalStackLayout x:Name="ScanTools" Grid.Row="1" Spacing="4">
             <HorizontalStackLayout HorizontalOptions="Center">            <Button Text="Cancel"
                     Command="{Binding CancelGeminiCommand}"
                     IsVisible="{Binding IsEnriching}" />
@@ -104,7 +91,8 @@
                 <Button Text="Word" Clicked="ToggleMode" BackgroundColor="#6132DA" TextColor="White" SemanticProperties.Description="Toggle Word or Phrase selection">
                  <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="Text" Value="Phrase"/></DataTrigger></Button.Triggers>
                 </Button>
-<ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
+<ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_basket.png" SemanticProperties.Description="Selection basket" ToolTipProperties.Text="Selection basket" Clicked="TogglePanel"/>
+<ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
               </HorizontalStackLayout>
             </ScrollView>
         </VerticalStackLayout>
@@ -127,6 +115,7 @@
           <Label Text="Progress" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
         </Border>
         <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Settings">
+          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowSettings"/></Border.GestureRecognizers>
           <VerticalStackLayout Spacing="3"><Path Data="M12,2 L15,5 L19,5 L19,9 L22,12 L19,15 L19,19 L15,19 L12,22 L9,19 L5,19 L5,15 L2,12 L5,9 L5,5 L9,5 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
           <Label Text="Settings" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
         </Border>

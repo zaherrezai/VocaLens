@@ -214,14 +214,32 @@ internal partial class ScannerViewModel
         return result;
     }
 
-    private ProviderSettings? GetProviderSettings(AiSettings settings) // Validates provider settings
+    public string SelectedModel
     {
-        ProviderSettings provider = SelectedProvider switch
+        get => Preferences.Default.Get($"ai.model.{SelectedProvider}", ProviderFor(ReadSettings()).Model ?? string.Empty);
+        set
+        {
+            if (IsEnriching) return;
+            string key = $"ai.model.{SelectedProvider}";
+            if (string.IsNullOrWhiteSpace(value)) Preferences.Default.Remove(key);
+            else Preferences.Default.Set(key, value.Trim());
+        }
+    }
+
+    private ProviderSettings ProviderFor(AiSettings settings) // Finds provider configuration
+    {
+        return SelectedProvider switch
         {
             "Google Gemini" => settings.Gemini,
             "OpenAI" => settings.OpenAI,
             _ => settings.Custom
         };
+    }
+
+    private ProviderSettings? GetProviderSettings(AiSettings settings) // Validates provider settings
+    {
+        var provider = ProviderFor(settings);
+        provider.Model = Preferences.Default.Get($"ai.model.{SelectedProvider}", provider.Model ?? string.Empty);
         if (string.IsNullOrWhiteSpace(provider.ApiKey))
         {
             ProviderStatus = $"Add an API key for {SelectedProvider} to gemini.local.json.";
@@ -229,7 +247,7 @@ internal partial class ScannerViewModel
         }
         if (string.IsNullOrWhiteSpace(provider.Model))
         {
-            ProviderStatus = $"Add a model for {SelectedProvider} to gemini.local.json.";
+            ProviderStatus = $"Choose a model for {SelectedProvider} in Settings.";
             return null;
         }
         if (SelectedProvider == "Custom" && !Uri.TryCreate(provider.BaseUrl, UriKind.Absolute, out _))

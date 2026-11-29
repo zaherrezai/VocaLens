@@ -1,0 +1,14 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ x:Class="VocaLens.Views.SettingsView" Title="Settings">
+ <ScrollView><VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="560">
+  <Label Text="AI provider" FontAttributes="Bold"/>
+  <Picker ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
+  <Label Text="Model" FontAttributes="Bold"/>
+  <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="Model ID" IsEnabled="{Binding CanEnrich}"/>
+  <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="Response JSON" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
+                    <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
+                            IsReadOnly="True"
+                            AutoSize="TextChanges"
+                            MaximumHeightRequest="240" />
+ </VerticalStackLayout></ScrollView>
+</ContentPage>

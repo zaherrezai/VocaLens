@@ -46,14 +46,18 @@ public partial class ScannerView : ContentPage
         Grid.SetColumn(NavigationBar, wide ? 0 : 1);
         NavigationBar.Orientation = wide ? StackOrientation.Vertical : StackOrientation.Horizontal;
         NavigationBar.HorizontalOptions = wide ? LayoutOptions.Fill : LayoutOptions.Center;
-        Workspace.ColumnDefinitions[1].Width = new GridLength(wide ? 320 : 0);
+        Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? 320 : 0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
-        ClosePanel.IsVisible = BasketButton.IsVisible = !wide;
+        ClosePanel.IsVisible = !wide;
+        Grid.SetRow(ScanTools, wide ? 3 : 1);
     }
 
-    private void ToggleOptions(object? sender, EventArgs e) => Options.IsVisible = !Options.IsVisible; // Shows provider settings
+    private async void ShowSettings(object? sender, EventArgs e) // Opens app settings
+    {
+        await Navigation.PushAsync(new SettingsView(model));
+    }
 
     private void ToggleMode(object? sender, EventArgs e) // Switches selection mode
     {
@@ -81,7 +85,8 @@ public partial class ScannerView : ContentPage
 
     private void TogglePanel(object? sender, EventArgs e) // Opens the basket
     {
-        Panel.IsVisible = wide || !Panel.IsVisible;
+        Panel.IsVisible = !Panel.IsVisible;
+        Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? 320 : 0);
     }
 
     private async void ShowCards(object? sender, EventArgs e) // Opens the card library

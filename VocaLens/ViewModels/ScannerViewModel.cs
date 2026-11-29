@@ -16,7 +16,7 @@ internal partial class ScannerViewModel : BaseViewModel
     private bool _areCardsVisible;
     private bool _isPhraseMode;
     private bool _isEnriching;
-    private string _providerStatus = "Create cards, then choose a provider.";
+    private string _providerStatus = string.Empty;
     private string _geminiResultJson = string.Empty;
     private string _selectedProvider = "Google Gemini";
     private CancellationTokenSource? _geminiCancellation;
@@ -37,7 +37,8 @@ internal partial class ScannerViewModel : BaseViewModel
         CancelGeminiCommand = new RelayCommand(CancelGemini);
         RestoreLibrary();
         AiSettings settings = ReadSettings();
-        if (Providers.Contains(settings.Provider)) _selectedProvider = settings.Provider;
+        var provider = Preferences.Default.Get("ai.provider", settings.Provider);
+        if (Providers.Contains(provider)) _selectedProvider = provider;
     }
 
     public ICommand SelectImageCommand { get; }
@@ -56,8 +57,10 @@ internal partial class ScannerViewModel : BaseViewModel
         get => _selectedProvider;
         set
         {
-            if (_selectedProvider == value) return;
+            if (IsEnriching || !Providers.Contains(value) || _selectedProvider == value) return;
             _selectedProvider = value;
+            Preferences.Default.Set("ai.provider", value);
+            OnPropertyChanged(nameof(SelectedModel));
             OnPropertyChanged(nameof(SelectedProvider));
             ProviderStatus = $"{value} selected.";
         }
