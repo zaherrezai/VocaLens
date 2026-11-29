@@ -38,6 +38,7 @@ internal partial class ScannerViewModel
             OnPropertyChanged(nameof(CardsJson));
             GeminiResultJson = json;
             ProviderStatus = $"{CardDrafts.Count} cards updated with {SelectedProvider}.";
+            foreach (var item in SelectionBasket) item.CreatedHere = false;
             SaveLibrary();
             AreCardsVisible = true;
         }

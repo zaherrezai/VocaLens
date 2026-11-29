@@ -106,6 +106,7 @@ internal sealed class SelectedPhrase
 
 internal sealed class SelectionItem
 {
+    public bool CreatedHere { get; set; }
     public CardDraft? Draft { get; set; }
 
     private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase) // Stores one basket item

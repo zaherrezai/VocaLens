@@ -75,16 +75,10 @@
             </Border>
         </Grid>
         <VerticalStackLayout x:Name="ScanTools" Grid.Row="1" Spacing="4">
-            <HorizontalStackLayout HorizontalOptions="Center">            <Button Text="Cancel"
-                    Command="{Binding CancelGeminiCommand}"
-                    IsVisible="{Binding IsEnriching}" />
-            <HorizontalStackLayout Spacing="8">
-                <ActivityIndicator IsRunning="{Binding IsEnriching}"
-                                   IsVisible="{Binding IsEnriching}" />
-                <Label Text="{Binding ProviderStatus}" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-
-</HorizontalStackLayout>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                <ActivityIndicator HeightRequest="18" IsVisible="{Binding IsEnriching}" IsRunning="{Binding IsEnriching}"/>
+                <Label Grid.Column="1" Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" HorizontalTextAlignment="Center"/>
+            </Grid>
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
               <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
 <ImageButton Source="scan_capture.png" SemanticProperties.Description="Camera" ToolTipProperties.Text="Camera" Clicked="Capture"/><ImageButton Source="scan_gallery.png" SemanticProperties.Description="Gallery" ToolTipProperties.Text="Gallery" Command="{Binding SelectImageCommand}"/>
@@ -93,6 +87,7 @@
                 </Button>
 <ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_basket.png" SemanticProperties.Description="Selection basket" ToolTipProperties.Text="Selection basket" Clicked="TogglePanel"/>
 <ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
+                <Button Text="&#215;" WidthRequest="40" HeightRequest="44" Padding="0" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
               </HorizontalStackLayout>
             </ScrollView>
         </VerticalStackLayout>

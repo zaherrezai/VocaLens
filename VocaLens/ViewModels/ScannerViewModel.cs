@@ -289,9 +289,24 @@ internal partial class ScannerViewModel : BaseViewModel
 
     private void RemoveSelection(object? value) // Removes a basket item
     {
-        if (value is not SelectionItem item) return;
+        if (IsEnriching || value is not SelectionItem item) return;
 
         SelectionBasket.Remove(item);
+        if (item.Draft is { } draft)
+        {
+            var remaining = SelectionBasket.FirstOrDefault(entry => entry.Draft == draft);
+            if (remaining != null) remaining.CreatedHere |= item.CreatedHere;
+            else
+            {
+                CardDrafts.Remove(draft);
+                if (item.CreatedHere)
+                {
+                    Library.Remove(draft);
+                    SaveLibrary();
+                }
+                OnPropertyChanged(nameof(CardsJson));
+            }
+        }
         if (item.Word != null)
         {
             item.Word.IsInWordBasket = false;
@@ -310,18 +325,31 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         if (IsEnriching) return;
         CardDrafts.Clear();
-        foreach (SelectionItem item in SelectionBasket)
+        int created = 0;
+        foreach (var item in SelectionBasket)
         {
-            item.Draft ??= item.Word != null
-                ? CardDraft.FromWord(item.Word)
-                : CardDraft.FromPhrase(item.Phrase!);
-            CardDrafts.Add(item.Draft);
-            if (!Library.Contains(item.Draft)) Library.Add(item.Draft);
+            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType &&
+                (SameText(existing.OriginalText, item.Text) || SameText(existing.DisplayText, item.Text)));
+            if (card == null)
+            {
+                card = item.Word != null ? CardDraft.FromWord(item.Word) : CardDraft.FromPhrase(item.Phrase!);
+                Library.Add(card);
+                item.CreatedHere = true;
+                created++;
+            }
+            item.Draft = card;
+            if (!CardDrafts.Contains(card) && string.IsNullOrWhiteSpace(card.Translation)) CardDrafts.Add(card);
         }
-
+        ProviderStatus = $"Created {created} · Already saved {SelectionBasket.Count - created} · Ready to translate {CardDrafts.Count}";
         SaveLibrary();
         AreCardsVisible = true;
         OnPropertyChanged(nameof(CardsJson));
+    }
+
+    private static bool SameText(string left, string right) // Compares normalized card text
+    {
+        return string.Equals(Regex.Replace(left.Trim().Normalize(), @"\s+", " "),
+            Regex.Replace(right.Trim().Normalize(), @"\s+", " "), StringComparison.OrdinalIgnoreCase);
     }
 
     private void ToggleCards() // Shows or hides cards
