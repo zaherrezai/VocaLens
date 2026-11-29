@@ -8,10 +8,13 @@ public partial class CardsView : ContentPage
     private List<CardDraft> cards = [];
     private int index;
     private bool flipped;
+    private readonly bool practice;
+    private readonly HashSet<Guid> reviewed = [];
 
-    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck) // Opens the selected deck
+    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice = false) // Opens the selected deck
     {
         this.model = model;
+        this.practice = practice;
         cards = deck.ToList();
         InitializeComponent();
         PageHeader.Attach(this);
@@ -128,7 +131,18 @@ public partial class CardsView : ContentPage
 
     private void Previous(object? sender, EventArgs e) { index--; flipped = false; Render(); } // Opens previous card
     private void Forward(object? sender, EventArgs e) { index++; flipped = false; Render(); } // Opens next card
-    private void Turn(object? sender, EventArgs e) { flipped = !flipped; Render(); } // Flips the card
+    private void Turn(object? sender, EventArgs e) // Reveals the answer and records practice
+    {
+        flipped = !flipped;
+        var card = cards[index];
+        if (practice && flipped && reviewed.Add(card.Id))
+        {
+            card.ReviewCount++;
+            card.LastReviewedAt = DateTimeOffset.Now;
+            model.SaveLibrary();
+        }
+        Render();
+    }
 
     private void Favorite(object? sender, EventArgs e) // Saves favorite status
     {

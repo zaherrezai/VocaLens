@@ -64,6 +64,11 @@ public partial class ScannerView : ContentPage
         await DisplayAlertAsync("Request status", model.ProviderStatus, "OK");
     }
 
+    private async void ShowProgress(object? sender, EventArgs e) // Opens practice statistics
+    {
+        await Navigation.PushAsync(new ProgressView(model));
+    }
+
     private async void ShowSettings(object? sender, EventArgs e) // Opens app settings
     {
         await Navigation.PushAsync(new SettingsView(model));

@@ -108,6 +108,7 @@
           <Label Text="Lists" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
         </Border>
         <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Progress">
+          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowProgress"/></Border.GestureRecognizers>
           <VerticalStackLayout Spacing="3"><Path Data="M4,21 L4,12 M11,21 L11,3 M18,21 L18,8" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
           <Label Text="Progress" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
         </Border>

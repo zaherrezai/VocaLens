@@ -133,7 +133,7 @@ public partial class PracticeView : ContentPage
     private async void Begin(object? sender, EventArgs e) // Starts the selected session
     {
         if (cards.Count == 0) return;
-        if (destination == null) await Navigation.PushAsync(new CardsView(model, cards));
+        if (destination == null) await Navigation.PushAsync(new CardsView(model, cards, practice: true));
         else await Navigation.PushAsync(new FolderSelectionView(model, destination, cards, this));
     }
 }
