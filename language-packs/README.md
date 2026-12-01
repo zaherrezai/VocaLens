@@ -1,5 +1,11 @@
 # VocaLens language packages
 
+## German to Ukrainian, version 2
+
+`vocalens-de-uk-v2.jsonl.gz` preserves the version 1 records and adds written inflections explicitly linked to German Wiktionary inflection tables. The same source and license information below applies.
+
+SHA-256: `f99b7c8a8b50c4178c647cca67ca499cc96abc39eda7e444084a306d84046f2d`.
+
 ## German to Ukrainian, version 1
 
 `vocalens-de-uk-v1.jsonl.gz` contains 16,255 German dictionary records with explicitly listed Ukrainian translations. The records were extracted and reformatted from the German Wiktionary dump dated 2026-11-01 via [Kaikki and Wiktextract](https://kaikki.org/dewiktionary/rawdata.html). Entries without a listed Ukrainian translation were omitted. The translations were contributed by Wiktionary editors.
