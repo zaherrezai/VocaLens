@@ -4,6 +4,8 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
 using VocaLens.Services;
+using VocaLens.Models;
+using VocaLens.Services.Dictionaries;
 
 namespace VocaLens.ViewModels;
 
@@ -28,7 +30,7 @@ internal partial class ScannerViewModel : BaseViewModel
         ToggleTokenCommand = new RelayCommand(ToggleToken);
         AddSelectionCommand = new RelayCommand(AddSelection);
         RemoveSelectionCommand = new RelayCommand(RemoveSelection);
-        CreateCardsCommand = new RelayCommand(CreateCards);
+        CreateCardsCommand = new RelayCommand(CreateCardsAsync);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         EnrichCardsCommand = new RelayCommand(EnrichCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
@@ -366,11 +368,13 @@ internal partial class ScannerViewModel : BaseViewModel
         }
     }
 
-    private void CreateCards() // Creates drafts from the basket
+    private async Task CreateCardsAsync() // Creates drafts and fills locally available dictionary data
     {
         if (IsEnriching) return;
         CardDrafts.Clear();
         int created = 0;
+        int dictionaryMatches = 0;
+        string targetLanguage = Preferences.Default.Get("translation.language", "fa");
         foreach (var item in SelectionBasket)
         {
             var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType && existing.SourceLanguage == scanLanguage &&
@@ -386,9 +390,30 @@ internal partial class ScannerViewModel : BaseViewModel
             if (currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
                 card.ScanFolders.Add(currentScanFolder);
             item.Draft = card;
+            if (item.CardType == CardType.Word &&
+                (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage))
+            {
+                IReadOnlyList<DictionaryEntry> matches = await SqliteDictionaryService.Default.LookupAsync(
+                    new DictionaryQuery(item.Text, scanLanguage, targetLanguage, 1));
+                DictionaryEntry? match = matches.FirstOrDefault();
+                DictionarySense? sense = match?.Senses.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Translation));
+                if (match != null && sense != null)
+                {
+                    card.Lemma ??= match.Lemma ?? match.Headword;
+                    card.PartOfSpeech ??= match.PartOfSpeech;
+                    card.Translation = sense.Translation;
+                    card.TranslationLanguage = targetLanguage;
+                    card.Definition ??= sense.Definition;
+                    card.GrammarNotes ??= sense.Grammar;
+                    if (card.Examples.Count == 0) card.Examples = sense.Examples.ToList();
+                    if (card.Synonyms.Count == 0) card.Synonyms = sense.Synonyms.ToList();
+                    if (card.Antonyms.Count == 0) card.Antonyms = sense.Antonyms.ToList();
+                    dictionaryMatches++;
+                }
+            }
             if (!CardDrafts.Contains(card) && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != Preferences.Default.Get("translation.language", "fa"))) CardDrafts.Add(card);
         }
-        ProviderStatus = $"Created {created} · Already saved {SelectionBasket.Count - created} · Ready to translate {CardDrafts.Count}";
+        ProviderStatus = $"Created {created} · Dictionary {dictionaryMatches} · Ready for AI {CardDrafts.Count}";
         SaveLibrary();
         AreCardsVisible = true;
         OnPropertyChanged(nameof(CardsJson));

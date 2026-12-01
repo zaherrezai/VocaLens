@@ -5,9 +5,13 @@
   <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
   <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/><Picker x:Name="Theme" SelectedIndexChanged="ChangeTheme"/>
   <Label Text="{DynamicResource UiTranslateinto}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
+  <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
   <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/><Picker x:Name="Scan" SelectedIndexChanged="ScanChoiceChanged"/>
   <Button x:Name="Install" Text="{DynamicResource UiUsescanlanguage}" Clicked="InstallLanguage"/>
+  <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
   <Label x:Name="LanguageStatus"/>
+  <Label x:Name="PackageHeading" FontAttributes="Bold"/>
+  <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
   <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
   <Picker SelectedIndexChanged="ProviderChanged" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
   <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>

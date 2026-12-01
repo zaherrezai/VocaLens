@@ -1,5 +1,6 @@
 using VocaLens.Services;
 using VocaLens.ViewModels;
+using System.Text.Json;
 
 namespace VocaLens.Views;
 
@@ -39,6 +40,7 @@ public partial class LibraryView : ContentPage
             _ => members.OrderByDescending(card => card.CreatedAt)
         }).ToList();
         FolderActions.IsVisible = folder != null;
+        TransferFolder.Text = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
         Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({visible.Count})";
         List.IsVisible = folder != null;
         FolderPane.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
@@ -86,6 +88,66 @@ public partial class LibraryView : ContentPage
     }
 
     private void SortChanged(object? sender, EventArgs e) => Reload(); // Applies the folder order
+
+    private sealed record FolderFile(int Version, string Name, List<CardDraft> Cards);
+
+    private async void Transfer(object? sender, EventArgs e)
+    {
+        TransferFolder.IsEnabled = false;
+        try
+        {
+            if (folder != null)
+            {
+                string directory = Path.Combine(FileSystem.CacheDirectory, Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(directory);
+                string path = Path.Combine(directory, "VocaLens-folder.json");
+                await using (var stream = File.Create(path))
+                    await JsonSerializer.SerializeAsync(stream, new FolderFile(1, folder, visible));
+                await Share.Default.RequestAsync(new ShareFileRequest(TransferFolder.Text,
+                    new ShareFile(path, "application/json")));
+                return;
+            }
+
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = TransferFolder.Text });
+            if (file == null) return;
+            await using var input = await file.OpenReadAsync();
+            var data = await JsonSerializer.DeserializeAsync<FolderFile>(input);
+            if (data is not { Version: 1, Cards: not null } || string.IsNullOrWhiteSpace(data.Name) ||
+                data.Name.Trim().Length > 80 || data.Cards.Any(card => card == null || card.Id == Guid.Empty ||
+                    string.IsNullOrWhiteSpace(card.OriginalText) || card.WordIndexes == null ||
+                    card.Examples == null || card.Synonyms == null || card.Antonyms == null ||
+                    card.Tags == null || card.Prepositions == null))
+                throw new InvalidDataException();
+
+            string name = data.Name.Trim();
+            if (name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase)) name = "Earlier cards (imported)";
+            var merged = model.Library.GroupBy(card => card.Id).ToDictionary(group => group.Key, group => group.First());
+            var added = new List<CardDraft>();
+            foreach (var card in data.Cards)
+            {
+                if (!merged.TryGetValue(card.Id, out var existing))
+                {
+                    card.Categories = [];
+                    card.ScanFolders = [];
+                    merged.Add(card.Id, card);
+                    added.Add(card);
+                    existing = card;
+                }
+                if (!PracticeView.FoldersOf(existing).Contains(name, StringComparer.OrdinalIgnoreCase))
+                    existing.Categories.Add(name);
+            }
+            model.AddFolder(name);
+            foreach (var card in added) model.Library.Add(card);
+            model.SaveLibrary();
+            Reload();
+            await DisplayAlertAsync(TransferFolder.Text, name, "OK");
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            await DisplayAlertAsync(TransferFolder.Text, UiLanguage.Get("Could not transfer the folder."), "OK");
+        }
+        finally { TransferFolder.IsEnabled = true; }
+    }
 
     private async void AddWords(object? sender, EventArgs e) // Filters words to add
     {

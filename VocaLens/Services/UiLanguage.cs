@@ -7,6 +7,15 @@ internal static class UiLanguage
     private static readonly Dictionary<string, (string Key, string German, string Persian, string Ukrainian, string Turkish)> Strings = new()
     {
         ["Download and use"] = ("UiDownloadUse", "Herunterladen und aktivieren", "دانلود و فعال‌سازی", "Завантажити й застосувати", "İndir ve kullan"),
+        ["Download"] = ("UiDownload", "Herunterladen", "دانلود", "Завантажити", "İndir"),
+        ["Download dictionary"] = ("UiDownloadDictionary", "Wörterbuch herunterladen", "دانلود دیکشنری", "Завантажити словник", "Sözlüğü indir"),
+        ["Download dictionary?"] = ("UiDownloadDictionaryPrompt", "Wörterbuch herunterladen?", "دیکشنری دانلود شود؟", "Завантажити словник?", "Sözlük indirilsin mi?"),
+        ["Downloaded packages"] = ("UiDownloadedPackages", "Heruntergeladene Pakete", "بسته‌های دانلودشده", "Завантажені пакети", "İndirilen paketler"),
+        ["Remove this downloaded package?"] = ("UiRemovePackagePrompt", "Dieses Paket entfernen?", "این بستهٔ دانلودشده حذف شود؟", "Видалити цей пакет?", "Bu paket kaldırılsın mı?"),
+        ["Could not remove the package."] = ("UiRemovePackageError", "Das Paket konnte nicht entfernt werden.", "بسته حذف نشد.", "Не вдалося видалити пакет.", "Paket kaldırılamadı."),
+        ["Import folder"] = ("UiImportFolder", "Ordner importieren", "ورود پوشه از JSON", "Імпортувати папку", "Klasörü içe aktar"),
+        ["Export folder"] = ("UiExportFolder", "Ordner exportieren", "خروجی JSON پوشه", "Експортувати папку", "Klasörü dışa aktar"),
+        ["Could not transfer the folder."] = ("UiFolderTransferError", "Der Ordner konnte nicht übertragen werden.", "انتقال پوشه انجام نشد.", "Не вдалося перенести папку.", "Klasör aktarılamadı."),
         ["Delete folder"] = ("UiDeleteFolder", "Ordner löschen", "حذف پوشه", "Видалити папку", "Klasörü sil"),
         ["Remove this folder? Its cards will stay in the library."] = ("UiDeleteFolderPrompt", "Ordner löschen? Die Karten bleiben in der Sammlung.", "پوشه حذف شود؟ کارت‌ها در کتابخانه می‌مانند.", "Видалити папку? Її картки залишаться в бібліотеці.", "Klasör silinsin mi? Kartlar kitaplıkta kalacak."),
         ["Cancel"] = ("UiCancel", "Abbrechen", "لغو", "Скасувати", "İptal"),

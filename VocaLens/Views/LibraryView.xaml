@@ -6,7 +6,9 @@
    <ImageButton Source="scan_add.png" Padding="11" WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" SemanticProperties.Description="Add words" ToolTipProperties.Text="Add words" Clicked="AddWords"/>
    <Button Grid.Column="1" Text="{DynamicResource UiRemoveAction}" FontSize="13" BackgroundColor="Transparent" TextColor="#8765C0" Clicked="ChooseRemoval"/>
    <Picker Grid.Column="2" x:Name="Sort" Title="{DynamicResource UiOrder}" SelectedIndexChanged="SortChanged"/>
-  </Grid></VerticalStackLayout>
+  </Grid>
+  <Button x:Name="TransferFolder" Clicked="Transfer" FontSize="13" HorizontalOptions="Start"/>
+  </VerticalStackLayout>
   <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>
   <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
    
