@@ -15,6 +15,7 @@ internal interface ITranslationProvider
 internal interface IOfflineModelProvider : ITranslationProvider
 {
     string Name { get; }
+    string Profile { get; }
     string ModelName(string model);
     Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default);
     string[] RequiredModels(LanguagePair pair);
@@ -32,11 +33,15 @@ internal static class OfflineTranslation
         [];
 #endif
 
-    internal static IOfflineModelProvider? Preferred(LanguagePair pair) => Providers.FirstOrDefault(
-        provider => provider.Id == Preferences.Default.Get(Key(pair), "") && provider.Supports(pair));
+    internal static IOfflineModelProvider? Preferred(LanguagePair pair)
+    {
+        string selected = Preferences.Default.Get(Key(pair), "");
+        return Providers.FirstOrDefault(provider => provider.Supports(pair) &&
+            (selected.Length == 0 || provider.Id == selected));
+    }
 
     internal static void SetPreferred(LanguagePair pair, IOfflineModelProvider? provider) =>
-        Preferences.Default.Set(Key(pair), provider?.Id ?? "");
+        Preferences.Default.Set(Key(pair), provider?.Id ?? "off");
 
     private static string Key(LanguagePair pair) => $"translation.offline.{pair.SourceLanguage}.{pair.TargetLanguage}";
 }

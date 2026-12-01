@@ -3,13 +3,17 @@ using VocaLens.Services;
 using VocaLens.Services.Packages;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Models;
+using VocaLens.Services.Translation;
 
 namespace VocaLens.Views;
 
 public partial class SettingsView : ContentPage
 {
     private readonly ScannerViewModel model;
-    private readonly string[] targets = ["fa", "en", "de", "fr", "it", "es", "ar", "uk", "tr"];
+    private readonly LanguageDefinition[] sourceLanguages = LanguageRegistry.Default.All
+        .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationSource)).ToArray();
+    private readonly LanguageDefinition[] targetLanguages = LanguageRegistry.Default.All
+        .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
     private bool ready;
     private bool managingPackage;
 
@@ -22,10 +26,11 @@ public partial class SettingsView : ContentPage
         InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی", "Українська", "Türkçe" };
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
         SetThemes();
-        Target.ItemsSource = new[] { "فارسی", "English", "Deutsch", "Français", "Italiano", "Español", "العربية", "Українська", "Türkçe" };
-        Target.SelectedIndex = Array.IndexOf(targets, Preferences.Default.Get("translation.language", "fa"));
-        Scan.ItemsSource = ScanLanguages.All.Select(x => x.Name).ToArray();
-        Scan.SelectedIndex = Array.IndexOf(ScanLanguages.All, ScanLanguages.Current);
+        var pair = TranslationLanguages.Current;
+        Source.ItemsSource = sourceLanguages.Select(language => language.Name).ToArray();
+        Target.ItemsSource = targetLanguages.Select(language => language.Name).ToArray();
+        Source.SelectedIndex = Array.FindIndex(sourceLanguages, language => language.Code == pair.SourceLanguage);
+        Target.SelectedIndex = Array.FindIndex(targetLanguages, language => language.Code == pair.TargetLanguage);
         ready = true;
         UpdateScanChoice();
         UpdateDictionaryChoice();
@@ -74,8 +79,6 @@ public partial class SettingsView : ContentPage
                 await new DictionaryPackageInstaller().RemoveAsync(package);
             else
                 await ResourcePackageManager.Default.RemoveAsync(package);
-            if (package.Type == ResourcePackageType.Ocr && ScanLanguages.Current.Code == package.SourceLanguage)
-                Preferences.Default.Set("scan.language", "de");
             UpdateScanChoice();
         }
         catch (IOException)
@@ -117,20 +120,35 @@ public partial class SettingsView : ContentPage
         LocalizeOfflineTranslation();
     }
 
-    private async void ChangeTarget(object? sender, EventArgs e)
+    private async void ChangeSource(object? sender, EventArgs e)
     {
-        if (!ready || Target.SelectedIndex < 0 || managingPackage) return;
-        string target = targets[Target.SelectedIndex];
-        Preferences.Default.Set("translation.language", target);
-        UpdateDictionaryChoice();
-        await PrepareSelectedDictionaryAsync();
+        if (!ready || Source.SelectedIndex < 0 || managingPackage || offlineBusy) return;
+        TranslationLanguages.SetSource(sourceLanguages[Source.SelectedIndex].Code);
+        UpdateScanChoice();
+        await RefreshPairAsync();
     }
 
-    private ResourcePackageDefinition? SelectedDictionary() =>
-        Target.SelectedIndex < 0 ? null : LanguageRegistry.Default.All.SelectMany(language => language.Packages)
-            .Where(item => item.Type == ResourcePackageType.Dictionary && item.TargetLanguage == targets[Target.SelectedIndex] && !item.Bundled)
-            .OrderByDescending(item => item.SourceLanguage == ScanLanguages.Current.Code)
-            .FirstOrDefault();
+    private async void ChangeTarget(object? sender, EventArgs e)
+    {
+        if (!ready || Target.SelectedIndex < 0 || managingPackage || offlineBusy) return;
+        TranslationLanguages.SetTarget(targetLanguages[Target.SelectedIndex].Code);
+        await RefreshPairAsync();
+    }
+
+    private async Task RefreshPairAsync()
+    {
+        UpdateDictionaryChoice();
+        OfflineResult.Text = "";
+        UpdateOfflineSuggestions();
+        await RefreshOfflineAsync();
+    }
+
+    private static ResourcePackageDefinition? SelectedDictionary()
+    {
+        var pair = TranslationLanguages.Current;
+        return LanguageRegistry.Default.Find(pair.SourceLanguage)?.Packages.FirstOrDefault(item =>
+            item.Type == ResourcePackageType.Dictionary && item.TargetLanguage == pair.TargetLanguage);
+    }
 
     private static string DictionaryPair(ResourcePackageDefinition package) =>
         $"{LanguageRegistry.Default.Find(package.SourceLanguage!)?.Name} → {LanguageRegistry.Default.Find(package.TargetLanguage!)?.Name}";
@@ -139,11 +157,12 @@ public partial class SettingsView : ContentPage
     {
         AiAvailability.Text = UiLanguage.Get("Online AI providers");
         var package = SelectedDictionary();
-        bool installed = package != null && DictionaryPackageInstaller.IsInstalled(package);
+        bool installed = package != null && (package.Bundled || DictionaryPackageInstaller.IsInstalled(package));
         InstallDictionary.IsVisible = package != null && !installed;
         InstallDictionary.Text = package == null ? "" : $"{UiLanguage.Get("Download dictionary")} · {DictionaryPair(package)}";
-        DictionaryStatus.IsVisible = installed;
-        DictionaryStatus.Text = installed ? $"{DictionaryPair(package!)} · {UiLanguage.Get("Dictionary installed")}" : "";
+        DictionaryStatus.Text = package == null ? UiLanguage.Get("No offline dictionary for this language pair")
+            : installed ? $"{DictionaryPair(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
+            : DictionaryPair(package);
     }
 
     private async void InstallSelectedDictionary(object? sender, EventArgs e) => await PrepareSelectedDictionaryAsync();
@@ -152,9 +171,9 @@ public partial class SettingsView : ContentPage
     {
         if (managingPackage) return;
         var dictionary = SelectedDictionary();
-        if (dictionary == null) return;
+        if (dictionary == null || dictionary.Bundled) return;
         managingPackage = true;
-        Target.IsEnabled = Scan.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = false;
+        Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = false;
         try
         {
             string label = DictionaryPair(dictionary);
@@ -183,21 +202,25 @@ public partial class SettingsView : ContentPage
         finally
         {
             managingPackage = false;
-            Target.IsEnabled = Scan.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = true;
+            Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = true;
             DictionaryProgress.IsVisible = false;
             UpdateDictionaryChoice();
             await RefreshPackagesAsync();
         }
     }
 
-    private void ScanChoiceChanged(object? sender, EventArgs e) => UpdateScanChoice(); // Describes the selected pack
-
     private void UpdateScanChoice() // Distinguishes downloads from installed models
     {
-        if (!ready || Scan.SelectedIndex < 0) return;
-        var language = ScanLanguages.All[Scan.SelectedIndex];
-        bool installed = ScanLanguages.Available(language);
-        Install.Text = UiLanguage.Get(installed ? "Use scan language" : "Download and use");
+        if (!ready) return;
+        var language = ScanLanguages.Current;
+        bool installed = language != null && ScanLanguages.Available(language);
+        Install.IsVisible = language != null && !installed;
+        Install.Text = UiLanguage.Get("Download OCR package");
+        if (language == null)
+        {
+            LanguageStatus.Text = UiLanguage.Get("Image recognition is unavailable for this source language");
+            return;
+        }
 #if ANDROID
         LanguageStatus.Text = UiLanguage.Get("Built-in Latin text recognition");
 #else
@@ -207,9 +230,9 @@ public partial class SettingsView : ContentPage
 
     private async void InstallLanguage(object? sender, EventArgs e) // Activates an offline scan language
     {
-        if (Scan.SelectedIndex < 0) return;
-        var language = ScanLanguages.All[Scan.SelectedIndex];
-        Scan.IsEnabled = Install.IsEnabled = false;
+        if (ScanLanguages.Current is not { } language || managingPackage) return;
+        managingPackage = true;
+        Source.IsEnabled = Target.IsEnabled = Install.IsEnabled = false;
         LanguageProgress.Progress = 0;
         LanguageProgress.IsVisible = !ScanLanguages.Available(language);
         LanguageStatus.Text = UiLanguage.Get("Preparing language…");
@@ -225,14 +248,14 @@ public partial class SettingsView : ContentPage
                 else LanguageStatus.Text = FormatBytes(value.BytesReceived);
             });
             await ScanLanguages.PrepareAsync(language, true, progress);
-            Preferences.Default.Set("scan.language", language.Code);
             UpdateScanChoice();
             UpdateDictionaryChoice();
         }
         catch (Exception) { LanguageStatus.Text = UiLanguage.Get("Language download failed. Try again."); }
         finally
         {
-            Scan.IsEnabled = Install.IsEnabled = true;
+            managingPackage = false;
+            Source.IsEnabled = Target.IsEnabled = Install.IsEnabled = true;
             LanguageProgress.IsVisible = false;
             await RefreshPackagesAsync();
         }

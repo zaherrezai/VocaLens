@@ -10,6 +10,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
     private static RemoteModelManager Models => RemoteModelManager.Instance!;
     public string Id => "mlkit-translate";
     public string Name => "Google ML Kit";
+    public string Profile => "Compact multilingual";
     public string ModelName(string model) => LanguageRegistry.Default.Find(model)?.Name ?? model;
 
     public bool Supports(LanguagePair pair) =>

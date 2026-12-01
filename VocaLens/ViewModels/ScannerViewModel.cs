@@ -6,6 +6,7 @@ using System.Windows.Input;
 using VocaLens.Services;
 using VocaLens.Models;
 using VocaLens.Services.Dictionaries;
+using VocaLens.Services.Translation;
 
 namespace VocaLens.ViewModels;
 
@@ -20,7 +21,6 @@ internal partial class ScannerViewModel : BaseViewModel
     private string _geminiResultJson = string.Empty;
     private string _selectedProvider = "Google Gemini";
     private CancellationTokenSource? _geminiCancellation;
-    private bool _cancelledByUser;
 
     public ScannerViewModel() // Sets up commands
     {
@@ -32,7 +32,6 @@ internal partial class ScannerViewModel : BaseViewModel
         RemoveSelectionCommand = new RelayCommand(RemoveSelection);
         CreateCardsCommand = new RelayCommand(CreateCardsAsync);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
-        EnrichCardsCommand = new RelayCommand(EnrichCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
         RestoreLibrary();
         AiSettings settings = ReadSettings();
@@ -48,7 +47,6 @@ internal partial class ScannerViewModel : BaseViewModel
     public ICommand RemoveSelectionCommand { get; }
     public ICommand CreateCardsCommand { get; }
     public ICommand ToggleCardsCommand { get; }
-    public ICommand EnrichCardsCommand { get; }
     public ICommand CancelGeminiCommand { get; }
     public IReadOnlyList<string> Providers { get; } = new[] { "Google Gemini", "OpenAI", "Custom" };
     public string SelectedProvider
@@ -68,7 +66,6 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
-    private string scanLanguage = "de";
     private string? currentScanFolder;
     internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
 
@@ -193,6 +190,12 @@ internal partial class ScannerViewModel : BaseViewModel
 
     public async Task SelectImage() // Reads text from an image
     {
+        var source = ScanLanguages.Current;
+        if (source == null)
+        {
+            ProviderStatus = UiLanguage.Get("Image recognition is unavailable for this source language");
+            return;
+        }
         try
         {
 #if ANDROID
@@ -200,7 +203,7 @@ internal partial class ScannerViewModel : BaseViewModel
             if (photo is { } picked)
             {
                 using var image = picked.Content;
-                await ScanStream(image, picked.Name, ScanLanguages.Current);
+                await ScanStream(image, picked.Name, source);
             }
 #else
             var file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
@@ -213,14 +216,19 @@ internal partial class ScannerViewModel : BaseViewModel
 
     internal async Task ScanImage(FileResult file) // Opens a picked photo
     {
+        var source = ScanLanguages.Current;
+        if (source == null)
+        {
+            ProviderStatus = UiLanguage.Get("Image recognition is unavailable for this source language");
+            return;
+        }
         using var stream = await file.OpenReadAsync();
-        await ScanStream(stream, Path.GetFileNameWithoutExtension(file.FileName), ScanLanguages.Current);
+        await ScanStream(stream, Path.GetFileNameWithoutExtension(file.FileName), source);
     }
 
     private async Task ScanStream(Stream stream, string stem, ScanLanguage language) // Loads the recognized words
     {
         var scan = await ImageScanner.ReadAsync(stream, language);
-        scanLanguage = language.Code;
         string name = $"{(string.IsNullOrWhiteSpace(stem) ? "Scan" : stem)} · {DateTime.Now:g}";
         currentScanFolder = name;
         int suffix = 2;
@@ -368,36 +376,107 @@ internal partial class ScannerViewModel : BaseViewModel
         }
     }
 
-    private async Task CreateCardsAsync() // Creates drafts and fills locally available dictionary data
+    private Task CreateCardsAsync() => CreateCardsAsync(SelectionBasket.ToArray(), fromScan: true);
+
+    internal Task CreateTextCardAsync(string text) => CreateCardsAsync([SelectionItem.FromText(text)], fromScan: false);
+
+    private async Task CreateCardsAsync(SelectionItem[] items, bool fromScan)
     {
         if (IsEnriching) return;
-        CardDrafts.Clear();
-        int created = 0;
-        int dictionaryMatches = 0;
-        int offlineMatches = 0;
-        string targetLanguage = Preferences.Default.Get("translation.language", "fa");
-        var pair = new Services.Translation.LanguagePair(scanLanguage, targetLanguage);
-        var translator = Services.Translation.OfflineTranslation.Preferred(pair);
-        foreach (var item in SelectionBasket)
+        if (items.Length == 0)
         {
-            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType && existing.SourceLanguage == scanLanguage &&
+            ProviderStatus = UiLanguage.Get("Add words to the selection first");
+            return;
+        }
+
+        var pair = TranslationLanguages.Current;
+        IsEnriching = true;
+        using var cancellation = new CancellationTokenSource();
+        _geminiCancellation = cancellation;
+        try
+        {
+            PrepareCardDrafts(pair, items, fromScan);
+            var batch = CardDrafts.ToArray();
+            if (batch.Length > 0)
+            {
+                string? onlineFailure = await TryEnrichOnlineAsync(batch, pair.SourceLanguage, pair.TargetLanguage,
+                    fromScan ? ExtractedText : "", cancellation.Token);
+                if (onlineFailure == null)
+                {
+                    ProviderStatus = $"{UiLanguage.Get("Cards completed online")} · {batch.Length}";
+                }
+                else
+                {
+                    ProviderStatus = $"{onlineFailure} · {UiLanguage.Get("Trying offline")}";
+                    var (dictionary, translated) = await FillCardsOfflineAsync(batch, pair, cancellation.Token);
+                    ProviderStatus = $"{onlineFailure} · {UiLanguage.Get("Offline cards")} {dictionary + translated}/{batch.Length}";
+                    if (dictionary + translated < batch.Length)
+                        ProviderStatus += $" · {UiLanguage.Get("Some cards need a translation")}";
+                }
+            }
+            else ProviderStatus = UiLanguage.Get("Selected cards already have translations");
+
+            foreach (var item in items) item.CreatedHere = false;
+        }
+        catch (OperationCanceledException)
+        {
+            ProviderStatus = UiLanguage.Get("Request cancelled");
+        }
+        finally
+        {
+            SaveLibrary();
+            AreCardsVisible = true;
+            OnPropertyChanged(nameof(CardsJson));
+            _geminiCancellation = null;
+            IsEnriching = false;
+        }
+    }
+
+    private void PrepareCardDrafts(LanguagePair pair, SelectionItem[] items, bool fromScan)
+    {
+        CardDrafts.Clear();
+        foreach (var item in items)
+        {
+            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType &&
+                existing.SourceLanguage == pair.SourceLanguage && existing.TranslationLanguage == pair.TargetLanguage &&
                 (SameText(existing.OriginalText, item.Text) || SameText(existing.DisplayText, item.Text)));
             if (card == null)
             {
-                card = item.Word != null ? CardDraft.FromWord(item.Word) : CardDraft.FromPhrase(item.Phrase!);
-                card.SourceLanguage = scanLanguage;
+                card = new CardDraft(item.CardType, item.Text, item.Word != null ? [item.Word.Index]
+                    : item.Phrase?.Words.Select(word => word.Index).ToArray() ?? []);
+                card.SourceLanguage = pair.SourceLanguage;
+                card.TranslationLanguage = pair.TargetLanguage;
                 Library.Add(card);
                 item.CreatedHere = true;
-                created++;
             }
-            if (currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
+            if (fromScan && currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
                 card.ScanFolders.Add(currentScanFolder);
             item.Draft = card;
-            if (item.CardType == CardType.Word &&
-                (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage))
+            if (string.IsNullOrWhiteSpace(card.Translation) && !CardDrafts.Contains(card)) CardDrafts.Add(card);
+        }
+    }
+
+    private static async Task<(int Dictionary, int Model)> FillCardsOfflineAsync(CardDraft[] batch, LanguagePair pair,
+        CancellationToken cancellationToken)
+    {
+        int dictionaryMatches = 0;
+        int offlineMatches = 0;
+        var translator = OfflineTranslation.Preferred(pair);
+        foreach (var card in batch)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (card.CardType == CardType.Word)
             {
-                IReadOnlyList<DictionaryEntry> matches = await SqliteDictionaryService.Default.LookupAsync(
-                    new DictionaryQuery(item.Text, scanLanguage, targetLanguage, 1));
+                IReadOnlyList<DictionaryEntry> matches = [];
+                try
+                {
+                    matches = await SqliteDictionaryService.Default.LookupAsync(
+                        new(card.OriginalText, pair.SourceLanguage, pair.TargetLanguage, 1), cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex);
+                }
                 DictionaryEntry? match = matches.FirstOrDefault();
                 DictionarySense? sense = match?.Senses.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Translation));
                 if (match != null && sense != null)
@@ -405,7 +484,6 @@ internal partial class ScannerViewModel : BaseViewModel
                     card.Lemma ??= match.Lemma ?? match.Headword;
                     card.PartOfSpeech ??= match.PartOfSpeech;
                     card.Translation = sense.Translation;
-                    card.TranslationLanguage = targetLanguage;
                     card.Definition ??= sense.Definition;
                     card.GrammarNotes ??= sense.Grammar;
                     if (card.Examples.Count == 0) card.Examples = sense.Examples.ToList();
@@ -414,29 +492,24 @@ internal partial class ScannerViewModel : BaseViewModel
                     dictionaryMatches++;
                 }
             }
-            if (translator != null && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage))
+            if (translator != null && string.IsNullOrWhiteSpace(card.Translation))
             {
                 try
                 {
-                    if (await translator.IsAvailableAsync(pair))
+                    if (await translator.IsAvailableAsync(pair, cancellationToken))
                     {
-                        var result = await translator.TranslateAsync(new(item.Text, pair));
+                        var result = await translator.TranslateAsync(new(card.OriginalText, pair), cancellationToken);
                         if (!string.IsNullOrWhiteSpace(result.Text))
                         {
                             card.Translation = result.Text;
-                            card.TranslationLanguage = targetLanguage;
                             offlineMatches++;
                         }
                     }
                 }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { System.Diagnostics.Debug.WriteLine(ex); }
             }
-            if (!CardDrafts.Contains(card) && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage)) CardDrafts.Add(card);
         }
-        ProviderStatus = $"Created {created} · Dictionary {dictionaryMatches} · Offline translation {offlineMatches} · Ready for AI {CardDrafts.Count}";
-        SaveLibrary();
-        AreCardsVisible = true;
-        OnPropertyChanged(nameof(CardsJson));
+        return (dictionaryMatches, offlineMatches);
     }
 
     private static bool SameText(string left, string right) // Compares normalized card text

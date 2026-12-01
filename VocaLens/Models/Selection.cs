@@ -122,6 +122,9 @@ internal sealed class SelectionItem
     public WordToken? Word { get; }
     public SelectedPhrase? Phrase { get; }
 
+    internal static SelectionItem FromText(string text) =>
+        new(text.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word, text, null, null);
+
     public static SelectionItem FromWord(WordToken word) // Creates a word item
     {
         return new SelectionItem(CardType.Word, word.Text, word, null);

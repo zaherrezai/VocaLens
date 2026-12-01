@@ -4,22 +4,20 @@
 
   <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
   <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/><Picker x:Name="Theme" SelectedIndexChanged="ChangeTheme"/>
-  <Label Text="{DynamicResource UiTranslateinto}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
-  <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
-  <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
-  <Label x:Name="DictionaryStatus" IsVisible="False"/>
-  <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/><Picker x:Name="Scan" SelectedIndexChanged="ScanChoiceChanged"/>
-  <Button x:Name="Install" Text="{DynamicResource UiUsescanlanguage}" Clicked="InstallLanguage"/>
+  <Label Text="{DynamicResource UiOfflineSource}" FontAttributes="Bold"/><Picker x:Name="Source" SelectedIndexChanged="ChangeSource"/>
+  <Label Text="{DynamicResource UiOfflineTarget}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
+  <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/>
+  <Button x:Name="Install" Clicked="InstallLanguage"/>
   <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
   <Label x:Name="LanguageStatus"/>
+  <Label Text="{DynamicResource UiDictionaryHeading}" FontAttributes="Bold"/>
+  <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
+  <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
+  <Label x:Name="DictionaryStatus"/>
   <Label x:Name="PackageHeading" FontAttributes="Bold"/>
   <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
   <Label x:Name="OfflineHeading" FontAttributes="Bold"/>
   <VerticalStackLayout x:Name="OfflineControls" Spacing="8">
-   <Label x:Name="OfflineSourceLabel"/>
-   <Picker x:Name="OfflineSource" SelectedIndexChanged="OfflinePairChanged"/>
-   <Label x:Name="OfflineTargetLabel"/>
-   <Picker x:Name="OfflineTarget" SelectedIndexChanged="OfflinePairChanged"/>
    <Label x:Name="OfflineProviderLabel"/>
    <Picker x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
    <Label x:Name="OfflineStatus"/>

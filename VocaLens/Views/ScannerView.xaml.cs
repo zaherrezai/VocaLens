@@ -1,4 +1,5 @@
 namespace VocaLens.Views;
+using VocaLens.Services;
 using VocaLens.ViewModels;
 public partial class ScannerView : ContentPage
 {
@@ -62,6 +63,13 @@ public partial class ScannerView : ContentPage
     private async void ShowStatus(object? sender, EventArgs e) // Shows the full status
     {
         await DisplayAlertAsync("Request status", model.ProviderStatus, "OK");
+    }
+
+    private async void CreateTextCard(object? sender, EventArgs e)
+    {
+        string? text = await DisplayPromptAsync(UiLanguage.Get("Enter text"), UiLanguage.Get("Text to translate"),
+            UiLanguage.Get("Create cards"), UiLanguage.Get("Cancel"), maxLength: 2000);
+        if (!string.IsNullOrWhiteSpace(text)) await model.CreateTextCardAsync(text.Trim());
     }
 
     private async void ShowProgress(object? sender, EventArgs e) // Opens practice statistics

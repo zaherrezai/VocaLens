@@ -50,6 +50,7 @@
                         <Label Text="{DynamicResource UiScananimage}" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
                         <Label Text="{DynamicResource UiChooseaphotothentapwordstomakecards}" HorizontalTextAlignment="Center"/>
                         <Button BackgroundColor="#6032D5" TextColor="White" Text="{DynamicResource UiOpenimage}" HorizontalOptions="Center" Command="{Binding SelectImageCommand}"/>
+                        <Button Text="{DynamicResource UiEnterCardText}" HorizontalOptions="Center" IsEnabled="{Binding CanEnrich}" Clicked="CreateTextCard"/>
                     </VerticalStackLayout>
                 </Grid>
             </Border>
@@ -90,7 +91,7 @@
                  <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="Text" Value="{DynamicResource UiPhrase}"/></DataTrigger></Button.Triggers>
                 </Button>
 <ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection" ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"/><ImageButton Source="scan_basket.png" SemanticProperties.Description="Selection basket" ToolTipProperties.Text="Selection basket" Clicked="TogglePanel"/>
-<ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}"/><ImageButton Source="scan_sendai.png" SemanticProperties.Description="Send to AI" ToolTipProperties.Text="Send to AI" Command="{Binding EnrichCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
+<ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Command="{Binding CreateCardsCommand}" IsEnabled="{Binding CanEnrich}"/>
               </HorizontalStackLayout>
             </ScrollView>
         </Grid>

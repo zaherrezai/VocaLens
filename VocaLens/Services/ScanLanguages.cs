@@ -1,5 +1,6 @@
 using VocaLens.Models;
 using VocaLens.Services.Packages;
+using VocaLens.Services.Translation;
 
 namespace VocaLens.Services;
 
@@ -16,7 +17,7 @@ internal static class ScanLanguages
             Path.GetFileNameWithoutExtension(x.OcrPackage!.FileName), x.OcrPackage.Sha256))
         .ToArray();
     internal static ScanLanguage German => All.First(x => x.Code == "de");
-    internal static ScanLanguage Current => All.FirstOrDefault(x => x.Code == Preferences.Default.Get("scan.language", "de")) ?? German;
+    internal static ScanLanguage? Current => All.FirstOrDefault(x => x.Code == TranslationLanguages.Current.SourceLanguage);
     internal static string DirectoryPath => Path.GetDirectoryName(ResourcePackageManager.GetPackagePath(German.Package))!;
 
     internal static bool Available(ScanLanguage language) // Checks offline availability

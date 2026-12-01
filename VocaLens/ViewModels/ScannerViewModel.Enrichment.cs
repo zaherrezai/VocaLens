@@ -6,65 +6,47 @@ namespace VocaLens.ViewModels;
 
 internal partial class ScannerViewModel
 {
-    private async Task EnrichCards() // Fills cards with Gemini
+    private async Task<string?> TryEnrichOnlineAsync(CardDraft[] batch, string source, string target,
+        string context, CancellationToken cancellationToken)
     {
-        if (IsEnriching) return;
-        if (CardDrafts.Count == 0)
-        {
-            ProviderStatus = "Create cards before enrichment.";
-            return;
-        }
-
-        var batch = CardDrafts.ToArray();
-        var context = ExtractedText;
-        var source = scanLanguage;
-        IsEnriching = true;
-        _cancelledByUser = false;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            return UiLanguage.Get("No internet connection");
         try
         {
-            _geminiCancellation = new CancellationTokenSource();
             AiSettings settings = ReadSettings();
             var providerName = SelectedProvider;
-            var provider = await GetProviderSettings(settings);
-            if (provider == null) return;
+            var (provider, reason) = await GetProviderSettings(settings);
+            if (provider == null) return reason;
 
-            var target = Preferences.Default.Get("translation.language", "fa");
             var prompt = CardProviderClient.CreatePrompt(context, batch, source, target);
             var client = new CardProviderClient(providerName, prompt, batch.Select(card => card.Id).ToArray(), status => ProviderStatus = status);
-            string responseText = await client.SendAsync(provider, _geminiCancellation.Token);
+            using var onlineBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            onlineBudget.CancelAfter(TimeSpan.FromSeconds(30));
+            string responseText = await client.SendAsync(provider, onlineBudget.Token);
+            cancellationToken.ThrowIfCancellationRequested();
 
             string json = providerName == "Google Gemini"
                 ? ReadGeminiText(responseText)
                 : ReadOpenAiText(responseText);
             MergeCards(json, batch, providerName);
             foreach (var card in batch) card.TranslationLanguage = target;
-            OnPropertyChanged(nameof(CardsJson));
             GeminiResultJson = json;
-            ProviderStatus = $"{batch.Length} cards updated with {providerName}.";
-            foreach (var item in SelectionBasket) item.CreatedHere = false;
-            SaveLibrary();
-            AreCardsVisible = true;
+            return null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            ProviderStatus = _cancelledByUser ? "Request cancelled." : "Provider request timed out after all attempts.";
+            return UiLanguage.Get("Online request timed out");
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            ProviderStatus = exception.Message;
-        }
-        finally
-        {
-            _geminiCancellation?.Dispose();
-            _geminiCancellation = null;
-            IsEnriching = false;
+            System.Diagnostics.Debug.WriteLine(exception);
+            return UiLanguage.Get("Online request failed");
         }
     }
 
     private void CancelGemini() // Cancels the Gemini request
     {
         if (!IsEnriching) return;
-        _cancelledByUser = true;
         _geminiCancellation?.Cancel();
     }
 
@@ -124,7 +106,7 @@ internal partial class ScannerViewModel
         };
     }
 
-    private async Task<ProviderSettings?> GetProviderSettings(AiSettings settings) // Validates provider settings
+    private async Task<(ProviderSettings? Provider, string Reason)> GetProviderSettings(AiSettings settings)
     {
         var provider = ProviderFor(settings);
         provider.Model = Preferences.Default.Get($"ai.model.{SelectedProvider}", provider.Model ?? string.Empty);
@@ -133,24 +115,21 @@ internal partial class ScannerViewModel
             var saved = await SecureStorage.Default.GetAsync("provider.key." + SelectedProvider);
             if (!string.IsNullOrWhiteSpace(saved)) provider.ApiKey = saved;
         }
-        catch (Exception) when (!string.IsNullOrWhiteSpace(provider.ApiKey))
+        catch (Exception)
         {
         }
         if (string.IsNullOrWhiteSpace(provider.ApiKey))
         {
-            ProviderStatus = $"Add an API key for {SelectedProvider} in Settings.";
-            return null;
+            return (null, UiLanguage.Get("No online API key"));
         }
         if (string.IsNullOrWhiteSpace(provider.Model))
         {
-            ProviderStatus = $"Choose a model for {SelectedProvider} in Settings.";
-            return null;
+            return (null, UiLanguage.Get("Online model is not configured"));
         }
         if (SelectedProvider == "Custom" && !Uri.TryCreate(provider.BaseUrl, UriKind.Absolute, out _))
         {
-            ProviderStatus = "Add a valid Custom baseUrl to gemini.local.json.";
-            return null;
+            return (null, UiLanguage.Get("Online model is not configured"));
         }
-        return provider;
+        return (provider, "");
     }
 }
