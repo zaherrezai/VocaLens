@@ -29,12 +29,14 @@ public partial class SettingsView : ContentPage
         ready = true;
         UpdateScanChoice();
         UpdateDictionaryChoice();
+        InitializeOfflineTranslation();
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
         await RefreshPackagesAsync();
+        await RefreshOfflineAsync();
     }
 
     private async Task RefreshPackagesAsync()
@@ -112,6 +114,7 @@ public partial class SettingsView : ContentPage
         ready = true;
         UpdateScanChoice();
         UpdateDictionaryChoice();
+        LocalizeOfflineTranslation();
     }
 
     private async void ChangeTarget(object? sender, EventArgs e)
@@ -124,15 +127,23 @@ public partial class SettingsView : ContentPage
     }
 
     private ResourcePackageDefinition? SelectedDictionary() =>
-        Target.SelectedIndex < 0 ? null : LanguageRegistry.Default.Find(ScanLanguages.Current.Code)?.Packages.FirstOrDefault(
-            item => item.Type == ResourcePackageType.Dictionary && item.TargetLanguage == targets[Target.SelectedIndex] && !item.Bundled);
+        Target.SelectedIndex < 0 ? null : LanguageRegistry.Default.All.SelectMany(language => language.Packages)
+            .Where(item => item.Type == ResourcePackageType.Dictionary && item.TargetLanguage == targets[Target.SelectedIndex] && !item.Bundled)
+            .OrderByDescending(item => item.SourceLanguage == ScanLanguages.Current.Code)
+            .FirstOrDefault();
+
+    private static string DictionaryPair(ResourcePackageDefinition package) =>
+        $"{LanguageRegistry.Default.Find(package.SourceLanguage!)?.Name} → {LanguageRegistry.Default.Find(package.TargetLanguage!)?.Name}";
 
     private void UpdateDictionaryChoice()
     {
-        InstallDictionary.Text = UiLanguage.Get("Download dictionary");
+        AiAvailability.Text = UiLanguage.Get("Online AI providers");
         var package = SelectedDictionary();
-        InstallDictionary.IsVisible = package != null &&
-            ResourcePackageManager.Default.GetStateAsync(package).GetAwaiter().GetResult().Status != PackageStatus.Installed;
+        bool installed = package != null && DictionaryPackageInstaller.IsInstalled(package);
+        InstallDictionary.IsVisible = package != null && !installed;
+        InstallDictionary.Text = package == null ? "" : $"{UiLanguage.Get("Download dictionary")} · {DictionaryPair(package)}";
+        DictionaryStatus.IsVisible = installed;
+        DictionaryStatus.Text = installed ? $"{DictionaryPair(package!)} · {UiLanguage.Get("Dictionary installed")}" : "";
     }
 
     private async void InstallSelectedDictionary(object? sender, EventArgs e) => await PrepareSelectedDictionaryAsync();
@@ -146,32 +157,34 @@ public partial class SettingsView : ContentPage
         Target.IsEnabled = Scan.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = false;
         try
         {
-            string label = $"{dictionary.SourceLanguage} → {dictionary.TargetLanguage}";
+            string label = DictionaryPair(dictionary);
             var state = await ResourcePackageManager.Default.GetStateAsync(dictionary, verifyHash: true);
             if (state.Status != PackageStatus.Installed && !await DisplayAlertAsync(label,
                 $"{UiLanguage.Get("Download dictionary?")} {FormatBytes(dictionary.SizeBytes ?? 0)}",
                 UiLanguage.Get("Download"), UiLanguage.Get("Cancel"))) return;
-            LanguageStatus.Text = UiLanguage.Get("Preparing language…");
-            LanguageProgress.Progress = 0;
-            LanguageProgress.IsVisible = state.Status != PackageStatus.Installed;
+            DictionaryStatus.IsVisible = true;
+            DictionaryStatus.Text = UiLanguage.Get("Preparing language…");
+            DictionaryProgress.Progress = 0;
+            DictionaryProgress.IsVisible = state.Status != PackageStatus.Installed;
             var progress = new Progress<PackageProgress>(value =>
             {
-                if (!LanguageProgress.IsVisible) return;
-                LanguageProgress.Progress = (value.Percentage ?? 0) / 100;
-                LanguageStatus.Text = $"{label} · {FormatBytes(value.BytesReceived)} · {value.Percentage:0}%";
+                if (!DictionaryProgress.IsVisible) return;
+                DictionaryProgress.Progress = (value.Percentage ?? 0) / 100;
+                DictionaryStatus.Text = value.Percentage is double percent
+                    ? $"{label} · {FormatBytes(value.BytesReceived)} · {percent:0}%"
+                    : $"{label} · {FormatBytes(value.BytesReceived)}";
             });
             await new DictionaryPackageInstaller().EnsureInstalledAsync(dictionary, progress);
-            LanguageStatus.Text = $"{label} · {UiLanguage.Get("Ready offline")}";
         }
         catch (Exception)
         {
-            LanguageStatus.Text = UiLanguage.Get("Language download failed. Try again.");
+            await DisplayAlertAsync(UiLanguage.Get("Download dictionary"), UiLanguage.Get("Language download failed. Try again."), "OK");
         }
         finally
         {
             managingPackage = false;
             Target.IsEnabled = Scan.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = true;
-            LanguageProgress.IsVisible = false;
+            DictionaryProgress.IsVisible = false;
             UpdateDictionaryChoice();
             await RefreshPackagesAsync();
         }
@@ -185,7 +198,11 @@ public partial class SettingsView : ContentPage
         var language = ScanLanguages.All[Scan.SelectedIndex];
         bool installed = ScanLanguages.Available(language);
         Install.Text = UiLanguage.Get(installed ? "Use scan language" : "Download and use");
+#if ANDROID
+        LanguageStatus.Text = UiLanguage.Get("Built-in Latin text recognition");
+#else
         LanguageStatus.Text = installed ? UiLanguage.Get("Ready offline") : "";
+#endif
     }
 
     private async void InstallLanguage(object? sender, EventArgs e) // Activates an offline scan language
@@ -211,7 +228,6 @@ public partial class SettingsView : ContentPage
             Preferences.Default.Set("scan.language", language.Code);
             UpdateScanChoice();
             UpdateDictionaryChoice();
-            LanguageStatus.Text = $"{language.Name} · {UiLanguage.Get("Ready offline")}";
         }
         catch (Exception) { LanguageStatus.Text = UiLanguage.Get("Language download failed. Try again."); }
         finally

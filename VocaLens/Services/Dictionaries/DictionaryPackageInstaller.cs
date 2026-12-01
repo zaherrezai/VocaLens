@@ -21,6 +21,12 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
 
     internal DictionaryPackageInstaller() : this(ResourcePackageManager.Default, new JsonlDictionaryImporter()) { }
 
+    internal static bool IsInstalled(ResourcePackageDefinition package)
+    {
+        string source = ResourcePackageManager.GetPackagePath(package);
+        return File.Exists(source) && File.Exists(Path.Combine(Path.GetDirectoryName(source)!, "dictionary.db"));
+    }
+
     public DictionaryPackageInstaller(IResourcePackageManager packages, IDictionaryInstaller importer)
     {
         this.packages = packages;

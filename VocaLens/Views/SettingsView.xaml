@@ -6,13 +6,34 @@
   <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/><Picker x:Name="Theme" SelectedIndexChanged="ChangeTheme"/>
   <Label Text="{DynamicResource UiTranslateinto}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
   <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
+  <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
+  <Label x:Name="DictionaryStatus" IsVisible="False"/>
   <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/><Picker x:Name="Scan" SelectedIndexChanged="ScanChoiceChanged"/>
   <Button x:Name="Install" Text="{DynamicResource UiUsescanlanguage}" Clicked="InstallLanguage"/>
   <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
   <Label x:Name="LanguageStatus"/>
   <Label x:Name="PackageHeading" FontAttributes="Bold"/>
   <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
+  <Label x:Name="OfflineHeading" FontAttributes="Bold"/>
+  <VerticalStackLayout x:Name="OfflineControls" Spacing="8">
+   <Label x:Name="OfflineSourceLabel"/>
+   <Picker x:Name="OfflineSource" SelectedIndexChanged="OfflinePairChanged"/>
+   <Label x:Name="OfflineTargetLabel"/>
+   <Picker x:Name="OfflineTarget" SelectedIndexChanged="OfflinePairChanged"/>
+   <Label x:Name="OfflineProviderLabel"/>
+   <Picker x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
+   <Label x:Name="OfflineStatus"/>
+   <ActivityIndicator x:Name="OfflineProgress" IsVisible="False"/>
+   <Button x:Name="DownloadOffline" Clicked="DownloadOfflineModels" IsVisible="False"/>
+   <Switch x:Name="UseOffline" Toggled="UseOfflineChanged" IsVisible="False"/>
+   <Label x:Name="UseOfflineLabel" IsVisible="False"/>
+   <Entry x:Name="OfflineText" IsVisible="False" MaxLength="2000"/>
+   <Button x:Name="TryOffline" Clicked="TranslateOfflineText" IsVisible="False"/>
+   <Label x:Name="OfflineResult"/>
+   <VerticalStackLayout x:Name="OfflinePackages" Spacing="6"/>
+  </VerticalStackLayout>
   <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
+  <Label x:Name="AiAvailability"/>
   <Picker SelectedIndexChanged="ProviderChanged" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
   <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
   <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>

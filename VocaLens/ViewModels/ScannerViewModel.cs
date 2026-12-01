@@ -374,7 +374,10 @@ internal partial class ScannerViewModel : BaseViewModel
         CardDrafts.Clear();
         int created = 0;
         int dictionaryMatches = 0;
+        int offlineMatches = 0;
         string targetLanguage = Preferences.Default.Get("translation.language", "fa");
+        var pair = new Services.Translation.LanguagePair(scanLanguage, targetLanguage);
+        var translator = Services.Translation.OfflineTranslation.Preferred(pair);
         foreach (var item in SelectionBasket)
         {
             var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType && existing.SourceLanguage == scanLanguage &&
@@ -411,9 +414,26 @@ internal partial class ScannerViewModel : BaseViewModel
                     dictionaryMatches++;
                 }
             }
-            if (!CardDrafts.Contains(card) && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != Preferences.Default.Get("translation.language", "fa"))) CardDrafts.Add(card);
+            if (translator != null && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage))
+            {
+                try
+                {
+                    if (await translator.IsAvailableAsync(pair))
+                    {
+                        var result = await translator.TranslateAsync(new(item.Text, pair));
+                        if (!string.IsNullOrWhiteSpace(result.Text))
+                        {
+                            card.Translation = result.Text;
+                            card.TranslationLanguage = targetLanguage;
+                            offlineMatches++;
+                        }
+                    }
+                }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            }
+            if (!CardDrafts.Contains(card) && (string.IsNullOrWhiteSpace(card.Translation) || card.TranslationLanguage != targetLanguage)) CardDrafts.Add(card);
         }
-        ProviderStatus = $"Created {created} · Dictionary {dictionaryMatches} · Ready for AI {CardDrafts.Count}";
+        ProviderStatus = $"Created {created} · Dictionary {dictionaryMatches} · Offline translation {offlineMatches} · Ready for AI {CardDrafts.Count}";
         SaveLibrary();
         AreCardsVisible = true;
         OnPropertyChanged(nameof(CardsJson));
