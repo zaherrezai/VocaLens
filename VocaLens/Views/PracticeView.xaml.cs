@@ -20,7 +20,7 @@ public partial class PracticeView : ContentPage
         this.destination = destination;
         source = model.Library.OrderByDescending(card => card.CreatedAt).ToList();
         InitializeComponent();
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
         LimitPanel.IsVisible = destination == null;
         if (destination != null) Title = $"Add to {destination}";
         var names = model.FolderNames.Concat(source.SelectMany(FoldersOf)).Distinct(StringComparer.OrdinalIgnoreCase).Order();
@@ -111,19 +111,21 @@ public partial class PracticeView : ContentPage
         var today = DateTime.Today;
         var start = Period.SelectedIndex switch { 1 => today, 2 => today.AddDays(-6), 3 => today.AddMonths(-1), 4 => From.Date ?? today, _ => DateTime.MinValue };
         var inFolders = source.Where(card => folders.Count == 0 || FoldersOf(card).Any(folders.Contains)).ToList();
+        var inDestination = destination == null ? [] : source.Where(card => FoldersOf(card).Contains(destination,
+            StringComparer.OrdinalIgnoreCase)).Select(CardIdentity.Variant).ToHashSet();
         cards = inFolders.Where(card =>
         {
             var date = card.CreatedAt.Date;
             var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
-            return (destination == null || !FoldersOf(card).Contains(destination, StringComparer.OrdinalIgnoreCase)) &&
+            return !inDestination.Contains(CardIdentity.Variant(card)) &&
                 (Level.SelectedIndex <= 0 || card.Difficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
                 && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
-        }).ToList();
+        }).GroupBy(CardIdentity.Variant).Select(CardIdentity.Best).ToList();
         int matching = cards.Count;
         if (destination == null) cards = cards.Take((int)Count.Value).ToList();
         Reason.Text = source.Count == 0 ? UiLanguage.Get("This folder has no cards yet.") :
-            cards.Count == 0 ? UiLanguage.Get("No cards match these filters. Reset to practice this folder.") : string.Format(UiLanguage.Get("{0} unique cards in scope · {1} match"), inFolders.Count, matching);
+            cards.Count == 0 ? UiLanguage.Get("No cards match these filters. Reset to practice this folder.") : string.Format(UiLanguage.Get("{0} unique cards in scope · {1} match"), inFolders.Select(CardIdentity.Variant).Distinct().Count(), matching);
         Reason.IsVisible = true;
         Start.IsEnabled = cards.Count > 0;
         Start.Text = destination == null ? $"{UiLanguage.Get("Start practice")} ({cards.Count})" : $"{UiLanguage.Get("Choose words")} ({cards.Count})";

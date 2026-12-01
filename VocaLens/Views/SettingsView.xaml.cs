@@ -21,7 +21,7 @@ public partial class SettingsView : ContentPage
     {
         this.model = model;
         InitializeComponent();
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
         BindingContext = model;
         InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی", "Українська", "Türkçe" };
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
@@ -51,6 +51,7 @@ public partial class SettingsView : ContentPage
         foreach (var language in LanguageRegistry.Default.All)
         foreach (var package in language.Packages.Where(item => !item.Bundled && item.Url != null))
         {
+            if (package == SelectedDictionary()) continue;
 #if ANDROID
             if (package.Type == ResourcePackageType.Ocr) continue;
 #endif
@@ -69,7 +70,7 @@ public partial class SettingsView : ContentPage
 
     private async Task RemovePackageAsync(ResourcePackageDefinition package, string languageName)
     {
-        if (managingPackage) return;
+        if (managingPackage || offlineBusy) return;
         managingPackage = true;
         try
         {
@@ -158,18 +159,25 @@ public partial class SettingsView : ContentPage
         AiAvailability.Text = UiLanguage.Get("Online AI providers");
         var package = SelectedDictionary();
         bool installed = package != null && (package.Bundled || DictionaryPackageInstaller.IsInstalled(package));
-        InstallDictionary.IsVisible = package != null && !installed;
-        InstallDictionary.Text = package == null ? "" : $"{UiLanguage.Get("Download dictionary")} · {DictionaryPair(package)}";
+        InstallDictionary.IsVisible = package is { Bundled: false };
+        InstallDictionary.Text = package == null ? "" :
+            $"{UiLanguage.Get(installed ? "Remove dictionary" : "Download dictionary")} · {DictionaryPair(package)}";
         DictionaryStatus.Text = package == null ? UiLanguage.Get("No offline dictionary for this language pair")
             : installed ? $"{DictionaryPair(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
             : DictionaryPair(package);
     }
 
-    private async void InstallSelectedDictionary(object? sender, EventArgs e) => await PrepareSelectedDictionaryAsync();
+    private async void InstallSelectedDictionary(object? sender, EventArgs e)
+    {
+        if (SelectedDictionary() is not { Bundled: false } package) return;
+        if (DictionaryPackageInstaller.IsInstalled(package))
+            await RemovePackageAsync(package, DictionaryPair(package));
+        else await PrepareSelectedDictionaryAsync();
+    }
 
     private async Task PrepareSelectedDictionaryAsync()
     {
-        if (managingPackage) return;
+        if (managingPackage || offlineBusy) return;
         var dictionary = SelectedDictionary();
         if (dictionary == null || dictionary.Bundled) return;
         managingPackage = true;
@@ -222,7 +230,7 @@ public partial class SettingsView : ContentPage
             return;
         }
 #if ANDROID
-        LanguageStatus.Text = UiLanguage.Get("Built-in Latin text recognition");
+        LanguageStatus.Text = UiLanguage.Get("Built-in Latin text recognition") + " · " + UiLanguage.Get("Included in app");
 #else
         LanguageStatus.Text = installed ? UiLanguage.Get("Ready offline") : "";
 #endif
@@ -230,7 +238,7 @@ public partial class SettingsView : ContentPage
 
     private async void InstallLanguage(object? sender, EventArgs e) // Activates an offline scan language
     {
-        if (ScanLanguages.Current is not { } language || managingPackage) return;
+        if (ScanLanguages.Current is not { } language || managingPackage || offlineBusy) return;
         managingPackage = true;
         Source.IsEnabled = Target.IsEnabled = Install.IsEnabled = false;
         LanguageProgress.Progress = 0;

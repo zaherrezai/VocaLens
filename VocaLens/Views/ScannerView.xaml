@@ -96,25 +96,6 @@
             </ScrollView>
         </Grid>
       </Grid>
-      <StackLayout x:Name="NavigationBar" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="2" Padding="2">
-        <Border StrokeThickness="0" BackgroundColor="#E8DFFF" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Home">
-          <VerticalStackLayout Spacing="3"><Path Data="M2,11 L12,2 L22,11 L22,22 L15,22 L15,15 L9,15 L9,22 L2,22 Z" Stroke="#6126DC" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
-          <Label Text="{DynamicResource UiHome}" FontSize="11" TextColor="{AppThemeBinding Light=#6126DC, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
-        </Border>
-        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Cards">
-          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowCards"/></Border.GestureRecognizers><VerticalStackLayout Spacing="3"><Path Data="M2,8 L12,2 L22,8 L12,14 Z M2,13 L12,19 L22,13 M2,18 L12,24 L22,18" Stroke="#534B68" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
-          <Label Text="{DynamicResource UiCards}" FontSize="11" TextColor="{AppThemeBinding Light=#534B68, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
-        </Border>
-        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Progress">
-          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowProgress"/></Border.GestureRecognizers>
-          <VerticalStackLayout Spacing="3"><Path Data="M4,21 L4,12 M11,21 L11,3 M18,21 L18,8" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
-          <Label Text="{DynamicResource UiProgress}" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
-        </Border>
-        <Border StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 12" Padding="3,7" WidthRequest="59" HorizontalOptions="Center" SemanticProperties.Description="Settings">
-          <Border.GestureRecognizers><TapGestureRecognizer Tapped="ShowSettings"/></Border.GestureRecognizers>
-          <VerticalStackLayout Spacing="3"><Path Data="M12,2 L15,5 L19,5 L19,9 L22,12 L19,15 L19,19 L15,19 L12,22 L9,19 L5,19 L5,15 L2,12 L5,9 L5,5 L9,5 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12" Stroke="#847D92" StrokeThickness="1.8" Aspect="Uniform" HeightRequest="20" WidthRequest="22" HorizontalOptions="Center"/>
-          <Label Text="{DynamicResource UiSettings}" FontSize="11" TextColor="{AppThemeBinding Light=#847D92, Dark=#E4DAFF}" HorizontalTextAlignment="Center"/></VerticalStackLayout>
-        </Border>
-      </StackLayout>
+      <ContentView x:Name="NavigationBar" Grid.Row="1" Grid.ColumnSpan="2"/>
     </Grid>
 </ContentPage>

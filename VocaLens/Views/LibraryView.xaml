@@ -16,7 +16,7 @@
    <CollectionView.ItemTemplate><DataTemplate>
     <Border Padding="12,8" Margin="0,2" Stroke="#D6CBEF" StrokeShape="RoundRectangle 12"><Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
      <Label Text="{Binding DisplayText}" FontSize="17" FontAttributes="Bold"/>
-     <Label Grid.Row="1" Text="{Binding CardType}" FontSize="12"/>
+     <Label Grid.Row="1" Text="{Binding LanguagePairs}" FontSize="12"/>
      <Button Grid.Column="1" Grid.RowSpan="2" Text="{DynamicResource UiMarkurgent}" FontSize="12" SemanticProperties.Description="Toggle urgent" Clicked="Urgent" BackgroundColor="Transparent" TextColor="#847C93">
        <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsUrgent}" Value="True"><Setter Property="Text" Value="{DynamicResource UiUrgent}"/><Setter Property="BackgroundColor" Value="#F5D3DD"/><Setter Property="TextColor" Value="#912043"/></DataTrigger></Button.Triggers>
      </Button>

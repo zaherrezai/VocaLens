@@ -35,6 +35,6 @@ internal sealed class ProgressView : ContentPage
         rows.Add(panel);
         this.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F6F3FF"), Color.FromArgb("#191522"));
         Content = new ScrollView { Content = rows };
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
     }
 }

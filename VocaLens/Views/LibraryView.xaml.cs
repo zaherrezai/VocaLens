@@ -11,16 +11,27 @@ public partial class LibraryView : ContentPage
     private readonly Func<CardDraft, bool> matches;
     private List<CardDraft> visible = [];
 
+    private sealed record CardRow(CardDraft[] Members)
+    {
+        internal CardDraft Primary => CardIdentity.Best(Members);
+        public string DisplayText => Primary.DisplayText;
+        public string LanguagePairs => $"{Primary.SourceLanguage.ToUpperInvariant()} → {string.Join(" / ",
+            Members.Select(card => card.TranslationLanguage.ToUpperInvariant()).Distinct())}";
+        public bool IsUrgent => Members.Any(card => card.IsUrgent);
+    }
+
     internal LibraryView(ScannerViewModel model, string? folder = null, Func<CardDraft, bool>? matches = null) // Opens the library or a folder
     {
         this.model = model;
         this.folder = folder;
         this.matches = matches ?? (_ => true);
         InitializeComponent();
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
         Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
         Sort.SelectedIndex = 0;
     }
+
+    internal bool IsLibraryRoot => folder == null;
 
     protected override void OnAppearing() // Reloads the folder contents
     {
@@ -41,10 +52,11 @@ public partial class LibraryView : ContentPage
         }).ToList();
         FolderActions.IsVisible = folder != null;
         TransferFolder.Text = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
-        Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({visible.Count})";
+        var rows = visible.GroupBy(CardIdentity.Word).Select(group => new CardRow(group.ToArray())).ToArray();
+        Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({rows.Length})";
         List.IsVisible = folder != null;
         FolderPane.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
-        List.ItemsSource = folder == null ? null : visible;
+        List.ItemsSource = folder == null ? null : rows;
         Folders.Clear();
         if (folder != null) return;
         var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf))
@@ -66,7 +78,7 @@ public partial class LibraryView : ContentPage
 
     private void AddFolder(string name, Func<CardDraft, bool> filter) // Opens a folder from its row
     {
-        var button = new Button { Text = $"{name}   ({visible.Count(filter)})   ›", CornerRadius = 14,
+        var button = new Button { Text = $"{name}   ({visible.Where(filter).Select(CardIdentity.Word).Distinct().Count()})   ›", CornerRadius = 14,
             BorderColor = Color.FromArgb("#CBBCE7"), BorderWidth = 1, Padding = new Thickness(14,8) };
         button.SetAppThemeColor(Button.BackgroundColorProperty, Colors.White, Color.FromArgb("#30283C"));
         button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
@@ -127,11 +139,16 @@ public partial class LibraryView : ContentPage
             {
                 if (!merged.TryGetValue(card.Id, out var existing))
                 {
-                    card.Categories = [];
-                    card.ScanFolders = [];
-                    merged.Add(card.Id, card);
-                    added.Add(card);
-                    existing = card;
+                    existing = merged.Values.FirstOrDefault(entry => CardIdentity.Matches(entry, card.CardType,
+                        card.SourceLanguage, card.TranslationLanguage, card.OriginalText));
+                    if (existing == null)
+                    {
+                        card.Categories = [];
+                        card.ScanFolders = [];
+                        added.Add(card);
+                        existing = card;
+                    }
+                    merged.Add(card.Id, existing);
                 }
                 if (!PracticeView.FoldersOf(existing).Contains(name, StringComparer.OrdinalIgnoreCase))
                     existing.Categories.Add(name);
@@ -156,16 +173,17 @@ public partial class LibraryView : ContentPage
 
     private void Urgent(object? sender, EventArgs e) // Marks a word for review
     {
-        if (sender is not Button { BindingContext: CardDraft card }) return;
-        card.IsUrgent = !card.IsUrgent;
+        if (sender is not Button { BindingContext: CardRow row }) return;
+        bool urgent = !row.IsUrgent;
+        foreach (var card in row.Members) card.IsUrgent = urgent;
         model.SaveLibrary();
         Reload();
     }
 
     private void Remove(object? sender, EventArgs e) // Removes this membership
     {
-        if (folder == null || sender is not Button { BindingContext: CardDraft card }) return;
-        RemoveMembership(card, folder);
+        if (folder == null || sender is not Button { BindingContext: CardRow row }) return;
+        foreach (var card in row.Members) RemoveMembership(card, folder);
         model.SaveLibrary();
         Reload();
     }
@@ -186,9 +204,11 @@ public partial class LibraryView : ContentPage
 
     private async void OpenCard(object? sender, SelectionChangedEventArgs e) // Opens one saved card
     {
-        if (e.CurrentSelection.FirstOrDefault() is not CardDraft card) return;
+        if (e.CurrentSelection.FirstOrDefault() is not CardRow row) return;
         List.SelectedItem = null;
-        await Navigation.PushAsync(new CardsView(model, new[] { card }));
+        var variants = row.Members.GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase)
+            .Select(CardIdentity.Best);
+        await Navigation.PushAsync(new CardsView(model, variants));
     }
 
     private async void Practice(object? sender, EventArgs e) // Configures practice for this folder
@@ -198,7 +218,8 @@ public partial class LibraryView : ContentPage
 
     private async void EditCard(object? sender, EventArgs e) // Organizes a saved card
     {
-        if (sender is not Button { BindingContext: CardDraft card }) return;
+        if (sender is not Button { BindingContext: CardRow row }) return;
+        var card = row.Primary;
         var urgent = card.IsUrgent ? UiLanguage.Get("Clear urgent") : UiLanguage.Get("Mark urgent");
         var choice = await DisplayActionSheetAsync(card.DisplayText, UiLanguage.Get("Cancel"), null, UiLanguage.Get("Folders"), UiLanguage.Get("Difficulty"), urgent);
         if (choice == urgent) card.IsUrgent = !card.IsUrgent;

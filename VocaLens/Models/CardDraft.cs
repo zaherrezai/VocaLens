@@ -51,6 +51,12 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public List<string> Tags { get; set; } = new();
     public IReadOnlyList<int> WordIndexes { get; }
     [JsonIgnore]
+    internal bool HasLearningDetails => !string.IsNullOrWhiteSpace(Definition) ||
+        Examples.Any(value => !string.IsNullOrWhiteSpace(value)) ||
+        Synonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
+        Antonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
+        !string.IsNullOrWhiteSpace(GrammarNotes);
+    [JsonIgnore]
     public string DisplayText => CorrectedText ?? OriginalText;
     [JsonIgnore]
     public string WordIndexesText => string.Join(", ", WordIndexes);

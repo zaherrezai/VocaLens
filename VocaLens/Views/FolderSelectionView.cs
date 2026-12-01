@@ -6,10 +6,10 @@ namespace VocaLens.Views;
 
 internal sealed class FolderSelectionView : ContentPage
 {
-    private sealed class Choice(CardDraft card) : INotifyPropertyChanged
+    private sealed class Choice(CardDraft[] cards) : INotifyPropertyChanged
     {
-        internal CardDraft Card { get; } = card;
-        public string Text => Card.DisplayText;
+        internal CardDraft[] Cards { get; } = cards;
+        public string Text => Cards[0].DisplayText;
         private bool selected;
         public bool Selected
         {
@@ -29,7 +29,7 @@ internal sealed class FolderSelectionView : ContentPage
         bool removing = filters == null;
         string action = UiLanguage.Get(removing ? "Remove" : "Add");
         Title = removing ? $"Remove from {folder}" : $"Add to {folder}";
-        var choices = cards.Select(card => new Choice(card)).ToList();
+        var choices = cards.GroupBy(CardIdentity.Word).Select(group => new Choice(group.ToArray())).ToList();
         var apply = new Button();
         var all = new Button { HorizontalOptions = LayoutOptions.Start, FontSize = 13 };
         int selected = 0;
@@ -61,13 +61,20 @@ internal sealed class FolderSelectionView : ContentPage
         });
         apply.Clicked += async (_, _) =>
         {
-            foreach (var card in choices.Where(choice => choice.Selected).Select(choice => choice.Card))
+            foreach (var choice in choices.Where(choice => choice.Selected))
             {
-                if (removing) LibraryView.RemoveMembership(card, folder);
+                if (removing)
+                {
+                    foreach (var card in choice.Cards) LibraryView.RemoveMembership(card, folder);
+                }
                 else
                 {
-                    if (card.ScanFolders.Count + card.Categories.Count == 0) card.Categories.Add("Earlier cards");
-                    if (!PracticeView.FoldersOf(card).Contains(folder, StringComparer.OrdinalIgnoreCase)) card.Categories.Add(folder);
+                    foreach (var variant in choice.Cards.GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase))
+                    {
+                        var card = CardIdentity.Best(variant);
+                        if (card.ScanFolders.Count + card.Categories.Count == 0) card.Categories.Add("Earlier cards");
+                        if (!PracticeView.FoldersOf(card).Contains(folder, StringComparer.OrdinalIgnoreCase)) card.Categories.Add(folder);
+                    }
                 }
             }
             model.SaveLibrary();
@@ -79,6 +86,6 @@ internal sealed class FolderSelectionView : ContentPage
         layout.Add(list, 0, 1);
         layout.Add(apply, 0, 2);
         Content = layout;
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
     }
 }

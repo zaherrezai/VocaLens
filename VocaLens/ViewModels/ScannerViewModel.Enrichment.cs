@@ -6,6 +6,21 @@ namespace VocaLens.ViewModels;
 
 internal partial class ScannerViewModel
 {
+    internal async Task<string> CompleteCardDetailsAsync(CardDraft card)
+    {
+        if (IsEnriching) return UiLanguage.Get("Another card request is running");
+        IsEnriching = true;
+        try
+        {
+            string? reason = await TryEnrichOnlineAsync([card], card.SourceLanguage, card.TranslationLanguage,
+                "", CancellationToken.None);
+            if (reason != null) return reason;
+            SaveLibrary();
+            return UiLanguage.Get(card.HasLearningDetails ? "Card details updated" : "No additional details were returned");
+        }
+        finally { IsEnriching = false; }
+    }
+
     private async Task<string?> TryEnrichOnlineAsync(CardDraft[] batch, string source, string target,
         string context, CancellationToken cancellationToken)
     {

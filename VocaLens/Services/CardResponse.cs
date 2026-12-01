@@ -140,6 +140,8 @@ internal static class CardResponse
             GeminiCard value = returned[card.Id];
             if (value.CardType != card.CardType) throw new InvalidOperationException($"{provider} changed a card type.");
             if (value.OriginalText != card.OriginalText) throw new InvalidOperationException($"{provider} changed original text.");
+            if (string.IsNullOrWhiteSpace(value.Translation))
+                throw new InvalidOperationException($"{provider} returned an empty translation.");
         }
 
         foreach (CardDraft card in cards)

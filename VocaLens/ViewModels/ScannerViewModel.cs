@@ -317,10 +317,15 @@ internal partial class ScannerViewModel : BaseViewModel
 
     private void AddWords() // Adds separate words
     {
+        var existing = SelectionBasket.Where(item => item.CardType == CardType.Word)
+            .Select(item => CardIdentity.Normalize(item.Text)).ToHashSet(StringComparer.Ordinal);
         foreach (WordToken word in Words.Where(word => word.IsWordSelected).OrderBy(word => word.Index))
         {
-            SelectionBasket.Add(SelectionItem.FromWord(word));
-            word.IsInWordBasket = true;
+            if (existing.Add(CardIdentity.Normalize(word.Text)))
+            {
+                SelectionBasket.Add(SelectionItem.FromWord(word));
+                word.IsInWordBasket = true;
+            }
             word.IsWordSelected = false;
         }
     }
@@ -334,7 +339,14 @@ internal partial class ScannerViewModel : BaseViewModel
 
         if (words.Length <= 1) return;
 
-        SelectionBasket.Add(SelectionItem.FromPhrase(new SelectedPhrase(words)));
+        var phrase = new SelectedPhrase(words);
+        if (SelectionBasket.Any(item => item.CardType == CardType.Phrase &&
+            CardIdentity.Normalize(item.Text) == CardIdentity.Normalize(phrase.Text)))
+        {
+            foreach (var word in words) word.IsPhraseSelected = false;
+            return;
+        }
+        SelectionBasket.Add(SelectionItem.FromPhrase(phrase));
         foreach (WordToken word in words)
         {
             word.IsInPhraseBasket = true;
@@ -409,7 +421,8 @@ internal partial class ScannerViewModel : BaseViewModel
                 {
                     ProviderStatus = $"{onlineFailure} · {UiLanguage.Get("Trying offline")}";
                     var (dictionary, translated) = await FillCardsOfflineAsync(batch, pair, cancellation.Token);
-                    ProviderStatus = $"{onlineFailure} · {UiLanguage.Get("Offline cards")} {dictionary + translated}/{batch.Length}";
+                    ProviderStatus = $"{onlineFailure} · {UiLanguage.Get("Translated offline")} {dictionary + translated}/{batch.Length}";
+                    if (translated > 0) ProviderStatus += $" · {UiLanguage.Get("Translation only")} {translated}";
                     if (dictionary + translated < batch.Length)
                         ProviderStatus += $" · {UiLanguage.Get("Some cards need a translation")}";
                 }
@@ -437,9 +450,9 @@ internal partial class ScannerViewModel : BaseViewModel
         CardDrafts.Clear();
         foreach (var item in items)
         {
-            var card = Library.FirstOrDefault(existing => existing.CardType == item.CardType &&
-                existing.SourceLanguage == pair.SourceLanguage && existing.TranslationLanguage == pair.TargetLanguage &&
-                (SameText(existing.OriginalText, item.Text) || SameText(existing.DisplayText, item.Text)));
+            var matches = Library.Where(existing => CardIdentity.Matches(existing, item.CardType,
+                pair.SourceLanguage, pair.TargetLanguage, item.Text)).ToArray();
+            var card = matches.Length == 0 ? null : CardIdentity.Best(matches);
             if (card == null)
             {
                 card = new CardDraft(item.CardType, item.Text, item.Word != null ? [item.Word.Index]
@@ -510,12 +523,6 @@ internal partial class ScannerViewModel : BaseViewModel
             }
         }
         return (dictionaryMatches, offlineMatches);
-    }
-
-    private static bool SameText(string left, string right) // Compares normalized card text
-    {
-        return string.Equals(Regex.Replace(left.Trim().Normalize(), @"\s+", " "),
-            Regex.Replace(right.Trim().Normalize(), @"\s+", " "), StringComparison.OrdinalIgnoreCase);
     }
 
     private void ToggleCards() // Shows or hides cards

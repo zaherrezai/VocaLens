@@ -9,6 +9,7 @@ public partial class ScannerView : ContentPage
 	public ScannerView()
 	{
 		InitializeComponent();
+		NavigationBar.Content = PageHeader.CreateBottomMenu(this, model);
 		BindingContext = model;
         model.PropertyChanged += (_, change) =>
         {
@@ -42,11 +43,6 @@ public partial class ScannerView : ContentPage
         bool next = Width >= 850;
         if (next != wide) Panel.IsVisible = next;
         wide = next;
-        FrameGrid.ColumnDefinitions[0].Width = new GridLength(wide ? 110 : 0);
-        Grid.SetRow(NavigationBar, wide ? 0 : 1);
-        Grid.SetColumn(NavigationBar, wide ? 0 : 1);
-        NavigationBar.Orientation = wide ? StackOrientation.Vertical : StackOrientation.Horizontal;
-        NavigationBar.HorizontalOptions = wide ? LayoutOptions.Fill : LayoutOptions.Center;
         Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? 320 : 0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
@@ -70,16 +66,6 @@ public partial class ScannerView : ContentPage
         string? text = await DisplayPromptAsync(UiLanguage.Get("Enter text"), UiLanguage.Get("Text to translate"),
             UiLanguage.Get("Create cards"), UiLanguage.Get("Cancel"), maxLength: 2000);
         if (!string.IsNullOrWhiteSpace(text)) await model.CreateTextCardAsync(text.Trim());
-    }
-
-    private async void ShowProgress(object? sender, EventArgs e) // Opens practice statistics
-    {
-        await Navigation.PushAsync(new ProgressView(model));
-    }
-
-    private async void ShowSettings(object? sender, EventArgs e) // Opens app settings
-    {
-        await Navigation.PushAsync(new SettingsView(model));
     }
 
     private void ToggleMode(object? sender, EventArgs e) // Switches selection mode
@@ -132,11 +118,6 @@ public partial class ScannerView : ContentPage
     {
         Panel.IsVisible = !Panel.IsVisible;
         Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? 320 : 0);
-    }
-
-    private async void ShowCards(object? sender, EventArgs e) // Opens the card library
-    {
-        await Navigation.PushAsync(new LibraryView(model));
     }
 
     private void ViewportChanged(object? sender, EventArgs e) => ResizePhoto(); // Fits the scan

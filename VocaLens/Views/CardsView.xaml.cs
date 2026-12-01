@@ -18,7 +18,7 @@ public partial class CardsView : ContentPage
         this.practice = practice;
         cards = deck.ToList();
         InitializeComponent();
-        PageHeader.Attach(this);
+        PageHeader.Attach(this, model);
         Render();
     }
 
@@ -70,9 +70,28 @@ public partial class CardsView : ContentPage
         AddDetail("Prepositions", string.Join(", ", card.Prepositions));
         AddDetail("Colloquial meaning", card.ColloquialMeaning);
         AddDetail("Lemma", card.Lemma);
-        if (Details.Count == 0 && !hasMeaning)
-            AddDetail("Draft", "Choose Send to AI in the scanner to fill in language details for newly created cards.");
-        AddDetail("Source", $"{card.OriginalText}  ·  {card.CreatedAt:d}");
+        if (!card.HasLearningDetails)
+        {
+            AddDetail(hasMeaning ? "Translation only" : "Draft",
+                UiLanguage.Get(hasMeaning ? "No definition or examples are saved for this card." : "This card has no saved translation yet."));
+            if (!practice)
+            {
+                var complete = new Button { Text = UiLanguage.Get("Get details online") };
+                complete.Clicked += async (_, _) =>
+                {
+                    complete.IsEnabled = false;
+                    try
+                    {
+                        string status = await model.CompleteCardDetailsAsync(card);
+                        Render();
+                        await DisplayAlertAsync(UiLanguage.Get("Get details online"), status, "OK");
+                    }
+                    finally { complete.IsEnabled = true; }
+                };
+                Details.Add(complete);
+            }
+        }
+        AddDetail("Source", $"{card.OriginalText} · {card.SourceLanguage.ToUpperInvariant()} → {card.TranslationLanguage.ToUpperInvariant()} · {card.CreatedAt:d}");
         AddDetail("Categories and tags", string.Join(", ", card.Categories.Concat(card.Tags)));
     }
 

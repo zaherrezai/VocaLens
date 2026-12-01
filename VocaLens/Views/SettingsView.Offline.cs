@@ -91,14 +91,27 @@ public partial class SettingsView
         var rows = new List<View>();
         foreach (var provider in OfflineTranslation.Providers)
         {
-            var models = offlineLanguages.SelectMany(source => offlineLanguages.SelectMany(target =>
-                provider.RequiredModels(new(source.Code, target.Code)))).Distinct(StringComparer.Ordinal);
+            var required = provider.RequiredModels(OfflinePair);
+            var models = required.Concat(offlineLanguages.SelectMany(source => offlineLanguages.SelectMany(target =>
+                provider.RequiredModels(new(source.Code, target.Code))))).Distinct(StringComparer.Ordinal);
             foreach (string model in models)
             {
-                if (!await provider.IsInstalledAsync(model)) continue;
-                var button = new Button { Text = $"{UiLanguage.Get("Remove")} · {provider.Name} · {provider.ModelName(model)}" };
-                button.Clicked += async (_, _) => await RemoveOfflineModelAsync(provider, model);
-                rows.Add(button);
+                bool installed = await provider.IsInstalledAsync(model);
+                if (!installed && !required.Contains(model)) continue;
+                string label = $"{provider.ModelName(model)} · {provider.Name}";
+                var button = new Button { Text = UiLanguage.Get(installed ? "Remove" : "Download") };
+                SemanticProperties.SetDescription(button, $"{button.Text} · {label}");
+                button.Clicked += async (_, _) =>
+                {
+                    if (installed) await RemoveOfflineModelAsync(provider, model);
+                    else await DownloadOfflineModelAsync(provider, model);
+                };
+                var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+                    ColumnSpacing = 8 };
+                row.Add(new Label { Text = $"{label}\n{UiLanguage.Get(installed ? "Installed" : "Not downloaded")}",
+                    VerticalOptions = LayoutOptions.Center });
+                row.Add(button, 1);
+                rows.Add(row);
             }
         }
         if (revision != offlineRevision) return;
@@ -138,6 +151,18 @@ public partial class SettingsView
             if (await DisplayAlertAsync(provider.ModelName(model), UiLanguage.Get("Remove this downloaded package?"),
                 UiLanguage.Get("Remove"), UiLanguage.Get("Cancel")))
                 await provider.RemoveAsync(model);
+        });
+    }
+
+    private async Task DownloadOfflineModelAsync(IOfflineModelProvider provider, string model)
+    {
+        await RunOfflineOperationAsync(async () =>
+        {
+            if (!await DisplayAlertAsync(provider.ModelName(model), UiLanguage.Get("Download this offline model?"),
+                UiLanguage.Get("Download"), UiLanguage.Get("Cancel"))) return;
+            OfflineStatus.Text = $"{UiLanguage.Get("Downloading offline model…")} · {provider.ModelName(model)}";
+            await provider.DownloadAsync(model);
+            if (!await provider.IsInstalledAsync(model)) throw new InvalidOperationException("Offline model download was incomplete.");
         });
     }
 
