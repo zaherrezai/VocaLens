@@ -22,11 +22,12 @@
  </ContentPage.Resources>
  <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
   <VerticalStackLayout Spacing="4">
-  <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+  <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
    <Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
-   <ImageButton x:Name="SelectFolders" Grid.Column="1" Source="action_select.png" Clicked="ChooseFolders" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Select folders" ToolTipProperties.Text="Select folders"/>
-   <ImageButton x:Name="NewFolder" Grid.Column="2" Source="action_folder_add.png" Clicked="CreateFolder" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="New folder" ToolTipProperties.Text="New folder"/>
-   <ImageButton x:Name="PracticeButton" Grid.Column="3" Source="action_practice.png" Style="{StaticResource LibraryIconAction}" Clicked="Practice" SemanticProperties.Description="Practice" ToolTipProperties.Text="Practice"/>
+   <ImageButton x:Name="SelectFolders" Grid.Column="1" Source="action_select.png" Clicked="ToggleFolderSelection" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Select folders" ToolTipProperties.Text="Select folders"/>
+   <ImageButton x:Name="DeleteFolders" Grid.Column="2" Source="action_delete.png" Clicked="DeleteSelectedFolders" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Delete folders" ToolTipProperties.Text="Delete folders"/>
+   <ImageButton x:Name="NewFolder" Grid.Column="3" Source="action_folder_add.png" Clicked="CreateFolder" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="New folder" ToolTipProperties.Text="New folder"/>
+   <ImageButton x:Name="PracticeButton" Grid.Column="4" Source="action_practice.png" Style="{StaticResource LibraryIconAction}" Clicked="Practice" SemanticProperties.Description="Practice" ToolTipProperties.Text="Practice"/>
   </Grid>
   <Grid x:Name="FolderActions" ColumnDefinitions="*,*,*,*,*,*,*,*" ColumnSpacing="2">
    <ImageButton Grid.Column="0" Source="scan_add.png" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Add words" ToolTipProperties.Text="Add words" Clicked="AddWords"/>
