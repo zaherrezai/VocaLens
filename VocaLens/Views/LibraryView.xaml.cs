@@ -13,6 +13,9 @@ public partial class LibraryView : ContentPage
     private List<CardDraft> visible = [];
     private CardRow[] rows = [];
     private bool selectingCards;
+    private string transferTitle = "";
+    private int sortIndex;
+    private readonly string[] sortOptions;
     private static CardClipboard? clipboard;
 
     private sealed record CardClipboard(string SourceFolder, CardDraft[] Cards, bool Cut);
@@ -52,8 +55,7 @@ public partial class LibraryView : ContentPage
         this.matches = matches ?? (_ => true);
         InitializeComponent();
         PageHeader.Attach(this, model);
-        Sort.ItemsSource = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
-        Sort.SelectedIndex = 0;
+        sortOptions = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
     }
 
     internal bool IsLibraryRoot => folder == null;
@@ -67,7 +69,7 @@ public partial class LibraryView : ContentPage
     private void Reload() // Refreshes card organization
     {
         var members = model.Library.Where(matches);
-        visible = (Sort.SelectedIndex switch
+        visible = (sortIndex switch
         {
             1 => members.OrderBy(card => card.CreatedAt),
             2 => members.OrderBy(card => card.DisplayText, StringComparer.CurrentCultureIgnoreCase),
@@ -76,7 +78,9 @@ public partial class LibraryView : ContentPage
             _ => members.OrderByDescending(card => card.CreatedAt)
         }).ToList();
         FolderActions.IsVisible = folder != null;
-        TransferFolder.Text = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
+        transferTitle = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
+        SemanticProperties.SetDescription(TransferFolder, transferTitle);
+        ToolTipProperties.SetText(TransferFolder, transferTitle);
         rows = visible.GroupBy(CardIdentity.Word).Select(group => new CardRow(group.ToArray())).ToArray();
         Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({rows.Length})";
         List.IsVisible = folder != null;
@@ -146,7 +150,14 @@ public partial class LibraryView : ContentPage
         Folders.Add(row);
     }
 
-    private void SortChanged(object? sender, EventArgs e) => Reload(); // Applies the folder order
+    private async void ChooseSort(object? sender, EventArgs e)
+    {
+        string? selected = await DisplayActionSheetAsync(UiLanguage.Get("Order"), UiLanguage.Get("Cancel"), null, sortOptions);
+        int index = Array.IndexOf(sortOptions, selected);
+        if (index < 0 || index == sortIndex) return;
+        sortIndex = index;
+        Reload();
+    }
 
     private sealed record FolderFile(int Version, string Name, List<CardDraft> Cards);
 
@@ -162,12 +173,12 @@ public partial class LibraryView : ContentPage
                 string path = Path.Combine(directory, "VocaLens-folder.json");
                 await using (var stream = File.Create(path))
                     await JsonSerializer.SerializeAsync(stream, new FolderFile(1, folder, visible));
-                await Share.Default.RequestAsync(new ShareFileRequest(TransferFolder.Text,
+                await Share.Default.RequestAsync(new ShareFileRequest(transferTitle,
                     new ShareFile(path, "application/json")));
                 return;
             }
 
-            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = TransferFolder.Text });
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = transferTitle });
             if (file == null) return;
             await using var input = await file.OpenReadAsync();
             var data = await JsonSerializer.DeserializeAsync<FolderFile>(input);
@@ -204,11 +215,11 @@ public partial class LibraryView : ContentPage
             foreach (var card in added) model.Library.Add(card);
             model.SaveLibrary();
             Reload();
-            await DisplayAlertAsync(TransferFolder.Text, name, "OK");
+            await DisplayAlertAsync(transferTitle, name, "OK");
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
         {
-            await DisplayAlertAsync(TransferFolder.Text, UiLanguage.Get("Could not transfer the folder."), "OK");
+            await DisplayAlertAsync(transferTitle, UiLanguage.Get("Could not transfer the folder."), "OK");
         }
         finally { TransferFolder.IsEnabled = true; }
     }
@@ -291,8 +302,12 @@ public partial class LibraryView : ContentPage
     {
         if (folder == null) return;
         int count = rows.Count(row => row.Selected);
-        SelectCards.Text = UiLanguage.Get(!selectingCards ? "Select" :
-            count == rows.Length && count > 0 ? "Deselect all" : "Select all");
+        string selectAction = !selectingCards ? "Select" : count == rows.Length && count > 0 ? "Deselect all" : "Select all";
+        SelectCards.Source = !selectingCards ? "action_select.png" :
+            count == rows.Length && count > 0 ? "action_deselect_all.png" : "action_select_all.png";
+        string selectLabel = UiLanguage.Get(selectAction);
+        SemanticProperties.SetDescription(SelectCards, selectLabel);
+        ToolTipProperties.SetText(SelectCards, selectLabel);
         DeleteCards.IsEnabled = CutCards.IsEnabled = CopyCards.IsEnabled = count > 0;
         PasteCards.IsEnabled = clipboard is { Cards.Length: > 0 } saved &&
             !(saved.Cut && saved.SourceFolder.Equals(folder, StringComparison.OrdinalIgnoreCase));

@@ -9,26 +9,35 @@
    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#ECE5FF, Dark=#463469}"/>
    <Setter Property="TextColor" Value="{AppThemeBinding Light=#4D308F, Dark=White}"/>
   </Style>
+  <Style x:Key="LibraryIconAction" TargetType="ImageButton">
+   <Setter Property="WidthRequest" Value="30"/>
+   <Setter Property="HeightRequest" Value="30"/>
+   <Setter Property="MinimumWidthRequest" Value="0"/>
+   <Setter Property="MinimumHeightRequest" Value="0"/>
+   <Setter Property="Padding" Value="6"/>
+   <Setter Property="CornerRadius" Value="7"/>
+   <Setter Property="HorizontalOptions" Value="Center"/>
+   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#ECE5FF, Dark=#E7DDFF}"/>
+  </Style>
  </ContentPage.Resources>
  <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
   <VerticalStackLayout Spacing="4">
-  <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6"><Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="SelectFolders" Grid.Column="1" Text="{DynamicResource UiSelect}" Clicked="ChooseFolders" Style="{StaticResource LibraryAction}"/><Button x:Name="NewFolder" Grid.Column="2" Text="{DynamicResource UiFolder}" Clicked="CreateFolder" Style="{StaticResource LibraryAction}"/><Button x:Name="PracticeButton" Grid.Column="3" Text="{DynamicResource UiPractice}" Style="{StaticResource LibraryAction}" Clicked="Practice"/></Grid>
-  <VerticalStackLayout x:Name="FolderActions" Spacing="2">
-   <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-    <HorizontalStackLayout Spacing="6">
-     <ImageButton Source="scan_add.png" Padding="7" WidthRequest="38" HeightRequest="36" BackgroundColor="Transparent" SemanticProperties.Description="Add words" ToolTipProperties.Text="Add words" Clicked="AddWords"/>
-     <Button x:Name="SelectCards" WidthRequest="110" Text="{DynamicResource UiSelect}" Style="{StaticResource LibraryAction}" Clicked="ToggleCardSelection"/>
-     <Button x:Name="DeleteCards" WidthRequest="70" Text="{DynamicResource UiDelete}" Style="{StaticResource LibraryAction}" Clicked="DeleteSelectedCards"/>
-     <Button x:Name="CutCards" WidthRequest="64" Text="{DynamicResource UiCut}" Style="{StaticResource LibraryAction}" Clicked="CutSelectedCards"/>
-     <Button x:Name="CopyCards" WidthRequest="70" Text="{DynamicResource UiCopy}" Style="{StaticResource LibraryAction}" Clicked="CopySelectedCards"/>
-     <Button x:Name="PasteCards" WidthRequest="96" Text="{DynamicResource UiPasteHere}" Style="{StaticResource LibraryAction}" Clicked="PasteCardsHere"/>
-     <Button x:Name="TransferFolder" WidthRequest="108" Clicked="Transfer" Style="{StaticResource LibraryAction}"/>
-    </HorizontalStackLayout>
-   </ScrollView>
-   <Grid ColumnDefinitions="*,150">
-    <Picker Grid.Column="1" x:Name="Sort" Title="{DynamicResource UiOrder}" SelectedIndexChanged="SortChanged" HeightRequest="38"/>
-   </Grid>
-  </VerticalStackLayout>
+  <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+   <Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
+   <ImageButton x:Name="SelectFolders" Grid.Column="1" Source="action_select.png" Clicked="ChooseFolders" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Select folders" ToolTipProperties.Text="Select folders"/>
+   <ImageButton x:Name="NewFolder" Grid.Column="2" Source="action_folder_add.png" Clicked="CreateFolder" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="New folder" ToolTipProperties.Text="New folder"/>
+   <ImageButton x:Name="PracticeButton" Grid.Column="3" Source="action_practice.png" Style="{StaticResource LibraryIconAction}" Clicked="Practice" SemanticProperties.Description="Practice" ToolTipProperties.Text="Practice"/>
+  </Grid>
+  <Grid x:Name="FolderActions" ColumnDefinitions="*,*,*,*,*,*,*,*" ColumnSpacing="2">
+   <ImageButton Grid.Column="0" Source="scan_add.png" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Add words" ToolTipProperties.Text="Add words" Clicked="AddWords"/>
+   <ImageButton x:Name="SelectCards" Grid.Column="1" Source="action_select.png" Style="{StaticResource LibraryIconAction}" Clicked="ToggleCardSelection"/>
+   <ImageButton x:Name="DeleteCards" Grid.Column="2" Source="action_delete.png" Style="{StaticResource LibraryIconAction}" Clicked="DeleteSelectedCards" SemanticProperties.Description="Delete" ToolTipProperties.Text="Delete"/>
+   <ImageButton x:Name="CutCards" Grid.Column="3" Source="action_cut.png" Style="{StaticResource LibraryIconAction}" Clicked="CutSelectedCards" SemanticProperties.Description="Cut" ToolTipProperties.Text="Cut"/>
+   <ImageButton x:Name="CopyCards" Grid.Column="4" Source="action_copy.png" Style="{StaticResource LibraryIconAction}" Clicked="CopySelectedCards" SemanticProperties.Description="Copy" ToolTipProperties.Text="Copy"/>
+   <ImageButton x:Name="PasteCards" Grid.Column="5" Source="action_paste.png" Style="{StaticResource LibraryIconAction}" Clicked="PasteCardsHere" SemanticProperties.Description="Paste here" ToolTipProperties.Text="Paste here"/>
+   <ImageButton x:Name="TransferFolder" Grid.Column="6" Source="action_export.png" Style="{StaticResource LibraryIconAction}" Clicked="Transfer" SemanticProperties.Description="Export folder" ToolTipProperties.Text="Export folder"/>
+   <ImageButton x:Name="SortCards" Grid.Column="7" Source="action_sort.png" Style="{StaticResource LibraryIconAction}" Clicked="ChooseSort" SemanticProperties.Description="Order" ToolTipProperties.Text="Order"/>
+  </Grid>
   </VerticalStackLayout>
   <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>
   <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
