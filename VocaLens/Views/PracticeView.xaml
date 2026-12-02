@@ -1,7 +1,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="{DynamicResource UiPracticesettings}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
  <ContentPage.Resources>
   <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#282232}"/><Setter Property="Stroke" Value="#CBBCE7"/><Setter Property="StrokeShape" Value="RoundRectangle 16"/><Setter Property="Padding" Value="14,10"/></Style>
-  <Style TargetType="Button"><Setter Property="CornerRadius" Value="14"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="#EEE8FA"/><Setter Property="TextColor" Value="#482D7B"/><Setter Property="Padding" Value="12,6"/></Style>
+  <Style TargetType="Button"><Setter Property="CornerRadius" Value="10"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EEE8FA, Dark=#463469}"/><Setter Property="TextColor" Value="{AppThemeBinding Light=#482D7B, Dark=White}"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="9,4"/></Style>
  </ContentPage.Resources>
  <Grid Padding="14" RowSpacing="8" MaximumWidthRequest="580" RowDefinitions="*,Auto">
 

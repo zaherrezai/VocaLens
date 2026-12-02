@@ -21,6 +21,7 @@ public partial class SettingsView : ContentPage
     {
         this.model = model;
         InitializeComponent();
+        CheckUpdates.IsVisible = AppUpdates.Supported;
         PageHeader.Attach(this, model);
         BindingContext = model;
         InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی", "Українська", "Türkçe" };
@@ -44,14 +45,34 @@ public partial class SettingsView : ContentPage
         await RefreshOfflineAsync();
     }
 
+    private async void ToggleSection(object? sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: View section }) return;
+        section.IsVisible = !section.IsVisible;
+        UpdateSectionTitles();
+        if (OperatingSystem.IsWindows() && section == OfflineControls && section.IsVisible)
+            await RefreshOfflineAsync();
+    }
+
+    private void UpdateSectionTitles()
+    {
+        OfflineHeading.Text = SectionTitle(OfflineControls, "Offline models");
+        OcrHeading.Text = SectionTitle(OcrControls, "Scan language");
+        DictionaryHeading.Text = SectionTitle(DictionaryControls, "Offline dictionary");
+    }
+
+    private static string SectionTitle(View section, string title) =>
+        $"{(section.IsVisible ? "▾" : "▸")} {UiLanguage.Get(title)}";
+
     private async Task RefreshPackagesAsync()
     {
         PackageHeading.Text = UiLanguage.Get("Downloaded packages");
         PackageList.Clear();
+        OcrPackages.Clear();
         foreach (var language in LanguageRegistry.Default.All)
-        foreach (var package in language.Packages.Where(item => !item.Bundled && item.Url != null))
+        foreach (var package in language.Packages.Where(item => !item.Bundled && item.Url != null)
+            .SelectMany(PackageVersions))
         {
-            if (package == SelectedDictionary()) continue;
 #if ANDROID
             if (package.Type == ResourcePackageType.Ocr) continue;
 #endif
@@ -60,12 +81,36 @@ public partial class SettingsView : ContentPage
             var remove = new Button { Text = UiLanguage.Get("Remove"), IsEnabled = !managingPackage };
             remove.Clicked += async (_, _) => await RemovePackageAsync(package, language.Name);
             var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
-            row.Add(new Label { Text = $"{language.Name} · {package.FileName} · {FormatBytes(state.Bytes)}",
+            string label = package.Type == ResourcePackageType.Dictionary ? DictionaryPair(package) : language.Name;
+            string packageName = package.Type == ResourcePackageType.Dictionary && package.Id == "dictionary-de-uk"
+                ? $"{label} · v{package.Version}" : $"{label} · {package.FileName}";
+            row.Add(new Label { Text = $"{packageName} · {FormatBytes(state.Bytes)}",
                 VerticalOptions = LayoutOptions.Center });
             row.Add(remove, 1);
-            PackageList.Add(row);
+            (package.Type == ResourcePackageType.Ocr ? OcrPackages : PackageList).Add(row);
         }
         PackageHeading.IsVisible = PackageList.Count > 0;
+        UpdateScanChoice();
+    }
+
+    private static IEnumerable<ResourcePackageDefinition> PackageVersions(ResourcePackageDefinition package)
+    {
+        yield return package;
+        string versionDirectory = Path.GetDirectoryName(ResourcePackageManager.GetPackagePath(package))!;
+        string directory = Path.GetDirectoryName(versionDirectory)!;
+        if (!Directory.Exists(directory)) yield break;
+        foreach (string versionPath in Directory.EnumerateDirectories(directory))
+        {
+            string version = Path.GetFileName(versionPath);
+            if (version == package.Version) continue;
+            string? path = package.Type == ResourcePackageType.Dictionary
+                ? Directory.EnumerateFiles(versionPath).FirstOrDefault(file =>
+                    file.EndsWith(".jsonl.gz", StringComparison.OrdinalIgnoreCase) ||
+                    file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
+                : Path.Combine(versionPath, package.FileName);
+            if (path == null || !File.Exists(path)) continue;
+            yield return package with { Version = version, FileName = Path.GetFileName(path), SizeBytes = null, Sha256 = "" };
+        }
     }
 
     private async Task RemovePackageAsync(ResourcePackageDefinition package, string languageName)
@@ -152,19 +197,25 @@ public partial class SettingsView : ContentPage
     }
 
     private static string DictionaryPair(ResourcePackageDefinition package) =>
-        $"{LanguageRegistry.Default.Find(package.SourceLanguage!)?.Name} → {LanguageRegistry.Default.Find(package.TargetLanguage!)?.Name}";
+        $"{(package.Id == "dictionary-de-uk" ? "Kaikki / Wiktionary · " : "")}{LanguageRegistry.Default.Find(package.SourceLanguage!)?.Name} → {LanguageRegistry.Default.Find(package.TargetLanguage!)?.Name}";
 
     private void UpdateDictionaryChoice()
     {
         AiAvailability.Text = UiLanguage.Get("Online AI providers");
         var package = SelectedDictionary();
         bool installed = package != null && (package.Bundled || DictionaryPackageInstaller.IsInstalled(package));
-        InstallDictionary.IsVisible = package is { Bundled: false };
+        InstallDictionary.IsVisible = package is { Bundled: false } && !installed;
         InstallDictionary.Text = package == null ? "" :
             $"{UiLanguage.Get(installed ? "Remove dictionary" : "Download dictionary")} · {DictionaryPair(package)}";
-        DictionaryStatus.Text = package == null ? UiLanguage.Get("No offline dictionary for this language pair")
+        string pairStatus = package == null ? UiLanguage.Get("No bilingual dictionary for this language pair")
             : installed ? $"{DictionaryPair(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
             : DictionaryPair(package);
+        var source = LanguageRegistry.Default.Find(TranslationLanguages.Current.SourceLanguage);
+        bool hasSourceDictionary = source?.Packages.Any(item => item.Type == ResourcePackageType.Dictionary &&
+            item.Bundled && item.TargetLanguage == "und") == true;
+        DictionaryStatus.Text = hasSourceDictionary
+            ? $"Kaikki / Wiktionary · {source!.Name} · {UiLanguage.Get("Included in app")}\n{pairStatus}"
+            : pairStatus;
     }
 
     private async void InstallSelectedDictionary(object? sender, EventArgs e)
@@ -201,7 +252,13 @@ public partial class SettingsView : ContentPage
                     ? $"{label} · {FormatBytes(value.BytesReceived)} · {percent:0}%"
                     : $"{label} · {FormatBytes(value.BytesReceived)}";
             });
-            await new DictionaryPackageInstaller().EnsureInstalledAsync(dictionary, progress);
+            var importing = new Progress<long>(count =>
+            {
+                if (!managingPackage) return;
+                DictionaryProgress.IsVisible = false;
+                DictionaryStatus.Text = $"{UiLanguage.Get("Preparing language…")} · {count:N0}";
+            });
+            await new DictionaryPackageInstaller().EnsureInstalledAsync(dictionary, progress, importing);
         }
         catch (Exception)
         {
@@ -221,6 +278,12 @@ public partial class SettingsView : ContentPage
     {
         if (!ready) return;
         var language = ScanLanguages.Current;
+#if ANDROID
+        OcrHeading.IsVisible = language == null;
+#else
+        OcrHeading.IsVisible = language == null || !language.Package.Bundled || OcrPackages.Count > 0;
+#endif
+        if (!OcrHeading.IsVisible) OcrControls.IsVisible = false;
         bool installed = language != null && ScanLanguages.Available(language);
         Install.IsVisible = language != null && !installed;
         Install.Text = UiLanguage.Get("Download OCR package");

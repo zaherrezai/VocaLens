@@ -1,6 +1,7 @@
 using VocaLens.Services;
 using VocaLens.ViewModels;
 using System.Text.Json;
+using System.ComponentModel;
 
 namespace VocaLens.Views;
 
@@ -10,14 +11,38 @@ public partial class LibraryView : ContentPage
     private readonly string? folder;
     private readonly Func<CardDraft, bool> matches;
     private List<CardDraft> visible = [];
+    private CardRow[] rows = [];
+    private bool selectingCards;
+    private static CardClipboard? clipboard;
 
-    private sealed record CardRow(CardDraft[] Members)
+    private sealed record CardClipboard(string SourceFolder, CardDraft[] Cards, bool Cut);
+
+    internal sealed record FolderBatch(string Name, CardDraft[] Cards);
+
+    private sealed class CardRow(CardDraft[] members) : INotifyPropertyChanged
     {
+        internal CardDraft[] Members { get; } = members;
         internal CardDraft Primary => CardIdentity.Best(Members);
         public string DisplayText => Primary.DisplayText;
         public string LanguagePairs => $"{Primary.SourceLanguage.ToUpperInvariant()} → {string.Join(" / ",
             Members.Select(card => card.TranslationLanguage.ToUpperInvariant()).Distinct())}";
-        public bool IsUrgent => Members.Any(card => card.IsUrgent);
+        public int DifficultyIndex => Primary.ReviewDifficulty ?? 0;
+        public static string[] Ratings { get; } = Enumerable.Range(0, 6)
+            .Select(rating => new string('●', rating) + new string('○', 5 - rating)).ToArray();
+        public string[] DifficultyOptions => Ratings;
+        private bool selected;
+        internal bool Selected
+        {
+            get => selected;
+            set
+            {
+                if (selected == value) return;
+                selected = value;
+                PropertyChanged?.Invoke(this, new(nameof(RowColor)));
+            }
+        }
+        public Color RowColor => Selected ? Color.FromArgb("#DCCEFF") : Colors.Transparent;
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     internal LibraryView(ScannerViewModel model, string? folder = null, Func<CardDraft, bool>? matches = null) // Opens the library or a folder
@@ -52,15 +77,18 @@ public partial class LibraryView : ContentPage
         }).ToList();
         FolderActions.IsVisible = folder != null;
         TransferFolder.Text = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
-        var rows = visible.GroupBy(CardIdentity.Word).Select(group => new CardRow(group.ToArray())).ToArray();
+        rows = visible.GroupBy(CardIdentity.Word).Select(group => new CardRow(group.ToArray())).ToArray();
         Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({rows.Length})";
         List.IsVisible = folder != null;
-        FolderPane.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
+        FolderPane.IsVisible = SelectFolders.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
         List.ItemsSource = folder == null ? null : rows;
+        UpdateCardActions();
         Folders.Clear();
         if (folder != null) return;
-        var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf))
-            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase);
+        var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf)).Prepend("Earlier cards")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => !name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(name => name, StringComparer.CurrentCultureIgnoreCase);
         foreach (var name in names)
             AddFolder(name, card => PracticeView.FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase));
         if (Folders.Count == 0) Folders.Add(new Label { Text = UiLanguage.Get("Scan an image or create your first folder.") });
@@ -83,19 +111,38 @@ public partial class LibraryView : ContentPage
         button.SetAppThemeColor(Button.BackgroundColorProperty, Colors.White, Color.FromArgb("#30283C"));
         button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
         button.Clicked += async (_, _) => await Navigation.PushAsync(new LibraryView(model, name, filter));
-        var remove = new Button { Text = "×", WidthRequest = 44, HeightRequest = 44, Padding = 0, FontSize = 22, BackgroundColor = Colors.Transparent };
+        bool isEarlier = name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase);
+        var remove = new Button { Text = "×", WidthRequest = 44, HeightRequest = 44, Padding = 0, FontSize = 22,
+            BackgroundColor = Colors.Transparent, IsVisible = !isEarlier };
         remove.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#77506C"), Colors.Lavender);
         SemanticProperties.SetDescription(remove, UiLanguage.Get("Delete folder") + " " + name);
         remove.Clicked += async (_, _) =>
         {
-            if (!await DisplayAlertAsync(name, UiLanguage.Get("Remove this folder? Its cards will stay in the library."), UiLanguage.Get("Delete folder"), UiLanguage.Get("Cancel"))) return;
-            foreach (var card in model.Library.Where(filter)) RemoveMembership(card, name);
-            model.ForgetFolder(name);
+            var cards = model.Library.Where(filter).ToArray();
+            if (!await DisplayAlertAsync(name, $"{UiLanguage.Get("Delete folder and all of its cards?")} ({cards.Select(CardIdentity.Word).Distinct().Count()})", UiLanguage.Get("Delete folder"), UiLanguage.Get("Cancel"))) return;
+            foreach (var card in cards) model.Library.Remove(card);
+            model.ForgetFolders(new[] { name });
             Reload();
         };
-        var row = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        var rename = new Button { Text = "✎", WidthRequest = 44, HeightRequest = 44, Padding = 0,
+            FontSize = 20, BackgroundColor = Colors.Transparent,
+            IsVisible = !isEarlier };
+        rename.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#77506C"), Colors.Lavender);
+        SemanticProperties.SetDescription(rename, UiLanguage.Get("Rename folder") + " " + name);
+        rename.Clicked += async (_, _) =>
+        {
+            var replacement = (await DisplayPromptAsync(UiLanguage.Get("Rename folder"), UiLanguage.Get("Folder name"),
+                initialValue: name, maxLength: 80))?.Trim();
+            if (string.IsNullOrWhiteSpace(replacement) || replacement == name) return;
+            if (!model.RenameFolder(name, replacement))
+                await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("This folder already exists."), "OK");
+            Reload();
+        };
+        var row = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star),
+            new ColumnDefinition(44), new ColumnDefinition(44) } };
         row.Add(button);
-        row.Add(remove, 1);
+        row.Add(rename, 1);
+        row.Add(remove, 2);
         Folders.Add(row);
     }
 
@@ -171,13 +218,25 @@ public partial class LibraryView : ContentPage
         await Navigation.PushAsync(new PracticeView(model, null, folder));
     }
 
-    private void Urgent(object? sender, EventArgs e) // Marks a word for review
+    private void DifficultyChanged(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: CardRow row }) return;
-        bool urgent = !row.IsUrgent;
-        foreach (var card in row.Members) card.IsUrgent = urgent;
+        if (sender is not Picker { BindingContext: CardRow row } picker ||
+            picker.SelectedIndex < 0 || picker.SelectedIndex == row.DifficultyIndex) return;
+        row.Primary.DifficultyRating = picker.SelectedIndex == 0 ? null : picker.SelectedIndex;
+        row.Primary.Difficulty = null;
         model.SaveLibrary();
-        Reload();
+    }
+
+    private void StyleDifficultyPicker(object? sender, EventArgs e)
+    {
+        if (sender is not Picker picker) return;
+#if ANDROID
+        if (picker.Handler?.PlatformView is Android.Views.View androidPicker)
+            androidPicker.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
+#elif WINDOWS
+        if (picker.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ComboBox windowsPicker)
+            windowsPicker.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
+#endif
     }
 
     private void Remove(object? sender, EventArgs e) // Removes this membership
@@ -202,13 +261,113 @@ public partial class LibraryView : ContentPage
             await Navigation.PushAsync(new FolderSelectionView(model, folder, visible, null));
     }
 
-    private async void OpenCard(object? sender, SelectionChangedEventArgs e) // Opens one saved card
+    private async void ChooseCards(object? sender, EventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not CardRow row) return;
+        if (folder != null && visible.Count > 0)
+            await Navigation.PushAsync(new CardBulkSelectionView(model, folder, visible));
+    }
+
+    private void ToggleCardSelection(object? sender, EventArgs e)
+    {
+        if (!selectingCards)
+        {
+            selectingCards = true;
+        }
+        else if (rows.Any(row => !row.Selected))
+        {
+            foreach (var row in rows) row.Selected = true;
+        }
+        else
+        {
+            foreach (var row in rows) row.Selected = false;
+            selectingCards = false;
+        }
+        UpdateCardActions();
+    }
+
+    private CardDraft[] SelectedCards() => rows.Where(row => row.Selected).SelectMany(row => row.Members).Distinct().ToArray();
+
+    private void UpdateCardActions()
+    {
+        if (folder == null) return;
+        int count = rows.Count(row => row.Selected);
+        SelectCards.Text = UiLanguage.Get(!selectingCards ? "Select" :
+            count == rows.Length && count > 0 ? "Deselect all" : "Select all");
+        DeleteCards.IsEnabled = CutCards.IsEnabled = CopyCards.IsEnabled = count > 0;
+        PasteCards.IsEnabled = clipboard is { Cards.Length: > 0 } saved &&
+            !(saved.Cut && saved.SourceFolder.Equals(folder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async void DeleteSelectedCards(object? sender, EventArgs e)
+    {
+        var cards = SelectedCards();
+        int count = rows.Count(row => row.Selected);
+        if (cards.Length == 0 || !await DisplayAlertAsync(UiLanguage.Get("Delete cards"),
+            $"{UiLanguage.Get("Delete selected cards permanently?")} ({count})", UiLanguage.Get("Delete"), UiLanguage.Get("Cancel"))) return;
+        foreach (var card in cards) model.Library.Remove(card);
+        model.SaveLibrary();
+        selectingCards = false;
+        Reload();
+    }
+
+    private void CutSelectedCards(object? sender, EventArgs e) => StoreSelectedCards(true);
+
+    private void CopySelectedCards(object? sender, EventArgs e) => StoreSelectedCards(false);
+
+    private void StoreSelectedCards(bool cut)
+    {
+        if (folder == null) return;
+        var cards = SelectedCards();
+        if (cards.Length == 0) return;
+        clipboard = new(folder, cards, cut);
+        selectingCards = false;
+        foreach (var row in rows) row.Selected = false;
+        UpdateCardActions();
+    }
+
+    private void PasteCardsHere(object? sender, EventArgs e)
+    {
+        if (folder == null || clipboard is not { Cards.Length: > 0 } saved ||
+            saved.SourceFolder.Equals(folder, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var card in saved.Cards.Where(model.Library.Contains))
+        {
+            if (!PracticeView.FoldersOf(card).Contains(folder, StringComparer.OrdinalIgnoreCase)) card.Categories.Add(folder);
+            if (saved.Cut) RemoveMembership(card, saved.SourceFolder);
+        }
+        if (saved.Cut) clipboard = null;
+        model.SaveLibrary();
+        Reload();
+    }
+
+    private async void ChooseFolders(object? sender, EventArgs e)
+    {
+        if (folder != null) return;
+        var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf)).Prepend("Earlier cards")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => !name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(name => name, StringComparer.CurrentCultureIgnoreCase);
+        var batches = names.Select(name => new FolderBatch(name, visible.Where(card =>
+            PracticeView.FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase)).ToArray())).ToArray();
+        if (batches.Length > 0) await Navigation.PushAsync(new FolderBulkSelectionView(model, batches));
+    }
+
+    private async void OpenCard(object? sender, SelectionChangedEventArgs e) // Opens the folder at the selected row
+    {
+        if (e.CurrentSelection.FirstOrDefault() is not CardRow row || List.ItemsSource is not CardRow[] rows) return;
+        if (selectingCards)
+        {
+            row.Selected = !row.Selected;
+            List.SelectedItem = null;
+            UpdateCardActions();
+            return;
+        }
+        int start = Array.IndexOf(rows, row);
+        if (start < 0) return;
         List.SelectedItem = null;
-        var variants = row.Members.GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase)
-            .Select(CardIdentity.Best);
-        await Navigation.PushAsync(new CardsView(model, variants));
+        var deck = rows.Select(item => item.Members
+            .GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase)
+            .Select(CardIdentity.Best).ToArray()).ToArray();
+        await Navigation.PushAsync(new CardsView(model, deck, start, folder));
     }
 
     private async void Practice(object? sender, EventArgs e) // Configures practice for this folder
@@ -220,36 +379,21 @@ public partial class LibraryView : ContentPage
     {
         if (sender is not Button { BindingContext: CardRow row }) return;
         var card = row.Primary;
-        var urgent = card.IsUrgent ? UiLanguage.Get("Clear urgent") : UiLanguage.Get("Mark urgent");
-        var choice = await DisplayActionSheetAsync(card.DisplayText, UiLanguage.Get("Cancel"), null, UiLanguage.Get("Folders"), UiLanguage.Get("Difficulty"), urgent);
-        if (choice == urgent) card.IsUrgent = !card.IsUrgent;
-        else if (choice == UiLanguage.Get("Folders"))
+        var names = model.FolderNames.Concat(model.Library.SelectMany(entry => entry.Categories))
+            .Except(model.Library.SelectMany(entry => entry.ScanFolders), StringComparer.OrdinalIgnoreCase)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
+        if (names.Length == 0)
         {
-            var names = model.FolderNames.Concat(model.Library.SelectMany(entry => entry.Categories))
-                .Except(model.Library.SelectMany(entry => entry.ScanFolders), StringComparer.OrdinalIgnoreCase)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
-            if (names.Length == 0)
-            {
-                await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("Create a personal folder from the library first."), "OK");
-                return;
-            }
-            var labels = names.Select(name => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase) ? $"✓ {name}" : name).ToArray();
-            var selected = await DisplayActionSheetAsync(UiLanguage.Get("Choose a folder to add or remove"), UiLanguage.Get("Cancel"), null, labels);
-            int position = Array.IndexOf(labels, selected);
-            if (position < 0) return;
-            string name = names[position];
-            if (card.Categories.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0)
-                card.Categories.Add(name);
+            await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("Create a personal folder from the library first."), "OK");
+            return;
         }
-        else if (choice == UiLanguage.Get("Difficulty"))
-        {
-            string[] levels = [UiLanguage.Get("Easy"), UiLanguage.Get("Medium"), UiLanguage.Get("Hard")];
-            var level = await DisplayActionSheetAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Cancel"), null, levels);
-            int selected = Array.IndexOf(levels, level);
-            if (selected < 0) return;
-            card.Difficulty = selected + 1;
-        }
-        else return;
+        var labels = names.Select(name => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase) ? $"✓ {name}" : name).ToArray();
+        var selected = await DisplayActionSheetAsync(UiLanguage.Get("Choose a folder to add or remove"), UiLanguage.Get("Cancel"), null, labels);
+        int position = Array.IndexOf(labels, selected);
+        if (position < 0) return;
+        string name = names[position];
+        if (card.Categories.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0)
+            card.Categories.Add(name);
         model.SaveLibrary();
         Reload();
     }

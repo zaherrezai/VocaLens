@@ -12,12 +12,26 @@ internal interface ITranslationProvider
         CancellationToken cancellationToken = default);
 }
 
-internal interface IOfflineModelProvider : ITranslationProvider
+internal interface ILocalTranslator : ITranslationProvider
+{
+    Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default);
+}
+
+internal interface ILocalCardDetailsProvider
+{
+    Task<LocalCardDetails?> GenerateDetailsAsync(LocalCardDetailsRequest request, CancellationToken token);
+}
+
+internal sealed record LocalCardDetailsRequest(LanguagePair Pair, string Text, bool IsPhrase, string Context,
+    string? Definition, bool NeedsExamples);
+internal sealed record LocalCardDetails(string? Definition, LocalCardExample[]? Examples);
+internal sealed record LocalCardExample(string? Text, string? Translation);
+
+internal interface IOfflineModelProvider : ILocalTranslator
 {
     string Name { get; }
     string Profile { get; }
     string ModelName(string model);
-    Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default);
     string[] RequiredModels(LanguagePair pair);
     Task<bool> IsInstalledAsync(string model);
     Task DownloadAsync(string model);
@@ -26,6 +40,15 @@ internal interface IOfflineModelProvider : ITranslationProvider
 
 internal static class OfflineTranslation
 {
+    internal static ILocalTranslator? ForCards(LanguagePair pair)
+    {
+#if WINDOWS
+        if (OllamaTranslator.SelectedModel is { Length: > 0 } model)
+            return new OllamaTranslator(model);
+#endif
+        return Preferred(pair);
+    }
+
     internal static IReadOnlyList<IOfflineModelProvider> Providers { get; } =
 #if ANDROID
         OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];

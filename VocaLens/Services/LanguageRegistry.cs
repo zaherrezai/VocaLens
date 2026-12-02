@@ -28,10 +28,15 @@ internal sealed class LanguageRegistry : ILanguageRegistry
             Bundled: true, SourceLanguage: "de", TargetLanguage: "fa",
             BundledAssetPath: "dictionaries/sample-de-fa.jsonl");
 
+    private static readonly ResourcePackageDefinition GermanKaikki =
+        new("dictionary-kaikki-de", ResourcePackageType.Dictionary, "1", "dictionary.db.gz", null, "",
+            Bundled: true, SourceLanguage: "de", TargetLanguage: "und",
+            BundledAssetPath: "dictionaries/kaikki-de.db.gz");
+
     private static readonly ResourcePackageDefinition GermanUkrainian =
-        new("dictionary-de-uk", ResourcePackageType.Dictionary, "1", "vocalens-de-uk-v1.jsonl.gz",
-            "https://raw.githubusercontent.com/zaherrezai/VocaLens/39a0c518bde6a6121f6be50bad11c09436b6725d/language-packs/vocalens-de-uk-v1.jsonl.gz",
-            "5f4ffdc4c4f4fa178a07664a6c4abc8b7cda86073526ecb7cb813fcc902dba2e", 763487,
+        new("dictionary-de-uk", ResourcePackageType.Dictionary, "2", "vocalens-de-uk-v2.jsonl.gz",
+            "https://raw.githubusercontent.com/zaherrezai/VocaLens/c4fccd9a62804dc2bcb588651a7a3b0ef74abcbd/language-packs/vocalens-de-uk-v2.jsonl.gz",
+            "f99b7c8a8b50c4178c647cca67ca499cc96abc39eda7e444084a306d84046f2d", 1355798,
             SourceLanguage: "de", TargetLanguage: "uk");
 
     internal static readonly LanguageRegistry Default = new();
@@ -40,7 +45,7 @@ internal sealed class LanguageRegistry : ILanguageRegistry
     [
         new("de", "Deutsch", "de-DE", false,
             LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
-            [Ocr("de", "deu", "", true), SampleGermanPersian, GermanUkrainian]),
+            [Ocr("de", "deu", "", true), SampleGermanPersian, GermanUkrainian, GermanKaikki]),
         new("en", "English", "en-US", false,
             LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("en", "eng", "7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2")]),
@@ -72,6 +77,23 @@ internal sealed class LanguageRegistry : ILanguageRegistry
         new("es", "Español", "es-ES", false,
             LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("es", "spa", "6F2E04D02774A18F01BED44B1111F2CD7F3BA7AC9DC4373CD3F898A40EA6B464")]),
+        new("ro", "Română", "ro-MD", false,
+            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            [Ocr("ro", "ron", "9ADFDE6B51BA4B97EFD10EA37C3070FD3FC2BAD7815E81F5C3C198CD96216CC9")]),
+        new("pl", "Polski", "pl-PL", false,
+            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            [Ocr("pl", "pol", "C4476CDBC0E33D898D32345122B7BE1CBF85ACE15F920F06C7714756E1EF79B2")]),
+        new("pt", "Português", "pt-PT", false,
+            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            [Ocr("pt", "por", "C4932B937207A9514B7514D518B931A99938C02A28A5A5A553F8599ED58B7DEB")]),
+        new("zh", "中文（简体）", "zh-CN", false,
+            LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
+#if WINDOWS
+            [Ocr("zh", "chi_sim", "A5FCB6F0DB1E1D6D8522F39DB4E848F05984669172E584E8D76B6B3141E1F730")]
+#else
+            []
+#endif
+        ),
         new("ar", "العربية", "ar-SA", true,
             LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
 #if WINDOWS

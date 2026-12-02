@@ -23,6 +23,7 @@ secrets.json
 appsettings.*.local.json
 gemini.local.json
 **/gemini.local.json
+VocaLens/Resources/Raw/dictionaries/kaikki-de.db.gz
 *.pfx
 *.p12
 *.pem

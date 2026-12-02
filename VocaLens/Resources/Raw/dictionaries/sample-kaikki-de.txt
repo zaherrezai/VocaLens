@@ -1,0 +1,4 @@
+German dictionary extracted from the English Wiktionary data via Kaikki/Wiktextract.
+The entries are reformatted for VocaLens and retain Wiktionary contributor attribution.
+Each entry's sourceUrl leads to the original page and its edit history.
+Wiktionary text is available under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

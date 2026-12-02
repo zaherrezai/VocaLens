@@ -34,8 +34,10 @@
 		<ApplicationId>com.companyname.vocalens</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0.8</ApplicationDisplayVersion>
-		<ApplicationVersion>9</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0.12</ApplicationDisplayVersion>
+		<ApplicationVersion>13</ApplicationVersion>
+		<PackageVersion>$(ApplicationDisplayVersion)</PackageVersion>
+		<VocaLensFeedbackEmail Condition="'$(VocaLensFeedbackEmail)' == ''">vocalens.support@gmail.com</VocaLensFeedbackEmail>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -47,10 +49,18 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 	</PropertyGroup>
 
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(VocaLensFeedbackEmail)' != ''">
+		<AssemblyMetadata Include="VocaLensFeedbackEmail" Value="$(VocaLensFeedbackEmail)" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Condition="$(TargetFramework.Contains('android'))" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
-		<MauiIcon Condition="!$(TargetFramework.Contains('android'))" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<MauiIcon Condition="$(TargetFramework.Contains('android')) Or $(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
+		<MauiIcon Condition="!$(TargetFramework.Contains('android')) And !$(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
 
 		<!-- Splash Screen -->
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />

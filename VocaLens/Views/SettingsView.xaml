@@ -2,22 +2,24 @@
  x:Class="VocaLens.Views.SettingsView" Title="{DynamicResource UiSettings}">
  <ScrollView><VerticalStackLayout Padding="20" Spacing="12" MaximumWidthRequest="560">
 
-  <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
   <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/><Picker x:Name="Theme" SelectedIndexChanged="ChangeTheme"/>
-  <Label Text="{DynamicResource UiOfflineSource}" FontAttributes="Bold"/><Picker x:Name="Source" SelectedIndexChanged="ChangeSource"/>
-  <Label Text="{DynamicResource UiOfflineTarget}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/>
-  <Label Text="{DynamicResource UiScanlanguage}" FontAttributes="Bold"/>
-  <Button x:Name="Install" Clicked="InstallLanguage"/>
-  <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
-  <Label x:Name="LanguageStatus"/>
-  <Label Text="{DynamicResource UiDictionaryHeading}" FontAttributes="Bold"/>
-  <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
-  <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
-  <Label x:Name="DictionaryStatus"/>
-  <Label x:Name="PackageHeading" FontAttributes="Bold"/>
-  <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
-  <Label x:Name="OfflineHeading" FontAttributes="Bold"/>
-  <VerticalStackLayout x:Name="OfflineControls" Spacing="8">
+  <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
+  <Label x:Name="AiAvailability"/>
+  <Picker SelectedIndexChanged="ProviderChanged" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
+  <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
+  <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
+  <Label Text="{DynamicResource UiApikey}" FontAttributes="Bold"/>
+  <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"/>
+  <HorizontalStackLayout Spacing="6"><Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey"/><Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey"/></HorizontalStackLayout>
+  <Label x:Name="KeyStatus"/>
+  <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
+  <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+   <VerticalStackLayout><Label Text="{DynamicResource UiOfflineSource}" FontAttributes="Bold"/><Picker x:Name="Source" SelectedIndexChanged="ChangeSource"/></VerticalStackLayout>
+   <Label Grid.Column="1" Text="→" VerticalOptions="End" Margin="0,0,0,12"/>
+   <VerticalStackLayout Grid.Column="2"><Label Text="{DynamicResource UiOfflineTarget}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/></VerticalStackLayout>
+  </Grid>
+  <Button x:Name="OfflineHeading" Clicked="ToggleSection" CommandParameter="{x:Reference OfflineControls}"/>
+  <VerticalStackLayout x:Name="OfflineControls" Spacing="8" IsVisible="False">
    <Label x:Name="OfflineProviderLabel"/>
    <Picker x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
    <Label x:Name="OfflineStatus"/>
@@ -30,15 +32,26 @@
    <Label x:Name="OfflineResult"/>
    <VerticalStackLayout x:Name="OfflinePackages" Spacing="6"/>
   </VerticalStackLayout>
-  <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
-  <Label x:Name="AiAvailability"/>
-  <Picker SelectedIndexChanged="ProviderChanged" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding CanEnrich}"/>
-  <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
-  <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
-  <Label Text="{DynamicResource UiApikey}" FontAttributes="Bold"/>
-  <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"/>
-  <HorizontalStackLayout Spacing="6"><Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey"/><Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey"/></HorizontalStackLayout>
-  <Label x:Name="KeyStatus"/>
+  <Button x:Name="OcrHeading" Clicked="ToggleSection" CommandParameter="{x:Reference OcrControls}"/>
+  <VerticalStackLayout x:Name="OcrControls" Spacing="8" IsVisible="False">
+   <Button x:Name="Install" Clicked="InstallLanguage"/>
+   <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
+   <Label x:Name="LanguageStatus"/>
+   <VerticalStackLayout x:Name="OcrPackages" Spacing="8"/>
+  </VerticalStackLayout>
+  <Button x:Name="DictionaryHeading" Clicked="ToggleSection" CommandParameter="{x:Reference DictionaryControls}"/>
+  <VerticalStackLayout x:Name="DictionaryControls" Spacing="8" IsVisible="False">
+   <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
+   <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
+   <Label x:Name="DictionaryStatus"/>
+   <Label x:Name="PackageHeading" FontAttributes="Bold"/>
+   <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
+  </VerticalStackLayout>
+  <Button x:Name="CheckUpdates" Text="{DynamicResource UiCheckUpdates}" Clicked="CheckForUpdate" IsVisible="False"/>
+  <ProgressBar x:Name="UpdateProgress" IsVisible="False"/>
+  <Label x:Name="UpdateStatus" IsVisible="False"/>
+  <Button Text="{DynamicResource UiDiagnosticLog}" Clicked="ShowDiagnosticLog"/>
+  <Button Text="{DynamicResource UiEmailFeedback}" Clicked="EmailFeedback"/>
   <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="{DynamicResource UiResponsejson}" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                     <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
                             IsReadOnly="True"

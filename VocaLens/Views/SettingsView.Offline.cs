@@ -27,7 +27,7 @@ public partial class SettingsView
 
     private void LocalizeOfflineTranslation()
     {
-        OfflineHeading.Text = UiLanguage.Get("Offline models");
+        UpdateSectionTitles();
         OfflineProviderLabel.Text = OfflineProviders.Title = UiLanguage.Get("Suggested model");
         UseOfflineLabel.Text = UiLanguage.Get("Use offline translation for cards");
         OfflineText.Placeholder = UiLanguage.Get("Text to translate");
@@ -36,6 +36,10 @@ public partial class SettingsView
 
     private void UpdateOfflineSuggestions()
     {
+#if WINDOWS
+        OfflineProviderLabel.Text = OfflineProviders.Title = UiLanguage.Get("Ollama model");
+        return;
+#else
         updatingOffline = true;
         var pair = OfflinePair;
         offlineSuggestions = OfflineTranslation.Providers.Where(provider => provider.Supports(pair)).ToArray();
@@ -45,17 +49,81 @@ public partial class SettingsView
         OfflineProviders.SelectedIndex = preferred != null ? Array.IndexOf(offlineSuggestions, preferred)
             : offlineSuggestions.Length == 0 ? -1 : 0;
         updatingOffline = false;
+#endif
     }
 
+#if WINDOWS
+    private void OfflineProviderChanged(object? sender, EventArgs e)
+#else
     private async void OfflineProviderChanged(object? sender, EventArgs e)
+#endif
     {
         if (updatingOffline) return;
         OfflineResult.Text = "";
+#if WINDOWS
+        if (OfflineProviders.SelectedIndex < 0) return;
+        OllamaTranslator.SelectedModel = OfflineProviders.SelectedIndex == 0 ? "" : (string)OfflineProviders.SelectedItem;
+        ShowOllamaSelection();
+#else
         await RefreshOfflineAsync();
+#endif
     }
+
+#if WINDOWS
+    private void ShowOllamaSelection()
+    {
+        bool selected = OfflineProviders.SelectedIndex > 0;
+        bool canTranslate = selected && OfflinePair.SourceLanguage != OfflinePair.TargetLanguage;
+        OfflineText.IsVisible = TryOffline.IsVisible = canTranslate;
+        OfflineStatus.Text = selected
+            ? $"Ollama · {UiLanguage.Get("Ready offline")}"
+            : UiLanguage.Get("Select a model to translate cards with Ollama.");
+    }
+
+    private async Task RefreshOllamaAsync()
+    {
+        if (offlineBusy) return;
+        int revision = ++offlineRevision;
+        OfflineProviderLabel.IsVisible = OfflineProviders.IsVisible = OfflineText.IsVisible = TryOffline.IsVisible = false;
+        DownloadOffline.Text = UiLanguage.Get("Refresh Ollama models");
+        DownloadOffline.IsVisible = true;
+        OfflineStatus.Text = UiLanguage.Get("Checking offline models…");
+        try
+        {
+            string[] models = await OllamaTranslator.ListModelsAsync();
+            if (revision != offlineRevision) return;
+            if (models.Length == 0)
+            {
+                OfflineStatus.Text = UiLanguage.Get("Ollama has no local models.");
+                return;
+            }
+            updatingOffline = true;
+            try
+            {
+                OfflineProviders.ItemsSource = new[] { UiLanguage.Get("Off") }.Concat(models).ToArray();
+                string saved = OllamaTranslator.SelectedModel;
+                int index = Array.IndexOf(models, saved);
+                OfflineProviders.SelectedIndex = index >= 0 ? index + 1 : saved.Length == 0 ? 0 : -1;
+                OfflineProviderLabel.IsVisible = OfflineProviders.IsVisible = true;
+            }
+            finally { updatingOffline = false; }
+            ShowOllamaSelection();
+            if (OfflineProviders.SelectedIndex < 0)
+                OfflineStatus.Text = UiLanguage.Get("The selected Ollama model is unavailable.");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            if (revision == offlineRevision) OfflineStatus.Text = UiLanguage.Get("Start Ollama and refresh the model list.");
+        }
+    }
+#endif
 
     private async Task RefreshOfflineAsync()
     {
+#if WINDOWS
+        await RefreshOllamaAsync();
+#else
         if (offlineBusy) return;
         int revision = ++offlineRevision;
         var pair = OfflinePair;
@@ -84,6 +152,7 @@ public partial class SettingsView
             System.Diagnostics.Debug.WriteLine(ex);
             if (revision == offlineRevision) OfflineStatus.Text = UiLanguage.Get("Could not check offline models.");
         }
+#endif
     }
 
     private async Task RefreshOfflinePackagesAsync(int revision)
@@ -127,6 +196,9 @@ public partial class SettingsView
 
     private async void DownloadOfflineModels(object? sender, EventArgs e)
     {
+#if WINDOWS
+        await RefreshOllamaAsync();
+#else
         if (SelectedOfflineProvider is not { } provider) return;
         var pair = OfflinePair;
         await RunOfflineOperationAsync(async () =>
@@ -142,6 +214,7 @@ public partial class SettingsView
             if (!await provider.IsAvailableAsync(pair)) throw new InvalidOperationException("Offline model download was incomplete.");
             OfflineTranslation.SetPreferred(pair, provider);
         });
+#endif
     }
 
     private async Task RemoveOfflineModelAsync(IOfflineModelProvider provider, string model)
@@ -168,7 +241,12 @@ public partial class SettingsView
 
     private async void TranslateOfflineText(object? sender, EventArgs e)
     {
-        if (SelectedOfflineProvider is not { } provider ||
+        ILocalTranslator? provider = SelectedOfflineProvider;
+#if WINDOWS
+        if (OfflineProviders.SelectedIndex > 0)
+            provider = new OllamaTranslator(OllamaTranslator.SelectedModel);
+#endif
+        if (provider == null ||
             string.IsNullOrWhiteSpace(OfflineText.Text)) return;
         var pair = OfflinePair;
         string text = OfflineText.Text.Trim();
@@ -188,6 +266,11 @@ public partial class SettingsView
         Source.IsEnabled = Target.IsEnabled = false;
         OfflineProgress.IsVisible = OfflineProgress.IsRunning = true;
         try { await action(); }
+        catch (TimeoutException)
+        {
+            await AppDiagnostics.RecordAsync(DiagnosticEvent.OfflineModelDownloadTimedOut);
+            await DisplayAlertAsync(OfflineHeading.Text, UiLanguage.Get("Offline model download timed out. Try again."), "OK");
+        }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);

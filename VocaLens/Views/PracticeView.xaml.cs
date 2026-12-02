@@ -50,7 +50,7 @@ public partial class PracticeView : ContentPage
             button.Clicked += ToggleTerm;
             Types.Children.Add(button);
         }
-        Level.ItemsSource = new[] { "All difficulties", "Easy", "Medium", "Hard" }.Select(UiLanguage.Get).ToArray();
+        Level.ItemsSource = new[] { UiLanguage.Get("All difficulties") }.Concat(UiLanguage.DifficultyChoices()).ToArray();
         Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
         From.Date = DateTime.Today.AddMonths(-1);
         Through.Date = DateTime.Today;
@@ -118,7 +118,7 @@ public partial class PracticeView : ContentPage
             var date = card.CreatedAt.Date;
             var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
             return !inDestination.Contains(CardIdentity.Variant(card)) &&
-                (Level.SelectedIndex <= 0 || card.Difficulty == Level.SelectedIndex) &&
+                (Level.SelectedIndex <= 0 || card.ReviewDifficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
                 && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
         }).GroupBy(CardIdentity.Variant).Select(CardIdentity.Best).ToList();

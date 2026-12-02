@@ -45,7 +45,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
         if (await IsInstalledAsync(model)) return;
         using var remote = new TranslateRemoteModel.Builder(model).Build();
         using var conditions = new DownloadConditions.Builder().Build();
-        await Models.Download(remote, conditions).AsAsync();
+        await Models.Download(remote, conditions).AsAsync().WaitAsync(TimeSpan.FromMinutes(3));
     }
 
     public async Task RemoveAsync(string model)

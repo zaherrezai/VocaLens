@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Tesseract;
 using VocaLens.Services.Packages;
 using VocaLens.ViewModels;
@@ -17,9 +16,11 @@ internal sealed class TesseractOcrService : IOcrService
             cancellationToken: cancellationToken);
         using var engine = new TesseractEngine(Path.GetDirectoryName(modelPath), language.Pack, EngineMode.Default);
         using var img = Pix.LoadFromMemory(pixels);
-        using var page = engine.Process(img);
-        var recognized = new System.Text.StringBuilder();
-        var words = new List<WordToken>();
+        using var enlarged = OcrTextBuilder.ShouldEnlarge(img.Width, img.Height)
+            ? await EnlargeAsync(pixels, img, cancellationToken) : null;
+        using var page = engine.Process(enlarged ?? img);
+        double scale = enlarged == null ? 1 : .5;
+        var recognized = new OcrTextBuilder(LanguageRegistry.Default.Find(language.Code)?.RightToLeft == true);
         using var iterator = page.GetIterator();
         iterator.Begin();
         do
@@ -27,16 +28,52 @@ internal sealed class TesseractOcrService : IOcrService
             cancellationToken.ThrowIfCancellationRequested();
             var raw = iterator.GetText(PageIteratorLevel.Word)?.Trim();
             if (string.IsNullOrEmpty(raw) || !iterator.TryGetBoundingBox(PageIteratorLevel.Word, out var box)) continue;
-            if (recognized.Length > 0) recognized.Append(' ');
-            int start = recognized.Length;
-            recognized.Append(raw);
-            var match = Regex.Match(raw, @"\p{L}+(?:[-’']\p{L}+)*");
-            if (match.Success)
-                words.Add(new WordToken(match.Value, words.Count, start + match.Index, match.Length)
-                {
-                    Bounds = new Microsoft.Maui.Graphics.Rect(box.X1, box.Y1, box.Width, box.Height)
-                });
+            recognized.Append(raw, new Microsoft.Maui.Graphics.Rect(box.X1 * scale, box.Y1 * scale,
+                box.Width * scale, box.Height * scale));
         } while (iterator.Next(PageIteratorLevel.Word));
-        return new ScanResult(pixels, img.Width, img.Height, recognized.ToString(), words);
+        return new ScanResult(pixels, img.Width, img.Height, recognized.Text, recognized.Words);
     }
+
+    private static async Task<Pix> EnlargeAsync(byte[] pixels, Pix img, CancellationToken token)
+    {
+#if WINDOWS
+        try { return await EnlargeWindowsAsync(pixels, img.Width, img.Height, token); }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+#else
+        await Task.CompletedTask;
+#endif
+        return img.Scale(2f, 2f);
+    }
+
+#if WINDOWS
+    private static async Task<Pix> EnlargeWindowsAsync(byte[] pixels, int width, int height, CancellationToken token)
+    {
+        using var source = new MemoryStream(pixels, writable: false);
+        using var input = source.AsRandomAccessStream();
+        var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(input);
+        var transform = new Windows.Graphics.Imaging.BitmapTransform
+        {
+            ScaledWidth = (uint)width * 2,
+            ScaledHeight = (uint)height * 2,
+            InterpolationMode = Windows.Graphics.Imaging.BitmapInterpolationMode.Cubic
+        };
+        using var bitmap = await decoder.GetSoftwareBitmapAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+            Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, transform,
+            Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+            Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+        using var output = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(
+            Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, output);
+        encoder.SetSoftwareBitmap(bitmap);
+        await encoder.FlushAsync();
+        output.Seek(0);
+        using var stream = output.AsStreamForRead();
+        using var scaled = new MemoryStream();
+        await stream.CopyToAsync(scaled, token);
+        return Pix.LoadFromMemory(scaled.ToArray());
+    }
+#endif
 }

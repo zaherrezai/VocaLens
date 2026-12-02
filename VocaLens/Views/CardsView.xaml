@@ -2,29 +2,37 @@
  x:Class="VocaLens.Views.CardsView" Title="{DynamicResource UiCards}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
  <ContentPage.Resources><Style TargetType="Button">
   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#302A42}"/>
-  <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=#DFD2FF}"/>
+  <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=White}"/>
   <Setter Property="BorderColor" Value="#CFC2EB"/><Setter Property="BorderWidth" Value="1"/>
-  <Setter Property="CornerRadius" Value="20"/><Setter Property="MinimumHeightRequest" Value="44"/>
+  <Setter Property="CornerRadius" Value="15"/><Setter Property="MinimumHeightRequest" Value="36"/>
+  <Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="14"/>
  </Style></ContentPage.Resources>
- <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
+ <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="8" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
   <VerticalStackLayout Spacing="4">
 
-   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"><Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/><Button x:Name="Heart" Grid.Column="1" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/></Grid>
+   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+    <Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/>
+    <Button x:Name="Priority" Grid.Column="1" Text="☆" Clicked="TogglePriority" SemanticProperties.Description="{DynamicResource UiPriorityReview}"/>
+    <Button x:Name="Heart" Grid.Column="2" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/>
+   </Grid>
+   <Button x:Name="VariantLanguage" IsVisible="False" Clicked="ChangeVariantLanguage"
+           HorizontalOptions="Start" SemanticProperties.Description="{DynamicResource UiOfflineTarget}"/>
 
   </VerticalStackLayout>
   <Border Grid.Row="1" Padding="20" Stroke="#9469F5" StrokeThickness="2" StrokeShape="RoundRectangle 24" BackgroundColor="{AppThemeBinding Light=#FFFEFF, Dark=#262135}">
    <Grid><Label x:Name="Empty" Text="{DynamicResource UiNomatchingcards}" HorizontalOptions="Center" VerticalOptions="Center"/>
     <ScrollView x:Name="Front" VerticalScrollBarVisibility="Never">
      <VerticalStackLayout VerticalOptions="Center" Padding="8,32" Spacing="18">
-      <Label Text="{Binding DisplayText}" FontSize="42" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+      <Label x:Name="FrontTitle" FontSize="42" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
       <Label x:Name="Sound" Text="{Binding Pronunciation}" FontSize="17" HorizontalTextAlignment="Center"/>
       <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" TextColor="#5629A5"/></Border>
-      <ImageButton Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding DisplayText}" SemanticProperties.Description="Listen to pronunciation"/>
+      <ImageButton Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding Source={x:Reference FrontTitle}, Path=Text}" SemanticProperties.Description="Listen to pronunciation"/>
      </VerticalStackLayout>
     </ScrollView>
     <Path x:Name="Ribbon" Data="M0,0 L20,0 L20,34 L10,27 L0,34 Z" WidthRequest="20" HeightRequest="34" Fill="#7941DC" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"/>
     <ScrollView x:Name="Back"><VerticalStackLayout Padding="4,8" Spacing="12">
-     <Grid ColumnDefinitions="*,Auto"><Label Text="{Binding DisplayText}" FontSize="28" FontAttributes="Bold" VerticalOptions="Center"/><ImageButton Grid.Column="1" Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding DisplayText}" SemanticProperties.Description="Listen to pronunciation"/></Grid>
+     <Grid ColumnDefinitions="*,Auto"><Label x:Name="BackTitle" FontSize="28" FontAttributes="Bold" VerticalOptions="Center"/><ImageButton Grid.Column="1" Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding Source={x:Reference BackTitle}, Path=Text}" SemanticProperties.Description="Listen to pronunciation"/></Grid>
+     <Label x:Name="DetailKind" FontSize="14"/>
      <Label x:Name="Meaning" HorizontalTextAlignment="Start"/>
      <VerticalStackLayout x:Name="Details" Spacing="10"/>
     </VerticalStackLayout></ScrollView>

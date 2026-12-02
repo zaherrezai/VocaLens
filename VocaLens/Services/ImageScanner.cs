@@ -14,8 +14,6 @@ internal static class ImageScanner
         new TesseractOcrService();
 #endif
 
-    internal static async Task<ScanResult> ReadAsync(Stream input, ScanLanguage language) // Recognizes words and their bounds
-    {
-        return await Service.ReadAsync(input, language);
-    }
+    internal static Task<ScanResult> ReadAsync(Stream input, ScanLanguage language) =>
+        Task.Run(() => Service.ReadAsync(input, language));
 }

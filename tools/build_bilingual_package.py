@@ -8,6 +8,17 @@ import json
 from pathlib import Path
 
 
+def inflected_forms(entry: dict) -> list[str]:
+    """Keep written forms explicitly supplied by the German inflection table."""
+    headword = entry["word"]
+    return list(dict.fromkeys(
+        form.strip()
+        for item in entry.get("forms", [])
+        if isinstance(form := item.get("form"), str) and form.strip() and form.strip() != headword
+        and (item.get("source") or "").startswith("Flexion:")
+    ))
+
+
 def build(source: Path, destination: Path, target: str) -> int:
     count = 0
     opener = gzip.open if source.suffix == ".gz" else open
@@ -31,7 +42,8 @@ def build(source: Path, destination: Path, target: str) -> int:
                         {"definition": definition, "translations": {target: list(words)}}
                         for definition, words in groups.items()
                     ]
-                    writer.write(json.dumps({"word": entry["word"], "pos": entry.get("pos"), "senses": senses},
+                    writer.write(json.dumps({"word": entry["word"], "pos": entry.get("pos"),
+                                            "forms": inflected_forms(entry), "senses": senses},
                                             ensure_ascii=False) + "\n")
                     count += 1
     if not count:

@@ -1,0 +1,172 @@
+using VocaLens.Models;
+using VocaLens.Services.Translation;
+using VocaLens.ViewModels;
+
+namespace VocaLens.Services.Dictionaries;
+
+internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
+{
+    internal static readonly DictionaryCardEnrichment Default = new(SqliteDictionaryService.Default);
+
+    internal async Task<bool> FillAsync(CardDraft card, CancellationToken token)
+    {
+        var matches = await LookupAsync(card, card.TranslationLanguage, token);
+        var pairMatch = FindSense(matches, card);
+        var sourceMatches = await LookupAsync(card, "und", token);
+        var sourceMatch = FindSense(sourceMatches, card);
+        var match = sourceMatch ?? pairMatch;
+        // Keep bilingual translations with a matching sense or an unambiguous single-sense entry.
+        if (pairMatch is { } bilingual && sourceMatch is { } monolingual &&
+            ((!string.IsNullOrWhiteSpace(bilingual.Sense.Definition) &&
+                string.Equals(bilingual.Sense.Definition, monolingual.Sense.Definition, StringComparison.OrdinalIgnoreCase)) ||
+             (bilingual.Entry.Headword == monolingual.Entry.Headword && bilingual.Entry.PartOfSpeech == monolingual.Entry.PartOfSpeech &&
+                bilingual.Entry.Senses.Count == 1 && monolingual.Entry.Senses.Count == 1)))
+            match = (monolingual.Entry, monolingual.Sense with { Translation = bilingual.Sense.Translation });
+        if (match is not { } found) return false;
+
+        var (entry, sense) = found;
+        if (sourceMatch is { } source && entry.Details?.Pronunciation == null &&
+            string.Equals(entry.Headword, source.Entry.Headword, StringComparison.OrdinalIgnoreCase) &&
+            entry.PartOfSpeech == source.Entry.PartOfSpeech)
+            entry = entry with { Forms = source.Entry.Forms, Details = source.Entry.Details };
+        ApplyDictionaryFields(card, entry, sense);
+        if (!string.IsNullOrWhiteSpace(sense.Translation) && string.IsNullOrWhiteSpace(card.Translation))
+            card.Translation = sense.Translation;
+
+        if (string.Equals(card.Definition, sense.Definition, StringComparison.Ordinal))
+            card.DefinitionTranslation ??= sense.TranslatedDefinition;
+        if (string.IsNullOrWhiteSpace(card.Translation) && sense.DefinitionLanguage == card.TranslationLanguage)
+            card.Translation = sense.Definition;
+        return true;
+    }
+
+    internal static async Task TranslateFieldsAsync(CardDraft card, ILocalTranslator? translator, CancellationToken token)
+    {
+        card.DefinitionTranslation ??= await TranslateAsync(card.Definition, card.DefinitionLanguage ?? card.SourceLanguage,
+            card.TranslationLanguage, translator, token);
+        for (int i = 0; i < Math.Min(card.DictionaryExamples.Count, 3); i++)
+        {
+            var example = card.DictionaryExamples[i];
+            string source = example.Language ?? card.SourceLanguage;
+            string? english = source == "en" ? example.Text : example.EnglishTranslation;
+            if (string.IsNullOrWhiteSpace(english) && example.TranslationLanguage == "en") english = example.Translation;
+            if (string.IsNullOrWhiteSpace(english) && (!example.GeneratedLocally || card.TranslationLanguage == "en"))
+                english = await TranslateAsync(example.Text, source, "en", translator, token);
+            string? translated = card.TranslationLanguage == "en" ? english :
+                example.TranslationLanguage == card.TranslationLanguage && !string.IsNullOrWhiteSpace(example.Translation)
+                    ? example.Translation
+                    : await TranslateAsync(example.Text, source,
+                        card.TranslationLanguage, translator, token);
+            card.DictionaryExamples[i] = example with
+            {
+                EnglishTranslation = english,
+                Translation = translated ?? example.Translation,
+                TranslationLanguage = translated == null ? example.TranslationLanguage : card.TranslationLanguage
+            };
+        }
+    }
+
+    private async Task<IReadOnlyList<DictionaryEntry>> LookupAsync(CardDraft card, string target, CancellationToken token)
+    {
+        var matches = await dictionary.LookupAsync(new(card.OriginalText, card.SourceLanguage, target, 8), token);
+        if (matches.Count > 0 || card.CardType != CardType.Phrase) return matches;
+        var firstWord = card.OriginalText.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return firstWord == null ? [] : await dictionary.LookupAsync(new(firstWord, card.SourceLanguage, target, 8), token);
+    }
+
+    private static (DictionaryEntry Entry, DictionarySense Sense)? FindSense(
+        IReadOnlyList<DictionaryEntry> entries, CardDraft card)
+    {
+        var options = entries.SelectMany(entry => entry.Senses.Select(sense => (Entry: entry, Sense: sense)))
+            .Where(item => !string.IsNullOrWhiteSpace(item.Sense.Definition) ||
+                !string.IsNullOrWhiteSpace(item.Sense.Translation)).ToArray();
+        if (options.Length == 0) return null;
+        string text = JsonlDictionaryImporter.Normalize(card.OriginalText);
+        if (card.CardType == CardType.Phrase)
+        {
+            foreach (var option in options)
+                if (JsonlDictionaryImporter.Normalize(option.Entry.Headword) == text ||
+                    option.Sense.Examples.Any(example => MatchPhrase(example, text)))
+                    return option;
+            return null;
+        }
+        return options.FirstOrDefault(item => item.Sense.SourceId == card.DictionarySenseId &&
+            item.Sense.SourceId != null, options[0]);
+    }
+
+    private static bool MatchPhrase(string example, string text)
+    {
+        var normalized = System.Text.RegularExpressions.Regex.Replace(
+            JsonlDictionaryImporter.Normalize(example), @"[^\p{L}\p{M}\p{N}]+", " ");
+        return (" " + normalized.Trim() + " ").Contains(" " + text + " ", StringComparison.Ordinal);
+    }
+
+    private static void ApplyDictionaryFields(CardDraft card, DictionaryEntry entry, DictionarySense sense)
+    {
+        card.DictionarySenseId ??= sense.SourceId;
+        card.Lemma ??= entry.Lemma ?? entry.Headword;
+        card.PartOfSpeech ??= entry.PartOfSpeech;
+        if (string.IsNullOrWhiteSpace(card.Definition) && !string.IsNullOrWhiteSpace(sense.Definition))
+        {
+            card.Definition = sense.Definition;
+            card.DefinitionLanguage = sense.DefinitionLanguage ?? card.SourceLanguage;
+        }
+        card.GrammarNotes ??= sense.Grammar;
+        if (card.DictionaryExamples.Count == 0) card.DictionaryExamples = sense.ExampleDetails?.ToList() ?? [];
+        card.HasDictionaryRelations = true;
+        card.Synonyms = sense.Synonyms.ToList();
+        card.Antonyms = sense.Antonyms.ToList();
+        card.GrammarTags = sense.Tags?.ToList() ?? [];
+        card.DictionaryForms = entry.Forms?.Where(form => form.Tags.Count > 0).ToList() ?? [];
+        if (entry.Details is { } details)
+        {
+            card.Pronunciation = details.Pronunciation ?? card.Pronunciation;
+            card.Hyphenation = details.Hyphenation;
+            card.Etymology = details.Etymology;
+            card.DictionarySourceUrl = details.SourceUrl;
+            card.RelatedWords = details.Related.ToList();
+            card.WordFamily = details.Derived.ToList();
+            card.EntrySynonyms = details.Synonyms.Except(card.Synonyms).ToList();
+            card.EntryAntonyms = details.Antonyms.Except(card.Antonyms).ToList();
+        }
+        if (card.SourceLanguage != "de") return;
+        var tags = card.GrammarTags;
+        if (entry.PartOfSpeech is "noun" or "name")
+        {
+            card.Article = tags.Contains("masculine") ? "der" : tags.Contains("feminine") ? "die" :
+                tags.Contains("neuter") ? "das" : card.Article;
+            card.Plural = FindForm(card, "plural") ?? card.Plural;
+            card.Genitive = FindForm(card, "genitive") ?? card.Genitive;
+        }
+        if (entry.PartOfSpeech == "verb")
+        {
+            card.Praeteritum = FindForm(card, "past") ?? FindForm(card, "preterite") ?? card.Praeteritum;
+            card.PartizipII = FindForm(card, "participle", "past") ?? card.PartizipII;
+            card.AuxiliaryVerb = FindForm(card, "auxiliary") ?? card.AuxiliaryVerb;
+        }
+    }
+
+    private static string? FindForm(CardDraft card, params string[] tags) =>
+        card.DictionaryForms.FirstOrDefault(form => form.Tags.SequenceEqual(tags))?.Text ??
+        card.DictionaryForms.FirstOrDefault(form => tags.All(form.Tags.Contains))?.Text;
+
+    private static async Task<string?> TranslateAsync(string? text, string? source, string target,
+        ILocalTranslator? translator, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(source)) return null;
+        if (source == target) return text;
+        var pair = new LanguagePair(source, target);
+        if (translator == null || !translator.Supports(pair)) return null;
+        try
+        {
+            if (!await translator.IsAvailableAsync(pair, token)) return null;
+            var result = await translator.TranslateAsync(new(text, pair), token);
+            return string.IsNullOrWhiteSpace(result.Text) ? null : result.Text;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return null;
+        }
+    }
+}

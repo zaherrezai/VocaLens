@@ -1,4 +1,6 @@
 using VocaLens.Services;
+using VocaLens.Services.Translation;
+using VocaLens.Models;
 using System.Text.Json;
 using static VocaLens.ViewModels.CardResponse;
 
@@ -6,32 +8,106 @@ namespace VocaLens.ViewModels;
 
 internal partial class ScannerViewModel
 {
-    internal async Task<string> CompleteCardDetailsAsync(CardDraft card)
+    internal async Task<CardDraft?> CreateRelatedCardAsync(CardDraft parent, string text, string? folder)
     {
-        if (IsEnriching) return UiLanguage.Get("Another card request is running");
+        if (IsEnriching) return null;
+        var pair = new LanguagePair(parent.SourceLanguage, parent.TranslationLanguage);
+        var related = Library.FirstOrDefault(card => CardIdentity.Matches(card, CardType.Word,
+            pair.SourceLanguage, pair.TargetLanguage, text));
+        related ??= new CardDraft(CardType.Word, text, [])
+        {
+            SourceLanguage = pair.SourceLanguage, TranslationLanguage = pair.TargetLanguage
+        };
         IsEnriching = true;
         try
         {
-            string? reason = await TryEnrichOnlineAsync([card], card.SourceLanguage, card.TranslationLanguage,
-                "", CancellationToken.None);
-            if (reason != null) return reason;
-            SaveLibrary();
-            return UiLanguage.Get(card.HasLearningDetails ? "Card details updated" : "No additional details were returned");
+            if (!string.IsNullOrWhiteSpace(folder) && folder != "Earlier cards")
+            {
+                var membership = parent.ScanFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)
+                    ? related.ScanFolders : related.Categories;
+                if (!membership.Contains(folder, StringComparer.OrdinalIgnoreCase)) membership.Add(folder);
+            }
+            if (!Library.Contains(related)) Library.Add(related);
+            if (related.NeedsEnrichment) await CompleteCardsAsync([related], pair, "", CancellationToken.None);
+            return related;
         }
-        finally { IsEnriching = false; }
+        finally
+        {
+            SaveLibrary();
+            IsEnriching = false;
+        }
+    }
+
+    internal async Task<bool> CompleteSavedCardAsync(CardDraft card)
+    {
+        if (IsEnriching || !card.NeedsEnrichment) return false;
+        IsEnriching = true;
+        try
+        {
+            var pair = new LanguagePair(card.SourceLanguage, card.TranslationLanguage);
+            await CompleteCardsAsync([card], pair, "", CancellationToken.None);
+            return true;
+        }
+        finally
+        {
+            SaveLibrary();
+            IsEnriching = false;
+        }
+    }
+
+    private static async Task FillLocalCardDetailsAsync(CardDraft card, LanguagePair pair, string context,
+        ILocalTranslator? translator, CancellationToken token)
+    {
+        bool needsDefinition = string.IsNullOrWhiteSpace(card.Definition);
+        bool needsExamples = card.NeedsExamples;
+        if (translator is not ILocalCardDetailsProvider generator || (!needsDefinition && !needsExamples)) return;
+
+        LocalCardDetails? details;
+        try
+        {
+            details = await generator.GenerateDetailsAsync(new(pair, card.DisplayText,
+                card.CardType == CardType.Phrase, context, card.Definition, needsExamples), token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return;
+        }
+
+        token.ThrowIfCancellationRequested();
+        if (details == null) return;
+        if (needsDefinition && !string.IsNullOrWhiteSpace(details.Definition))
+        {
+            card.Definition = details.Definition.Trim();
+            card.DefinitionLanguage = pair.SourceLanguage;
+        }
+        if (!needsExamples || details.Examples == null) return;
+        card.DictionaryExamples = details.Examples.Where(example => !string.IsNullOrWhiteSpace(example?.Text))
+            .DistinctBy(example => example.Text!.Trim(), StringComparer.OrdinalIgnoreCase).Take(3)
+            .Select(example =>
+            {
+                string text = example.Text!.Trim();
+                string? translated = Clean(example.Translation);
+                return new DictionaryExample(text, translated, pair.SourceLanguage,
+                    translated == null ? null : pair.TargetLanguage,
+                    EnglishTranslation: pair.SourceLanguage == "en" ? text : pair.TargetLanguage == "en" ? translated : null,
+                    GeneratedLocally: true);
+            }).ToList();
+
+        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     private async Task<string?> TryEnrichOnlineAsync(CardDraft[] batch, string source, string target,
         string context, CancellationToken cancellationToken)
     {
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-            return UiLanguage.Get("No internet connection");
         try
         {
             AiSettings settings = ReadSettings();
             var providerName = SelectedProvider;
             var (provider, reason) = await GetProviderSettings(settings);
             if (provider == null) return reason;
+            if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+                return UiLanguage.Get("No internet connection");
 
             var prompt = CardProviderClient.CreatePrompt(context, batch, source, target);
             var client = new CardProviderClient(providerName, prompt, batch.Select(card => card.Id).ToArray(), status => ProviderStatus = status);
