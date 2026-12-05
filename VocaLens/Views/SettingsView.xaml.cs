@@ -16,15 +16,20 @@ public partial class SettingsView : ContentPage
         .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
     private bool ready;
     private bool managingPackage;
+    private readonly Dictionary<string, PageHeader.MenuItem> categoryItems = [];
+    private string? activeCategory;
 
     internal SettingsView(ScannerViewModel model) // Opens provider preferences
     {
         this.model = model;
         InitializeComponent();
         CheckUpdates.IsVisible = AppUpdates.Supported;
-        PageHeader.Attach(this, model);
+        PageHeader.Attach(this, model, showHeader: false);
         BindingContext = model;
-        InterfaceLanguage.ItemsSource = new[] { "English", "Deutsch", "فارسی", "Українська", "Türkçe" };
+        OnlineProviders.ItemsSource = model.Providers.ToArray();
+        OnlineProviders.SelectedIndex = Array.IndexOf(OnlineProviders.ItemsSource, model.SelectedProvider);
+        if (OperatingSystem.IsWindows()) SetUpDesktopMenu();
+        InterfaceLanguage.ItemsSource = UiLanguage.Codes.Select(code => LanguageRegistry.Default.Find(code)?.Name ?? code).ToArray();
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
         SetThemes();
         var pair = TranslationLanguages.Current;
@@ -33,6 +38,7 @@ public partial class SettingsView : ContentPage
         Source.SelectedIndex = Array.FindIndex(sourceLanguages, language => language.Code == pair.SourceLanguage);
         Target.SelectedIndex = Array.FindIndex(targetLanguages, language => language.Code == pair.TargetLanguage);
         ready = true;
+        ShowSection();
         UpdateScanChoice();
         UpdateDictionaryChoice();
         InitializeOfflineTranslation();
@@ -45,24 +51,97 @@ public partial class SettingsView : ContentPage
         await RefreshOfflineAsync();
     }
 
-    private async void ToggleSection(object? sender, EventArgs e)
+    private void SetUpDesktopMenu()
     {
-        if (sender is not Button { CommandParameter: View section }) return;
-        section.IsVisible = !section.IsVisible;
-        UpdateSectionTitles();
-        if (OperatingSystem.IsWindows() && section == OfflineControls && section.IsVisible)
-            await RefreshOfflineAsync();
+        activeCategory = "Appearance";
+        var menu = PageHeader.CreateMenu(desktop: true);
+        foreach (var (category, icon, key) in new[]
+        {
+            ("Appearance", "edit", "UiSettingsAppearance"),
+            ("Languages", "language", "UiSettingsLanguages"),
+            ("Translation", "text", "UiCardTranslation"),
+            ("Support", "settings", "UiSettingsSupport")
+        })
+        {
+            var item = PageHeader.CreateMenuItem(icon, key, desktop: true);
+            item.Target.Clicked += async (_, _) => await SelectCategoryAsync(category);
+            categoryItems.Add(category, item);
+            menu.RowDefinitions.Add(new RowDefinition(43));
+            menu.Add(item.View, 0, menu.RowDefinitions.Count - 1);
+        }
+        DesktopMenu.Content = menu;
+        CategoryList.IsVisible = false;
+        DesktopMenu.IsVisible = DesktopDivider.IsVisible = true;
+        SettingsWorkspace.RowDefinitions[0].Height = GridLength.Star;
+        SettingsWorkspace.RowDefinitions[1].Height = new GridLength(0);
+        SettingsWorkspace.ColumnDefinitions[0].Width = new GridLength(226);
+        SettingsWorkspace.ColumnDefinitions.Add(new ColumnDefinition(1));
+        SettingsWorkspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        Grid.SetColumn(DesktopDivider, 1);
+        Grid.SetColumn(SettingsScroll, 2);
+        Grid.SetRow(SettingsScroll, 0);
+    }
+
+    private async void OpenCategory(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: string category }) await SelectCategoryAsync(category);
+    }
+
+    private async Task SelectCategoryAsync(string category)
+    {
+        activeCategory = category;
+        ShowSection();
+        await SettingsScroll.ScrollToAsync(0, 0, false);
+    }
+
+    private void ReturnToCategories(object? sender, EventArgs e) => CloseMobileSection();
+
+    protected override bool OnBackButtonPressed() => CloseMobileSection() || base.OnBackButtonPressed();
+
+    private bool CloseMobileSection()
+    {
+        if (OperatingSystem.IsWindows() || activeCategory == null) return false;
+        activeCategory = null;
+        ShowSection();
+        return true;
+    }
+
+    private void ResizeWorkspace(object? sender, EventArgs e)
+    {
+        if (!ready || !OperatingSystem.IsWindows()) return;
+        bool expanded = SettingsWorkspace.Width >= 665;
+        SettingsWorkspace.ColumnDefinitions[0].Width = new GridLength(expanded ? 226 : 62);
+        foreach (var item in categoryItems.Values) item.Caption.IsVisible = expanded;
+    }
+
+    private void ShowSection()
+    {
+        AppearanceDetails.IsVisible = activeCategory == "Appearance";
+        LanguagesDetails.IsVisible = activeCategory == "Languages";
+        TranslationDetails.IsVisible = activeCategory == "Translation";
+        SupportDetails.IsVisible = activeCategory == "Support";
+        foreach (var (name, item) in categoryItems) item.Select(activeCategory == name);
+        SettingsScroll.IsVisible = activeCategory != null;
+        if (!OperatingSystem.IsWindows())
+        {
+            CategoryList.IsVisible = activeCategory == null;
+            MobileSectionHeader.IsVisible = activeCategory != null;
+            if (activeCategory is { } section)
+                MobileSectionTitle.SetDynamicResource(Label.TextProperty,
+                    section == "Translation" ? "UiCardTranslation" : $"UiSettings{section}");
+        }
+        if (AppearanceDetails.IsVisible && AppearanceCard.Content == null) LoadAppearancePreview();
     }
 
     private void UpdateSectionTitles()
     {
-        OfflineHeading.Text = SectionTitle(OfflineControls, "Offline models");
-        OcrHeading.Text = SectionTitle(OcrControls, "Scan language");
-        DictionaryHeading.Text = SectionTitle(DictionaryControls, "Offline dictionary");
+        AppearanceSummary.Text = $"{UiLanguage.Get(VocaTheme.Names[VocaTheme.Selection])} · {UiLanguage.Get(VocaTheme.CardNames[VocaTheme.CardSelection])}";
+        LanguagesSummary.Text = $"{InterfaceLanguage.SelectedItem} · {Source.SelectedItem} → {Target.SelectedItem}";
+        TranslationSummary.Text = model.SelectedProvider;
+        OfflineHeading.Text = UiLanguage.Get("Offline models");
+        OcrHeading.Text = UiLanguage.Get("Scan language");
+        DictionaryHeading.Text = UiLanguage.Get("Offline dictionary");
     }
-
-    private static string SectionTitle(View section, string title) =>
-        $"{(section.IsVisible ? "▾" : "▸")} {UiLanguage.Get(title)}";
 
     private async Task RefreshPackagesAsync()
     {
@@ -141,16 +220,65 @@ public partial class SettingsView : ContentPage
 
     private void SetThemes() // Shows the saved appearance
     {
-        Theme.ItemsSource = new[] { UiLanguage.Get("System"), UiLanguage.Get("Light"), UiLanguage.Get("Dark") };
-        Theme.SelectedIndex = Application.Current!.UserAppTheme switch { AppTheme.Light => 1, AppTheme.Dark => 2, _ => 0 };
+        Themes.ItemsSource = VocaTheme.Names.Select(UiLanguage.Get).ToArray();
+        Themes.SelectedIndex = VocaTheme.Selection;
+        InterfaceFont.ItemsSource = VocaTheme.FontNames.Select(UiLanguage.Get).ToArray();
+        InterfaceFont.SelectedIndex = VocaTheme.FontSelection;
+        CardColor.ItemsSource = VocaTheme.CardNames.Select(UiLanguage.Get).ToArray();
+        CardColor.SelectedIndex = VocaTheme.CardSelection;
     }
 
-    private void ChangeTheme(object? sender, EventArgs e) // Applies theme immediately
+    private void LoadAppearancePreview()
     {
-        if (!ready || Theme.SelectedIndex < 0) return;
-        var value = Theme.SelectedIndex switch { 1 => AppTheme.Light, 2 => AppTheme.Dark, _ => AppTheme.Unspecified };
-        Application.Current!.UserAppTheme = value;
-        Preferences.Default.Set("app.theme", (int)value);
+        CardDraft[] saved = model.Library
+            .Where(card => !string.IsNullOrWhiteSpace(card.Translation) && card.HasLearningDetails)
+            .OrderByDescending(card => (card.DictionaryExamples.Count > 0) || card.Examples.Count > 0)
+            .Take(3).ToArray();
+        if (saved.Length == 0)
+        {
+            saved =
+            [
+                new CardDraft(CardType.Word, "Haus", [])
+                {
+                    PartOfSpeech = "noun", Article = "das", Plural = "Häuser", Genitive = "Hauses",
+                    SourceLanguage = "de", TranslationLanguage = "fa", Translation = "خانه",
+                    Definition = "house, building", DefinitionLanguage = "en",
+                    DictionaryExamples = [new("In dem Haus haben wir mal gewohnt.", "We used to live in that house.", "de", "en")],
+                    DictionaryForms = [new("Hauses", (string[])["genitive"]), new("Häuser", (string[])["plural"])],
+                    GrammarTags = ["neuter", "strong"], DictionarySourceUrl = "https://en.wiktionary.org/wiki/Haus"
+                },
+                new CardDraft(CardType.Word, "geben", [])
+                {
+                    PartOfSpeech = "verb", SourceLanguage = "de", TranslationLanguage = "en", Translation = "to give",
+                    Definition = "to give (changing ownership)", DefinitionLanguage = "en",
+                    Praeteritum = "gab", PartizipII = "gegeben", AuxiliaryVerb = "haben",
+                    DictionaryForms = [new("gibt", (string[])["present", "singular", "third-person"]), new("gab", (string[])["past"])],
+                    DictionaryExamples = [new("Meine Frau hat mir eine neue Uhr gegeben.", "My wife gave me a new watch.", "de", "en")],
+                    DictionarySourceUrl = "https://en.wiktionary.org/wiki/geben"
+                }
+            ];
+        }
+        AppearanceCard.Content = CardsView.CreateAppearancePreview(this, model, saved);
+    }
+
+    private void ChangePalette(object? sender, EventArgs e)
+    {
+        if (!ready || Themes.SelectedIndex < 0) return;
+        VocaTheme.Select(Application.Current!, Themes.SelectedIndex);
+        UpdateSectionTitles();
+    }
+
+    private void ChangeInterfaceFont(object? sender, EventArgs e)
+    {
+        if (ready && InterfaceFont.SelectedIndex >= 0)
+            VocaTheme.SelectFont(Application.Current!, InterfaceFont.SelectedIndex);
+    }
+
+    private void ChangeCardColor(object? sender, EventArgs e)
+    {
+        if (!ready || CardColor.SelectedIndex < 0) return;
+        VocaTheme.SelectCard(Application.Current!, CardColor.SelectedIndex);
+        UpdateSectionTitles();
     }
 
     private void ChangeInterface(object? sender, EventArgs e) // Changes the interface language
@@ -183,6 +311,7 @@ public partial class SettingsView : ContentPage
 
     private async Task RefreshPairAsync()
     {
+        UpdateSectionTitles();
         UpdateDictionaryChoice();
         OfflineResult.Text = "";
         UpdateOfflineSuggestions();
@@ -283,7 +412,6 @@ public partial class SettingsView : ContentPage
 #else
         OcrHeading.IsVisible = language == null || !language.Package.Bundled || OcrPackages.Count > 0;
 #endif
-        if (!OcrHeading.IsVisible) OcrControls.IsVisible = false;
         bool installed = language != null && ScanLanguages.Available(language);
         Install.IsVisible = language != null && !installed;
         Install.Text = UiLanguage.Get("Download OCR package");
@@ -339,7 +467,9 @@ public partial class SettingsView : ContentPage
     private void ProviderChanged(object? sender, EventArgs e) // Clears key entry on provider change
     {
         if (!ready) return;
+        if (OnlineProviders.SelectedItem is { } provider) model.SelectedProvider = provider;
         Key.Text = KeyStatus.Text = string.Empty;
+        UpdateSectionTitles();
     }
 
     private async void SaveKey(object? sender, EventArgs e) // Stores a provider credential

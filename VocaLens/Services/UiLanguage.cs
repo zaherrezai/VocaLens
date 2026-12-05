@@ -1,11 +1,88 @@
+using System.Text.Json;
+
 namespace VocaLens.Services;
 
 internal static class UiLanguage
 {
-    internal static readonly string[] Codes = ["en", "de", "fa", "uk", "tr"];
+    private static readonly string[] AdditionalCodes = ["fr", "it", "es", "ro", "pl", "pt", "zh", "ar"];
+    internal static readonly string[] Codes = ["en", "de", "fa", "uk", "tr", .. AdditionalCodes];
+    private static readonly Dictionary<string, Lazy<Dictionary<string, string>>> Additional = AdditionalCodes.ToDictionary(
+        code => code, code => new Lazy<Dictionary<string, string>>(() => ReadTranslations(code)));
+
+    private static Dictionary<string, string> ReadTranslations(string code)
+    {
+        using var translations = typeof(UiLanguage).Assembly.GetManifestResourceStream($"VocaLens.Interface.{code}.json");
+        return translations == null ? [] : JsonSerializer.Deserialize<Dictionary<string, string>>(translations) ?? [];
+    }
     internal static string Current => Preferences.Default.Get("app.language", "en");
     private static readonly Dictionary<string, (string Key, string German, string Persian, string Ukrainian, string Turkish)> Strings = new()
     {
+        ["Unspecified"] = ("UiCardTypeUnspecified", "Nicht angegeben", "نامشخص", "Не вказано", "Belirtilmemiş"),
+        ["Proper noun"] = ("UiCardProperNoun", "Eigenname", "اسم خاص", "Власна назва", "Özel ad"),
+        ["Pronoun"] = ("UiCardPronoun", "Pronomen", "ضمیر", "Займенник", "Zamir"),
+        ["Adverb"] = ("UiCardAdverb", "Adverb", "قید", "Прислівник", "Zarf"),
+        ["Determiner"] = ("UiCardDeterminer", "Determinativ", "تعیین‌کننده", "Детермінатив", "Belirleyici"),
+        ["Preposition"] = ("UiCardPreposition", "Präposition", "حرف اضافه", "Прийменник", "Edat"),
+        ["Postposition"] = ("UiCardPostposition", "Postposition", "پس‌اضافه", "Післяйменник", "Son çekim edatı"),
+        ["Conjunction"] = ("UiCardConjunction", "Konjunktion", "حرف ربط", "Сполучник", "Bağlaç"),
+        ["Numeral"] = ("UiCardNumeral", "Numerale", "عدد", "Числівник", "Sayı"),
+        ["Interjection"] = ("UiCardInterjection", "Interjektion", "صوت", "Вигук", "Ünlem"),
+        ["Particle"] = ("UiCardParticle", "Partikel", "ادات", "Частка", "Parçacık"),
+        ["Participles"] = ("UiFormParticiples", "Partizipien", "صفت‌های فعلی", "Дієприкметники", "Ortaçlar"),
+        ["Infinitive and auxiliary"] = ("UiFormInfinitive", "Infinitiv und Hilfsverb", "مصدر و فعل کمکی", "Інфінітив і допоміжне дієслово", "Mastar ve yardımcı fiil"),
+        ["Imperative"] = ("UiFormImperative", "Imperativ", "امر", "Наказовий спосіб", "Emir kipi"),
+        ["Subjunctive"] = ("UiFormSubjunctive", "Konjunktiv", "وجه التزامی", "Умовний спосіб", "Dilek kipi"),
+        ["Present"] = ("UiFormPresent", "Präsens", "حال", "Теперішній час", "Şimdiki zaman"),
+        ["Past"] = ("UiFormPast", "Vergangenheit", "گذشته", "Минулий час", "Geçmiş zaman"),
+        ["Comparison"] = ("UiFormComparison", "Steigerung", "درجه‌های مقایسه", "Ступені порівняння", "Karşılaştırma"),
+        ["Singular"] = ("UiFormSingular", "Singular", "مفرد", "Однина", "Tekil"),
+        ["Other forms"] = ("UiFormOther", "Weitere Formen", "شکل‌های دیگر", "Інші форми", "Diğer biçimler"),
+        ["Incompatible forms"] = ("UiIncompatibleForms", "Unpassende Formen", "شکل‌های نامرتبط", "Несумісні форми", "Uyumsuz biçimler"),
+        ["Clear incompatible forms"] = ("UiClearIncompatibleForms", "Unpassende Formen leeren", "پاک کردن شکل‌های نامرتبط", "Очистити несумісні форми", "Uyumsuz biçimleri temizle"),
+        ["Clear the highlighted fields before saving."] = ("UiClearIncompatibleFields", "Leere die markierten Felder vor dem Speichern.", "قبل از ذخیره، فیلدهای علامت‌خورده را خالی کن.", "Очистіть позначені поля перед збереженням.", "Kaydetmeden önce işaretli alanları temizle."),
+        ["Previous page"] = ("UiFormPreviousPage", "Vorherige Seite", "صفحهٔ قبل", "Попередня сторінка", "Önceki sayfa"),
+        ["Next page"] = ("UiFormNextPage", "Nächste Seite", "صفحهٔ بعد", "Наступна сторінка", "Sonraki sayfa"),
+        ["Enter a number from 1 to 500."] = ("UiPracticeCountRange", "Gib eine Zahl zwischen 1 und 500 ein.", "عددی از ۱ تا ۵۰۰ وارد کن.", "Введіть число від 1 до 500.", "1 ile 500 arasında bir sayı gir."),
+        ["Appearance"] = ("UiSettingsAppearance", "Darstellung", "ظاهر", "Вигляд", "Görünüm"),
+        ["Languages"] = ("UiSettingsLanguages", "Sprachen", "زبان‌ها", "Мови", "Diller"),
+        ["Support"] = ("UiSettingsSupport", "Hilfe", "پشتیبانی", "Підтримка", "Destek"),
+        ["More actions"] = ("UiMoreActions", "Weitere Aktionen", "عملیات بیشتر", "Більше дій", "Diğer işlemler"),
+        ["Add words"] = ("UiAddWords", "Wörter hinzufügen", "افزودن واژه", "Додати слова", "Sözcük ekle"),
+        ["Camera"] = ("UiActionCamera", "Kamera", "دوربین", "Камера", "Kamera"),
+        ["Gallery"] = ("UiActionGallery", "Galerie", "گالری", "Галерея", "Galeri"),
+        ["Ocean"] = ("UiCardOcean", "Ozean", "اقیانوسی", "Океанічний", "Okyanus"),
+        ["Sand"] = ("UiCardSand", "Sand", "شنی", "Пісочний", "Kum"),
+        ["Mint"] = ("UiCardMint", "Minze", "نعنایی", "М’ятний", "Nane"),
+        ["Lavender"] = ("UiCardLavender", "Lavendel", "اسطوخودوسی", "Лавандовий", "Lavanta"),
+        ["Match theme"] = ("UiMatchCardTheme", "Wie Design", "مطابق تم", "Як у темі", "Temayla aynı"),
+        ["Serif"] = ("UiSerifFont", "Serifenschrift", "سریف", "Із зарубками", "Serif"),
+        ["Preview"] = ("UiThemePreview", "Vorschau", "پیش‌نمایش", "Попередній перегляд", "Önizleme"),
+        ["Card color"] = ("UiCardColor", "Kartenfarbe", "رنگ کارت", "Колір картки", "Kart rengi"),
+        ["Interface font"] = ("UiInterfaceFont", "Schriftart", "فونت رابط", "Шрифт інтерфейсу", "Arayüz yazı tipi"),
+        ["Paper"] = ("UiPaperTheme", "Papier", "کاغذی", "Папір", "Kâğıt"),
+        ["Midnight"] = ("UiMidnightTheme", "Mitternacht", "نیمه‌شب", "Опівніч", "Gece yarısı"),
+        ["Edit card"] = ("UiEditCard", "Karte bearbeiten", "ویرایش کارت", "Редагувати картку", "Kartı düzenle"),
+        ["Save"] = ("UiSaveCard", "Speichern", "ذخیره", "Зберегти", "Kaydet"),
+        ["Word or phrase"] = ("UiWordOrPhrase", "Wort oder Ausdruck", "واژه یا عبارت", "Слово або вираз", "Sözcük veya ifade"),
+        ["Translation"] = ("UiCardTranslation", "Übersetzung", "ترجمه", "Переклад", "Çeviri"),
+        ["Example"] = ("UiCardExample", "Beispiel", "مثال", "Приклад", "Örnek"),
+        ["Example translation"] = ("UiCardExampleTranslation", "Übersetzung des Beispiels", "ترجمهٔ مثال", "Переклад прикладу", "Örneğin çevirisi"),
+        ["Add example"] = ("UiAddCardExample", "Beispiel hinzufügen", "افزودن مثال", "Додати приклад", "Örnek ekle"),
+        ["Grammar and spelling"] = ("UiEditGrammarSpelling", "Grammatik und Schreibweise", "دستور و نوشتار", "Граматика й правопис", "Dil bilgisi ve yazım"),
+        ["Related words and usage"] = ("UiEditRelatedUsage", "Verwandte Wörter und Gebrauch", "واژه‌های مرتبط و کاربرد", "Споріднені слова й уживання", "İlgili sözcükler ve kullanım"),
+        ["Part of speech"] = ("UiEditPartOfSpeech", "Wortart", "نوع واژه", "Частина мови", "Sözcük türü"),
+        ["Article"] = ("UiEditArticle", "Artikel", "حرف تعریف", "Артикль", "Artikel"),
+        ["Plural"] = ("UiEditPlural", "Plural", "جمع", "Множина", "Çoğul"),
+        ["Genitive"] = ("UiEditGenitive", "Genitiv", "حالت اضافی", "Родовий відмінок", "İlgi hâli"),
+        ["Auxiliary"] = ("UiEditAuxiliary", "Hilfsverb", "فعل کمکی", "Допоміжне дієслово", "Yardımcı fiil"),
+        ["Level"] = ("UiEditLevel", "Niveau", "سطح", "Рівень", "Seviye"),
+        ["Pronunciation"] = ("UiEditPronunciation", "Aussprache", "تلفظ", "Вимова", "Telaffuz"),
+        ["Hyphenation"] = ("UiEditHyphenation", "Silbentrennung", "جداسازی هجا", "Поділ на склади", "Heceleme"),
+        ["Grammar notes"] = ("UiEditGrammarNotes", "Grammatikhinweise", "نکته‌های دستوری", "Граматичні примітки", "Dil bilgisi notları"),
+        ["Synonyms for this meaning"] = ("UiSenseSynonyms", "Synonyme für diese Bedeutung", "مترادف‌های این معنی", "Синоніми для цього значення", "Bu anlamın eş anlamlıları"),
+        ["Antonyms for this meaning"] = ("UiSenseAntonyms", "Antonyme für diese Bedeutung", "متضادهای این معنی", "Антоніми для цього значення", "Bu anlamın zıt anlamlıları"),
+        ["Could not save cards on this device."] = ("UiSaveCardFailed", "Die Karten konnten auf diesem Gerät nicht gespeichert werden.", "ذخیرهٔ کارت‌ها روی این دستگاه انجام نشد.", "Не вдалося зберегти картки на цьому пристрої.", "Kartlar bu cihaza kaydedilemedi."),
+        ["Enter the example text before adding its translation."] = ("UiExampleTextRequired", "Gib zuerst den Text des Beispiels ein.", "اول متن مثال رو وارد کن.", "Спочатку введіть текст прикладу.", "Önce örnek metnini girin."),
         ["Check for updates"] = ("UiCheckUpdates", "Nach Updates suchen", "بررسی به‌روزرسانی", "Перевірити оновлення", "Güncellemeleri denetle"),
         ["You have the latest version."] = ("UiUpdateCurrent", "Die neueste Version ist installiert.", "آخرین نسخه را دارید.", "У вас найновіша версія.", "En son sürümü kullanıyorsunuz."),
         ["Update available"] = ("UiUpdateAvailable", "Update verfügbar", "به‌روزرسانی موجود است", "Доступне оновлення", "Güncelleme mevcut"),
@@ -157,6 +234,10 @@ internal static class UiLanguage
         ["Preparing language…"] = ("UiPreparinglanguageAction", "Sprache wird vorbereitet…", "در حال آماده‌سازی زبان…", "Підготовка мови…", "Dil hazırlanıyor…"),
         ["Ready offline"] = ("UiReadyoffline", "Offline verfügbar", "آمادهٔ استفادهٔ آفلاین", "Доступно офлайн", "Çevrimdışı kullanıma hazır"),
         ["Language download failed. Try again."] = ("UiLanguagedownloadfailedtryagain", "Download fehlgeschlagen. Erneut versuchen.", "دانلود ناموفق بود؛ دوباره تلاش کن.", "Не вдалося завантажити мову. Спробуйте ще раз.", "Dil indirilemedi. Tekrar deneyin."),
+        ["Add selection"] = ("UiAddSelection", "Auswahl hinzufügen", "افزودن انتخاب", "Додати вибране", "Seçimi ekle"),
+        ["Create cards"] = ("UiCreateCards", "Karten erstellen", "ساخت کارت‌ها", "Створити картки", "Kart oluştur"),
+        ["Nothing selected"] = ("UiNothingSelected", "Noch nichts ausgewählt", "هنوز چیزی انتخاب نشده", "Ще нічого не вибрано", "Henüz seçim yok"),
+        ["Last reviewed by day"] = ("UiLastReviewedByDay", "Zuletzt geübt nach Tag", "آخرین مرور به تفکیک روز", "Останній перегляд за днями", "Güne göre son tekrar"),
         ["Cards in library"] = ("UiCardsinlibrary", "Karten in der Sammlung", "کارت‌های کتابخانه", "Карток у бібліотеці", "Kitaplıktaki kartlar"),
         ["Cards practiced"] = ("UiCardspracticed", "Geübte Karten", "کارت‌های تمرین‌شده", "Опрацьовано карток", "Çalışılan kartlar"),
         ["Cards practiced today"] = ("UiCardspracticedtoday", "Heute geübte Karten", "کارت‌های تمرین‌شدهٔ امروز", "Опрацьовано сьогодні", "Bugün çalışılan kartlar"),
@@ -257,12 +338,16 @@ internal static class UiLanguage
     internal static string Get(string text) // Translates an interface label
     {
         if (!Strings.TryGetValue(text, out var value)) return text;
-        return Current switch { "uk" => value.Ukrainian, "tr" => value.Turkish, "fa" => value.Persian, "de" => value.German, _ => text };
+        string language = Current;
+        if (Additional.TryGetValue(language, out var translations) &&
+            translations.Value.TryGetValue(value.Key, out string? translated)) return translated;
+        return language switch { "uk" => value.Ukrainian, "tr" => value.Turkish, "fa" => value.Persian, "de" => value.German, _ => text };
     }
 
     internal static void Apply(Application app) // Updates visible resource bindings
     {
         foreach (var pair in Strings) app.Resources[pair.Value.Key] = Get(pair.Key);
-        app.Resources["UiFlow"] = Current == "fa" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        app.Resources["UiFlow"] = LanguageRegistry.Default.Find(Current)?.RightToLeft == true
+            ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
     }
 }

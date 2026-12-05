@@ -1,47 +1,55 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
- x:Class="VocaLens.Views.CardsView" Title="{DynamicResource UiCards}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+ x:Class="VocaLens.Views.CardsView" Title="{DynamicResource UiCards}" BackgroundColor="{DynamicResource ThemeCanvas}">
  <ContentPage.Resources><Style TargetType="Button">
-  <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#302A42}"/>
-  <Setter Property="TextColor" Value="{AppThemeBinding Light=#5532AC, Dark=White}"/>
-  <Setter Property="BorderColor" Value="#CFC2EB"/><Setter Property="BorderWidth" Value="1"/>
-  <Setter Property="CornerRadius" Value="15"/><Setter Property="MinimumHeightRequest" Value="36"/>
+  <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/>
+  <Setter Property="TextColor" Value="{DynamicResource ThemeAccent}"/>
+  <Setter Property="BorderColor" Value="{DynamicResource ThemeBorder}"/><Setter Property="BorderWidth" Value="1"/>
+  <Setter Property="CornerRadius" Value="7"/><Setter Property="MinimumHeightRequest" Value="36"/>
   <Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="14"/>
  </Style></ContentPage.Resources>
- <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="8" MaximumWidthRequest="560" MaximumHeightRequest="760" VerticalOptions="Fill" HorizontalOptions="Fill">
-  <VerticalStackLayout Spacing="4">
-
-   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-    <Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/>
-    <Button x:Name="Priority" Grid.Column="1" Text="☆" Clicked="TogglePriority" SemanticProperties.Description="{DynamicResource UiPriorityReview}"/>
-    <Button x:Name="Heart" Grid.Column="2" Text="&#9825;" Clicked="Favorite" SemanticProperties.Description="Toggle favorite"/>
-   </Grid>
-   <Button x:Name="VariantLanguage" IsVisible="False" Clicked="ChangeVariantLanguage"
-           HorizontalOptions="Start" SemanticProperties.Description="{DynamicResource UiOfflineTarget}"/>
-
-  </VerticalStackLayout>
-  <Border Grid.Row="1" Padding="20" Stroke="#9469F5" StrokeThickness="2" StrokeShape="RoundRectangle 24" BackgroundColor="{AppThemeBinding Light=#FFFEFF, Dark=#262135}">
-   <Grid><Label x:Name="Empty" Text="{DynamicResource UiNomatchingcards}" HorizontalOptions="Center" VerticalOptions="Center"/>
+ <Grid Padding="{OnPlatform WinUI='24,8,24,16', Default='12,6,12,10'}" RowDefinitions="Auto,*" RowSpacing="8" MaximumWidthRequest="{OnPlatform WinUI=652, Default=540}" VerticalOptions="Fill" HorizontalOptions="Fill">
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+   <Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/>
+   <Button x:Name="VariantLanguage" Grid.Column="1" IsVisible="False" Clicked="ChangeVariantLanguage"
+           SemanticProperties.Description="{DynamicResource UiOfflineTarget}"/>
+  </Grid>
+  <Border Grid.Row="1" Padding="0" Stroke="{DynamicResource ThemeCardLine}" StrokeThickness="1"
+          StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeCard}">
+   <Grid RowDefinitions="Auto,*" RowSpacing="4">
+    <Grid x:Name="CardActions" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" Padding="9,0">
+     <views:DifficultyBar x:Name="Difficulty" HorizontalOptions="Start" RatingRequested="ChangeDifficulty"/>
+     <ImageButton x:Name="Edit" Grid.Column="1" Source="{DynamicResource V9Icon_edit}" Style="{StaticResource ToolbarIconButton}"
+                  Clicked="EditCard" SemanticProperties.Description="{DynamicResource UiEditCard}" ToolTipProperties.Text="{DynamicResource UiEditCard}"/>
+     <ImageButton x:Name="Priority" Grid.Column="2" Source="{DynamicResource V9Icon_star}" Style="{StaticResource ToolbarIconButton}"
+                  Clicked="TogglePriority" SemanticProperties.Description="{DynamicResource UiPriorityReview}" ToolTipProperties.Text="{DynamicResource UiPriorityReview}"/>
+     <ImageButton x:Name="Heart" Grid.Column="3" Source="{DynamicResource V9Icon_heart}" Style="{StaticResource ToolbarIconButton}"
+                  Clicked="Favorite" SemanticProperties.Description="Toggle favorite" ToolTipProperties.Text="Toggle favorite"/>
+    </Grid>
+    <views:CardSurface x:Name="Surface" Grid.Row="1" BackgroundColor="Transparent">
+     <Label x:Name="Empty" Text="{DynamicResource UiNomatchingcards}" HorizontalOptions="Center" VerticalOptions="Center"/>
     <ScrollView x:Name="Front" VerticalScrollBarVisibility="Never">
-     <VerticalStackLayout VerticalOptions="Center" Padding="8,32" Spacing="18">
-      <Label x:Name="FrontTitle" FontSize="42" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
-      <Label x:Name="Sound" Text="{Binding Pronunciation}" FontSize="17" HorizontalTextAlignment="Center"/>
-      <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#ECE4FF" StrokeShape="RoundRectangle 16"><Label x:Name="Kind" TextColor="#5629A5"/></Border>
-      <ImageButton Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding Source={x:Reference FrontTitle}, Path=Text}" SemanticProperties.Description="Listen to pronunciation"/>
+     <VerticalStackLayout VerticalOptions="Center" Padding="24,28" Spacing="18">
+      <Label x:Name="SourceLanguageLabel" FontSize="12" FontAttributes="Bold" HorizontalTextAlignment="Center"
+             TextColor="{DynamicResource ThemeCardMuted}"/>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" HorizontalOptions="Center">
+       <Label x:Name="FrontArticle" VerticalOptions="Center" FontSize="27" TextColor="{DynamicResource ThemeCardAccent}"/>
+       <Label x:Name="FrontTitle" Grid.Column="1" FontSize="36" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+       <ImageButton Grid.Column="2" Source="{DynamicResource V9Icon_volume}" Style="{StaticResource ToolbarIconButton}"
+                    Clicked="Speak" CommandParameter="{Binding Source={x:Reference FrontTitle}, Path=Text}"
+                    SemanticProperties.Description="Listen to pronunciation"/>
+      </Grid>
+      <Label x:Name="Sound"  FontSize="17" HorizontalTextAlignment="Center"/>
+      <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="{DynamicResource ThemeSoft}" StrokeShape="RoundRectangle 7"><Label x:Name="Kind" TextColor="{DynamicResource ThemeOnSoft}"/></Border>
      </VerticalStackLayout>
     </ScrollView>
-    <Path x:Name="Ribbon" Data="M0,0 L20,0 L20,34 L10,27 L0,34 Z" WidthRequest="20" HeightRequest="34" Fill="#7941DC" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"/>
-    <ScrollView x:Name="Back"><VerticalStackLayout Padding="4,8" Spacing="12">
-     <Grid ColumnDefinitions="*,Auto"><Label x:Name="BackTitle" FontSize="28" FontAttributes="Bold" VerticalOptions="Center"/><ImageButton Grid.Column="1" Source="speaker.png" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" BackgroundColor="#EFE7FF" HorizontalOptions="Center" Clicked="Speak" CommandParameter="{Binding Source={x:Reference BackTitle}, Path=Text}" SemanticProperties.Description="Listen to pronunciation"/></Grid>
-     <Label x:Name="DetailKind" FontSize="14"/>
-     <Label x:Name="Meaning" HorizontalTextAlignment="Start"/>
-     <VerticalStackLayout x:Name="Details" Spacing="10"/>
-    </VerticalStackLayout></ScrollView>
+    <ScrollView x:Name="Back">
+     <Grid x:Name="BackLayout" Padding="16,10,16,20" RowDefinitions="Auto,*" ColumnDefinitions="*" RowSpacing="14" ColumnSpacing="28">
+      <views:LexicalCardHeader x:Name="LexicalHeader"/>
+      <VerticalStackLayout x:Name="Details" Grid.Row="1" Spacing="10"/>
+     </Grid>
+    </ScrollView>
+    </views:CardSurface>
    </Grid>
   </Border>
-  <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto" HorizontalOptions="Center" ColumnSpacing="12">
-   <Button x:Name="Prev" Text="‹" Clicked="Previous" SemanticProperties.Description="Previous card"/>
-   <Button x:Name="Flip" Grid.Column="1" Text="{DynamicResource UiFlipcard}" Clicked="Turn"/>
-   <Button x:Name="Next" Grid.Column="2" Text="›" Clicked="Forward" SemanticProperties.Description="Next card"/>
-  </Grid>
  </Grid>
 </ContentPage>

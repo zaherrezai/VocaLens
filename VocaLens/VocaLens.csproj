@@ -34,8 +34,8 @@
 		<ApplicationId>com.companyname.vocalens</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0.12</ApplicationDisplayVersion>
-		<ApplicationVersion>13</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0.13</ApplicationDisplayVersion>
+		<ApplicationVersion>14</ApplicationVersion>
 		<PackageVersion>$(ApplicationDisplayVersion)</PackageVersion>
 		<VocaLensFeedbackEmail Condition="'$(VocaLensFeedbackEmail)' == ''">vocalens.support@gmail.com</VocaLensFeedbackEmail>
 
@@ -71,6 +71,7 @@
 		
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
+		<EmbeddedResource Include="Resources\Interface\*.json" LogicalName="VocaLens.Interface.%(Filename).json" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />

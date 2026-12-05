@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace VocaLens
 {
@@ -8,7 +8,7 @@ namespace VocaLens
         {
             InitializeComponent();
             _ = Services.AppDiagnostics.RecordAsync(Services.DiagnosticEvent.AppStarted);
-            UserAppTheme = (AppTheme)Preferences.Default.Get("app.theme", (int)AppTheme.Unspecified);
+            Services.VocaTheme.Initialize(this);
             Services.UiLanguage.Apply(this);
         }
 
@@ -16,6 +16,8 @@ namespace VocaLens
         {
             var window = new Window(new AppShell());
 #if WINDOWS
+            window.Title = "VocaLens";
+            window.TitleBar = CreateWindowsTitleBar();
             window.Activated += SetWindowsIcon;
 #endif
 #if WINDOWS && !DEBUG
@@ -24,6 +26,39 @@ namespace VocaLens
             return window;
         }
 #if WINDOWS
+        private TitleBar CreateWindowsTitleBar()
+        {
+            var logo = new Grid { WidthRequest = 36, HeightRequest = 36, VerticalOptions = LayoutOptions.Center };
+            var clipped = new Grid();
+            if (Resources.TryGetValue("LogoSilhouette", out var shape) &&
+                shape is Microsoft.Maui.Controls.Shapes.Geometry geometry)
+                clipped.Clip = geometry;
+            clipped.Add(new Image { Source = "vocalens_logo.png", Aspect = Aspect.AspectFill, Scale = 1.60, TranslationY = 0.5 });
+            logo.Add(clipped);
+            logo.Add(new Image { Source = "vocalens_logo_outline.png", Aspect = Aspect.AspectFit });
+
+            var brand = new Label
+            {
+                Text = "VocaLens", FontFamily = "VocaDisplay", FontSize = 23,
+                VerticalOptions = LayoutOptions.Center
+            };
+            brand.SetDynamicResource(Label.TextColorProperty, "ThemeText");
+            var leading = new HorizontalStackLayout
+            {
+                Padding = new Thickness(14, 0, 6, 0), Spacing = 9, VerticalOptions = LayoutOptions.Center
+            };
+            leading.Add(logo);
+            leading.Add(brand);
+            var titleBar = new TitleBar
+            {
+                LeadingContent = leading, MinimumHeightRequest = 50,
+                FlowDirection = FlowDirection.LeftToRight
+            };
+            titleBar.SetDynamicResource(VisualElement.BackgroundColorProperty, "ThemeSurface");
+            titleBar.SetDynamicResource(TitleBar.ForegroundColorProperty, "ThemeText");
+            return titleBar;
+        }
+
         private static void SetWindowsIcon(object? sender, EventArgs e)
         {
             if (sender is not Window window || window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWindow)

@@ -4,14 +4,22 @@ namespace VocaLens.Views;
 
 internal static class PageHeader
 {
-    internal static void Attach(ContentPage page, ScannerViewModel model)
+    internal static void Attach(ContentPage page, ScannerViewModel model, bool showBack = true, bool showHeader = true)
     {
         Shell.SetNavBarIsVisible(page, false);
+        Shell.SetBackButtonBehavior(page, new BackButtonBehavior { IsVisible = false });
         page.SetDynamicResource(VisualElement.FlowDirectionProperty, "UiFlow");
         var content = page.Content;
         page.Content = null;
-        var back = new ImageButton { Source = "nav_back.png", WidthRequest = 44, HeightRequest = 44,
-            Padding = 13, BackgroundColor = Colors.Transparent };
+        if (!showHeader)
+        {
+            page.Content = WithNavigation(page, content, model);
+            return;
+        }
+
+        var back = new ImageButton { WidthRequest = 44, HeightRequest = 44,
+            Padding = 13, BackgroundColor = Colors.Transparent, IsVisible = showBack };
+        back.SetDynamicResource(ImageButton.SourceProperty, "V9Icon_back");
         SemanticProperties.SetDescription(back, "Back");
         ToolTipProperties.SetText(back, "Back");
         back.Clicked += async (_, _) =>
@@ -20,44 +28,70 @@ internal static class PageHeader
             try { if (page.Navigation.NavigationStack.Count > 1) await page.Navigation.PopAsync(); }
             finally { back.IsEnabled = true; }
         };
-        var title = new Label { FontSize = 18, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.TailTruncation };
+        var title = new Label { FontSize = 24, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.TailTruncation };
+        title.SetDynamicResource(Label.FontFamilyProperty, "ThemeDisplayFont");
         title.SetBinding(Label.TextProperty, new Binding(nameof(Page.Title), source: page));
-        var header = new Grid { Padding = new Thickness(8,0), ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+        var header = new Grid { Padding = OperatingSystem.IsWindows() ? new Thickness(20, 4) : new Thickness(8, 0), ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
         header.Add(back);
         header.Add(title, 1);
-        var grid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
-        grid.Add(header);
-        grid.Add(content, 0, 1);
-        grid.Add(CreateBottomMenu(page, model), 0, 2);
-        page.Content = grid;
+        var body = new Grid
+        {
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }
+        };
+        body.Add(header);
+        body.Add(content, 0, 1);
+        page.Content = WithNavigation(page, body, model);
     }
 
-    internal static View CreateBottomMenu(ContentPage page, ScannerViewModel model)
+    internal static Grid WithNavigation(ContentPage page, View content, ScannerViewModel model)
     {
-        var menu = new Grid { ColumnSpacing = 4, Padding = new Thickness(8, 4, 8, 14), MaximumWidthRequest = 560 };
+        bool desktop = OperatingSystem.IsWindows();
+        var menu = CreateMenu(desktop);
+        var layout = new Grid();
+        if (desktop)
+        {
+            layout.RowDefinitions.Add(new RowDefinition(1));
+            layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            layout.ColumnDefinitions.Add(new ColumnDefinition(212));
+            layout.ColumnDefinitions.Add(new ColumnDefinition(1));
+            layout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var divider = new BoxView { WidthRequest = 1 };
+            divider.SetDynamicResource(BoxView.ColorProperty, "ThemeBorder");
+            var topLine = new BoxView();
+            topLine.SetDynamicResource(BoxView.ColorProperty, "ThemeBorder");
+            Grid.SetColumnSpan(topLine, 3);
+            layout.Add(topLine);
+            layout.Add(menu, 0, 1);
+            layout.Add(divider, 1, 1);
+            layout.Add(content, 2, 1);
+        }
+        else
+        {
+            layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            layout.Add(content);
+            layout.Add(menu, 0, 1);
+        }
+
         string[] labels = ["Home", "Cards", "Progress", "Settings"];
         int current = page switch { ScannerView => 0, ProgressView => 2, SettingsView => 3, _ => 1 };
+        var captions = new List<Label>(labels.Length);
         bool navigating = false;
-        for (int index = 0; index < labels.Length; index++)
+        for (int i = 0; i < labels.Length; i++)
         {
-            int destination = index;
-            menu.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            var button = new Button
-            {
-                ImageSource = $"nav_{labels[index].ToLowerInvariant()}.png",
-                ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 3),
-                FontSize = 11,
-                MinimumHeightRequest = 48,
-                Padding = new Thickness(4, 5),
-                CornerRadius = 12,
-                BorderWidth = 0
-            };
-            button.SetDynamicResource(Button.TextProperty, $"Ui{labels[index]}");
-            button.SetAppThemeColor(Button.BackgroundColorProperty, index == current ? Color.FromArgb("#E8DFFF") : Colors.Transparent,
-                index == current ? Color.FromArgb("#493573") : Colors.Transparent);
-            button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#5532AC"), Colors.White);
-            if (index == current) SemanticProperties.SetHint(button, "Current section");
-            button.Clicked += async (_, _) =>
+            int destination = i;
+            bool selected = i == current;
+            string key = $"Ui{labels[i]}";
+            string iconName = labels[i].ToLowerInvariant();
+            if (desktop) menu.RowDefinitions.Add(new RowDefinition(43));
+            else menu.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+            var item = CreateMenuItem(iconName, key, desktop);
+            item.Select(selected);
+            captions.Add(item.Caption);
+            menu.Add(item.View, desktop ? 0 : i, desktop ? i : 0);
+
+            item.Target.Clicked += async (_, _) =>
             {
                 if (navigating || destination == 0 && page is ScannerView ||
                     destination == 1 && page is LibraryView { IsLibraryRoot: true } ||
@@ -82,8 +116,93 @@ internal static class PageHeader
                 }
                 finally { navigating = false; }
             };
-            menu.Add(button, index);
         }
+
+        if (desktop)
+        {
+            layout.SizeChanged += (_, _) =>
+            {
+                bool expanded = layout.Width >= 860;
+                layout.ColumnDefinitions[0].Width = expanded ? 212 : 62;
+                foreach (var caption in captions) caption.IsVisible = expanded;
+            };
+        }
+        return layout;
+    }
+
+    internal static Grid CreateMenu(bool desktop)
+    {
+        var menu = new Grid
+        {
+            RowSpacing = 3,
+            ColumnSpacing = 4,
+            Padding = desktop ? new Thickness(7, 12) : new Thickness(8, 4, 8, 10),
+            VerticalOptions = desktop ? LayoutOptions.Fill : LayoutOptions.End
+        };
+        menu.SetDynamicResource(VisualElement.BackgroundColorProperty, "ThemeSurface");
         return menu;
+    }
+
+    internal static MenuItem CreateMenuItem(string iconName, string key, bool desktop)
+    {
+        var target = new Button
+        {
+            BorderWidth = 0, CornerRadius = 6, Padding = 0, MinimumHeightRequest = 42, MinimumWidthRequest = 0
+        };
+        target.SetDynamicResource(SemanticProperties.DescriptionProperty, key);
+        target.SetDynamicResource(ToolTipProperties.TextProperty, key);
+        target.BackgroundColor = Colors.Transparent;
+        var state = new VisualStateGroup { Name = "CommonStates" };
+        state.States.Add(new VisualState { Name = "Normal" });
+        state.States.Add(new VisualState { Name = "PointerOver", Setters =
+        {
+            new Setter { Property = VisualElement.BackgroundColorProperty,
+                Value = new Microsoft.Maui.Controls.Internals.DynamicResource("ThemeNavigationHover") }
+        } });
+        state.States.Add(new VisualState { Name = "Pressed", Setters =
+        {
+            new Setter { Property = VisualElement.BackgroundColorProperty,
+                Value = new Microsoft.Maui.Controls.Internals.DynamicResource("ThemeNavigationPressed") }
+        } });
+        VisualStateManager.SetVisualStateGroups(target, new VisualStateGroupList { state });
+
+        var image = new Image { WidthRequest = 21, HeightRequest = 21, VerticalOptions = LayoutOptions.Center };
+        image.SetDynamicResource(Image.SourceProperty, $"V9Icon_{iconName}");
+        var caption = new Label
+        {
+            FontSize = desktop ? 13 : 11, LineBreakMode = LineBreakMode.TailTruncation,
+            VerticalOptions = LayoutOptions.Center, HorizontalOptions = desktop ? LayoutOptions.Start : LayoutOptions.Center
+        };
+        caption.SetDynamicResource(Label.TextProperty, key);
+        Layout itemContent = desktop
+            ? new HorizontalStackLayout { Spacing = 9, Padding = new Thickness(13, 0), VerticalOptions = LayoutOptions.Center }
+            : new VerticalStackLayout { Spacing = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        itemContent.InputTransparent = true;
+        itemContent.Add(image);
+        itemContent.Add(caption);
+        var row = new Grid { MinimumHeightRequest = desktop ? 43 : 48 };
+        var fill = new BoxView { CornerRadius = 6, BackgroundColor = Colors.Transparent, InputTransparent = true };
+        fill.SetDynamicResource(BoxView.ColorProperty, "ThemeSoft");
+        row.Add(fill);
+        row.Add(itemContent);
+        var indicator = new BoxView
+        {
+            WidthRequest = 3, HeightRequest = 17, CornerRadius = 1, BackgroundColor = Colors.Transparent,
+            HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Center, InputTransparent = true
+        };
+        indicator.SetDynamicResource(BoxView.ColorProperty, "ThemeAccent");
+        if (desktop) row.Add(indicator);
+        row.Add(target);
+        return new MenuItem(row, target, caption, fill, indicator);
+    }
+
+    internal sealed record MenuItem(Grid View, Button Target, Label Caption, BoxView Fill, BoxView Indicator)
+    {
+        internal void Select(bool selected)
+        {
+            Fill.IsVisible = Indicator.IsVisible = selected;
+            Caption.SetDynamicResource(Label.TextColorProperty, selected ? "ThemeOnSoft" : "ThemeText");
+            SemanticProperties.SetHint(Target, selected ? "Current section" : null);
+        }
     }
 }

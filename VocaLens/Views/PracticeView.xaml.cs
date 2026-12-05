@@ -10,6 +10,26 @@ public partial class PracticeView : ContentPage
     private List<CardDraft> cards = [];
     private readonly string? destination;
     private bool ready;
+    private bool widePractice;
+
+    private void ResizePractice(object? sender, EventArgs e)
+    {
+        if (PracticeRatings == null || PracticeSecondary == null) return;
+        bool wide = OperatingSystem.IsWindows() && PracticeLayout.Width >= 805;
+        if (wide == widePractice) return;
+        widePractice = wide;
+        if (wide) PracticeLayout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        var oldPanel = wide ? PracticePrimary : PracticeSecondary;
+        var newPanel = wide ? PracticeSecondary : PracticePrimary;
+        foreach (var panel in new[] { PracticeTypes, PracticeRatings })
+        {
+            oldPanel.Remove(panel);
+            newPanel.Add(panel);
+        }
+        PracticeSecondary.IsVisible = wide;
+        if (!wide) PracticeLayout.ColumnDefinitions.RemoveAt(1);
+    }
+    private bool syncingCount;
     private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> include = [];
     private readonly HashSet<string> exclude = [];
@@ -123,19 +143,51 @@ public partial class PracticeView : ContentPage
                 && (!Favorites.IsChecked || card.IsFavorite) && (include.Count == 0 || include.Any(labels.Contains)) && !exclude.Any(labels.Contains);
         }).GroupBy(CardIdentity.Variant).Select(CardIdentity.Best).ToList();
         int matching = cards.Count;
+        bool validCount = destination != null || ReadCount(CountInput.Text) != null;
+        CountHint.IsVisible = !validCount;
         if (destination == null) cards = cards.Take((int)Count.Value).ToList();
         Reason.Text = source.Count == 0 ? UiLanguage.Get("This folder has no cards yet.") :
             cards.Count == 0 ? UiLanguage.Get("No cards match these filters. Reset to practice this folder.") : string.Format(UiLanguage.Get("{0} unique cards in scope · {1} match"), inFolders.Select(CardIdentity.Variant).Distinct().Count(), matching);
         Reason.IsVisible = true;
-        Start.IsEnabled = cards.Count > 0;
+        Start.IsEnabled = validCount && cards.Count > 0;
         Start.Text = destination == null ? $"{UiLanguage.Get("Start practice")} ({cards.Count})" : $"{UiLanguage.Get("Choose words")} ({cards.Count})";
+    }
+
+    private static int? ReadCount(string? text)
+    {
+        int value = 0;
+        foreach (char digit in text?.Trim() ?? "")
+        {
+            if (!char.IsDigit(digit)) return null;
+            value = value * 10 + (int)char.GetNumericValue(digit);
+            if (value > 500) return null;
+        }
+        return value > 0 ? value : null;
+    }
+
+    private void TypedCount(object? sender, TextChangedEventArgs e)
+    {
+        if (!ready || syncingCount) return;
+        syncingCount = true;
+        if (ReadCount(e.NewTextValue) is { } count) Count.Value = count;
+        syncingCount = false;
+        Refresh();
+    }
+
+    private void StepCount(object? sender, ValueChangedEventArgs e)
+    {
+        if (!ready || syncingCount) return;
+        syncingCount = true;
+        CountInput.Text = ((int)e.NewValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        syncingCount = false;
+        Refresh();
     }
 
     private void FilterChanged(object? sender, EventArgs e) => Refresh(); // Updates matching count
 
     private async void Begin(object? sender, EventArgs e) // Starts the selected session
     {
-        if (cards.Count == 0) return;
+        if (!Start.IsEnabled) return;
         if (destination == null) await Navigation.PushAsync(new CardsView(model, cards, practice: true));
         else await Navigation.PushAsync(new FolderSelectionView(model, destination, cards, this));
     }

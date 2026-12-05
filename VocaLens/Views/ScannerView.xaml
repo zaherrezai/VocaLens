@@ -1,36 +1,31 @@
 <ContentPage x:Class="VocaLens.Views.ScannerView"
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:views="clr-namespace:VocaLens.Views"
              x:Name="ScannerPage"
-             Shell.NavBarIsVisible="False" Title="VocaLens" FlowDirection="{DynamicResource UiFlow}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
+             Shell.NavBarIsVisible="False" Title="VocaLens" FlowDirection="{DynamicResource UiFlow}" BackgroundColor="{DynamicResource ThemeCanvas}">
     <ContentPage.Resources>
         <Style TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#312946}"/>
-            <Setter Property="TextColor" Value="{AppThemeBinding Light=#37246F, Dark=#F3EDFF}"/>
-            <Setter Property="BorderColor" Value="#C9BEE7"/>
+            <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/>
+            <Setter Property="TextColor" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="BorderColor" Value="{DynamicResource ThemeBorder}"/>
             <Setter Property="BorderWidth" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="CornerRadius" Value="7"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinimumHeightRequest" Value="44"/>
             <Setter Property="Padding" Value="14,7"/>
         </Style>
-        <Style TargetType="ImageButton">
-            <Setter Property="WidthRequest" Value="40"/><Setter Property="HeightRequest" Value="38"/>
-            <Setter Property="Padding" Value="9"/><Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#EEE7FC}"/>
-            <Setter Property="BorderColor" Value="{AppThemeBinding Light=#DED5F1, Dark=#8976AC}"/><Setter Property="BorderWidth" Value="1"/>
-        </Style>
+        <Style TargetType="ImageButton" BasedOn="{StaticResource ToolbarIconButton}"/>
         <Style x:Key="ScannerToolbarText" TargetType="Button">
             <Setter Property="HeightRequest" Value="38"/>
             <Setter Property="MinimumHeightRequest" Value="38"/>
             <Setter Property="MinimumWidthRequest" Value="40"/>
             <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="7"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontAttributes" Value="Bold"/>
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#EEE7FC}"/>
-            <Setter Property="TextColor" Value="#4C2B83"/>
-            <Setter Property="BorderColor" Value="{AppThemeBinding Light=#DED5F1, Dark=#8976AC}"/>
+            <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
+            <Setter Property="TextColor" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="BorderColor" Value="{DynamicResource ThemeBorder}"/>
             <Setter Property="BorderWidth" Value="1"/>
         </Style>
         <Style x:Key="ScanImageControl" TargetType="Button" BasedOn="{StaticResource ScannerToolbarText}">
@@ -42,26 +37,32 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
     </ContentPage.Resources>
-    <Grid x:Name="FrameGrid" Padding="10" ColumnDefinitions="0,*" RowDefinitions="*,Auto" SizeChanged="ResizeWorkspace">
-      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+    <Grid x:Name="FrameGrid" Padding="10" SizeChanged="ResizeWorkspace">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" MaximumWidthRequest="1380" HorizontalOptions="Fill">
         <Grid ColumnDefinitions="*,Auto" Padding="6,2">
-            <HorizontalStackLayout Spacing="9">
-                <Border Padding="8" StrokeThickness="0" BackgroundColor="#682BE3" StrokeShape="RoundRectangle 10">
-                    <Path Data="M2,4 Q7,2 12,6 Q17,2 22,4 L22,19 Q17,17 12,21 Q7,17 2,19 Z M12,6 L12,21" Stroke="White" StrokeThickness="1.6" WidthRequest="23" HeightRequest="23" Aspect="Uniform"/>
-                </Border>
-                <Label Text="VocaLens" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
+            <HorizontalStackLayout Spacing="6">
+                <Grid WidthRequest="36" HeightRequest="36" VerticalOptions="Center" InputTransparent="True"
+                      IsVisible="{OnPlatform WinUI=False, Default=True}">
+                 <Grid Clip="{StaticResource LogoSilhouette}">
+                  <Image Source="vocalens_logo.png" Aspect="AspectFill" Scale="1.60" TranslationY="0.5"/>
+                 </Grid>
+                 <Image Source="vocalens_logo_outline.png" Aspect="AspectFit"
+                        IsVisible="{OnPlatform WinUI=False, Default=True}" InputTransparent="True"/>
+                </Grid>
+                <Label Text="{DynamicResource UiHome}" FontSize="28" FontFamily="VocaDisplay" VerticalOptions="Center"/>
             </HorizontalStackLayout>
         </Grid>
-        <Grid x:Name="Workspace" Grid.Row="2" ColumnDefinitions="*,0" ColumnSpacing="8">
-            <Border Stroke="#CDC4EB" StrokeShape="RoundRectangle 20" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#211E2B}">
-                <Grid RowDefinitions="*,Auto">
-            <ScrollView x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
+        <Grid x:Name="Workspace" Grid.Row="2" ColumnDefinitions="*,0" ColumnSpacing="12" SizeChanged="ResizeWorkspace">
+            <Border x:Name="PreviewFrame" Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeSurface}">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Label Text="{DynamicResource UiScananimage}" FontSize="15" FontAttributes="Bold" Margin="14,11,14,5"/>
+            <ScrollView Grid.Row="1" x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
                 <AbsoluteLayout FlowDirection="LeftToRight" x:Name="Canvas" HorizontalOptions="Start" VerticalOptions="Start">
                     <AbsoluteLayout.GestureRecognizers><PinchGestureRecognizer PinchUpdated="Pinched" /></AbsoluteLayout.GestureRecognizers>
                     <Image x:Name="Photo" Source="{Binding SelectedImage}" Aspect="Fill" InputTransparent="True" />
                 </AbsoluteLayout>
             </ScrollView>
-                    <HorizontalStackLayout Grid.Row="1" HorizontalOptions="End" Spacing="4" Margin="6" IsVisible="{Binding HasScan}">
+                    <HorizontalStackLayout Grid.Row="2" HorizontalOptions="End" Spacing="4" Margin="6" IsVisible="{Binding HasScan}">
                         <Button Style="{StaticResource ScanImageControl}" Text="{DynamicResource UiSelectall}" Command="{Binding SelectAllWordsCommand}"
                                 IsVisible="{Binding ShowSelectAllWords}" IsEnabled="{Binding CanSelectAllWords}"/>
                         <Button Style="{StaticResource ScanImageControl}" Text="{DynamicResource UiDeselectAll}" Command="{Binding DeselectAllWordsCommand}"
@@ -69,22 +70,48 @@
                         <Button Style="{StaticResource ScanImageControl}" Text="&#8722;" Clicked="ZoomOut" SemanticProperties.Description="Zoom out"/>
                         <Button Style="{StaticResource ScanImageControl}" Text="+" Clicked="ZoomIn" SemanticProperties.Description="Zoom in"/>
                     </HorizontalStackLayout>
-                    <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="14" Padding="16">
+                    <VerticalStackLayout Grid.Row="1" HorizontalOptions="Center" VerticalOptions="Center" Spacing="10" Padding="16">
                         <VerticalStackLayout.Triggers><DataTrigger TargetType="VerticalStackLayout" Binding="{Binding HasScan}" Value="True"><Setter Property="IsVisible" Value="False"/></DataTrigger></VerticalStackLayout.Triggers>
-                        <Border HorizontalOptions="Center" Stroke="#BBA8F4" BackgroundColor="#F2ECFF" Padding="20,14" StrokeShape="RoundRectangle 18">
-                            <Label Text="Aa" TextColor="#5632AB" FontSize="36" FontAttributes="Bold"/>
+                        <Border HorizontalOptions="Center" Stroke="{DynamicResource ThemeLine}" BackgroundColor="{DynamicResource ThemeSoft}" Padding="20,14" StrokeShape="RoundRectangle 7">
+                            <Label Text="Aa" TextColor="{DynamicResource ThemeOnSoft}" FontSize="36" FontAttributes="Bold"/>
                         </Border>
-                        <Label Text="{DynamicResource UiScananimage}" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
-                        <Label Text="{DynamicResource UiChooseaphotothentapwordstomakecards}" HorizontalTextAlignment="Center"/>
+                        <Label Text="{DynamicResource UiChooseaphotothentapwordstomakecards}" HorizontalTextAlignment="Center"
+                               TextColor="{DynamicResource ThemeMuted}" FontSize="13"/>
+                        <Grid HorizontalOptions="Center" HeightRequest="44" MinimumWidthRequest="138">
+                         <BoxView CornerRadius="7" Color="{DynamicResource ThemeSoft}" BackgroundColor="Transparent" InputTransparent="True"/>
+                         <HorizontalStackLayout Spacing="8" Padding="12,0" VerticalOptions="Center" HorizontalOptions="Center" InputTransparent="True">
+                          <Image Source="{DynamicResource V9Icon_image}" WidthRequest="19" HeightRequest="19" VerticalOptions="Center"/>
+                          <Label Text="{DynamicResource UiOpenimage}" TextColor="{DynamicResource ThemeOnSoft}" VerticalOptions="Center" FontSize="14"/>
+                         </HorizontalStackLayout>
+                         <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="7" Clicked="OpenGallery"
+                                 SemanticProperties.Description="{DynamicResource UiOpenimage}" ToolTipProperties.Text="{DynamicResource UiOpenimage}">
+                          <VisualStateManager.VisualStateGroups>
+                           <VisualStateGroup Name="CommonStates">
+                            <VisualState Name="Normal"/>
+                            <VisualState Name="PointerOver"><VisualState.Setters><Setter Property="BackgroundColor" Value="{DynamicResource ThemeNavigationHover}"/></VisualState.Setters></VisualState>
+                            <VisualState Name="Pressed"><VisualState.Setters><Setter Property="BackgroundColor" Value="{DynamicResource ThemeNavigationPressed}"/></VisualState.Setters></VisualState>
+                           </VisualStateGroup>
+                          </VisualStateManager.VisualStateGroups>
+                         </Button>
+                        </Grid>
                     </VerticalStackLayout>
                 </Grid>
             </Border>
-            <Border x:Name="Panel" VerticalOptions="End" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#202126}" Stroke="#C7B9F2" StrokeShape="RoundRectangle 18" Padding="14">
-                <ScrollView><VerticalStackLayout Spacing="8">
-                    <Button x:Name="ClosePanel" Text="{DynamicResource UiClose}" Clicked="TogglePanel" />
-            <Label FontAttributes="Bold" FontSize="18">
-              <Label.FormattedText><FormattedString><Span Text="{DynamicResource UiBasketName}"/><Span Text=" ("/><Span Text="{Binding SelectionBasket.Count}"/><Span Text=")"/></FormattedString></Label.FormattedText>
-            </Label>
+            <Border x:Name="Panel" VerticalOptions="End" IsVisible="{OnPlatform WinUI=True, Default=False}" BackgroundColor="{DynamicResource ThemeSurface}" Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7" Padding="14">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+                  <Label Text="{DynamicResource UiBasketName}" FontAttributes="Bold" FontSize="16" VerticalOptions="Center"/>
+                  <Border Grid.Column="1" BackgroundColor="{DynamicResource ThemeSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 7" Padding="7,3" VerticalOptions="Center">
+                   <Label Text="{Binding SelectionBasket.Count}" FontSize="12" TextColor="{DynamicResource ThemeOnSoft}"/>
+                  </Border>
+                  <ImageButton Grid.Column="2" x:Name="ClosePanel" Source="{DynamicResource V9Icon_close}" Clicked="TogglePanel"
+                               Style="{StaticResource ToolbarIconButton}" SemanticProperties.Description="{DynamicResource UiClose}"/>
+                 </Grid>
+                 <ScrollView Grid.Row="1"><VerticalStackLayout Spacing="8">
+                  <Label Text="{DynamicResource UiNothingSelected}" FontSize="13" TextColor="{DynamicResource ThemeMuted}">
+                   <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding SelectionBasket.Count}" Value="0"><Setter Property="IsVisible" Value="True"/></DataTrigger></Label.Triggers>
+                   <Label.IsVisible>False</Label.IsVisible>
+                  </Label>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate>
@@ -99,7 +126,24 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
-                </VerticalStackLayout></ScrollView>
+                 </VerticalStackLayout></ScrollView>
+                 <Button Grid.Row="2" Text="{DynamicResource UiCreateCards}" Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"
+                         BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" BorderWidth="0">
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup Name="CommonStates">
+                            <VisualState Name="Normal"/>
+                            <VisualState Name="Disabled">
+                                <VisualState.Setters>
+                                    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
+                                    <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState Name="PointerOver"/>
+                            <VisualState Name="Pressed"/>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                 </Button>
+                </Grid>
             </Border>
         </Grid>
         <Grid x:Name="ScanTools" RowDefinitions="Auto,42" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8" RowSpacing="2">
@@ -111,43 +155,44 @@
                     </Label>
                 </ScrollView>
             </Grid>
-            <Border Margin="0,6,0,0" Padding="5" StrokeThickness="1" StrokeShape="RoundRectangle 14"
-                    Stroke="{AppThemeBinding Light=#DCD2EF, Dark=#62547C}" BackgroundColor="{AppThemeBinding Light=#EEE8FB, Dark=#382D4D}">
+            <Border Margin="0,6,0,0" Padding="5" StrokeThickness="1" StrokeShape="RoundRectangle 7"
+                    Stroke="{DynamicResource ThemeLine}" BackgroundColor="{DynamicResource ThemeCommandSurface}">
               <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-              <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
-<ImageButton Source="scan_capture.png" SemanticProperties.Description="Camera" ToolTipProperties.Text="Camera" Clicked="Capture"/><ImageButton Source="scan_gallery.png" SemanticProperties.Description="Gallery" ToolTipProperties.Text="Gallery" Command="{Binding SelectImageCommand}"/>
-                <Button Text="Aa" WidthRequest="40" Style="{StaticResource ScannerToolbarText}"
-                        IsEnabled="{Binding CanEnrich}" Clicked="CreateTextCard"
-                        SemanticProperties.Description="{DynamicResource UiEnterCardText}" ToolTipProperties.Text="{DynamicResource UiEnterCardText}"/>
-                <Button x:Name="TargetLanguageButton" MinimumWidthRequest="51" Style="{StaticResource ScannerToolbarText}"
-                        IsEnabled="{Binding CanEnrich}" Clicked="ChangeTargetLanguage"
-                        SemanticProperties.Description="{DynamicResource UiOfflineTarget}" ToolTipProperties.Text="{DynamicResource UiOfflineTarget}"/>
-                <Button Text="{DynamicResource UiWord}" Clicked="ToggleMode" Style="{StaticResource ScannerToolbarText}" SemanticProperties.Description="Toggle Word or Phrase selection">
-                 <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsPhraseMode}" Value="True"><Setter Property="Text" Value="{DynamicResource UiPhrase}"/></DataTrigger></Button.Triggers>
-                </Button>
-                <ImageButton Source="scan_add.png" SemanticProperties.Description="Add selection"
-                             ToolTipProperties.Text="Add selection" Command="{Binding AddSelectionCommand}"
-                             IsEnabled="{Binding CanAddSelection}">
-                    <ImageButton.Triggers>
-                        <DataTrigger TargetType="ImageButton" Binding="{Binding SelectionAddState}" Value="Pending">
-                            <Setter Property="BackgroundColor" Value="#DDD0FF"/>
-                            <Setter Property="BorderColor" Value="#6A36D2"/>
-                        </DataTrigger>
-                        <DataTrigger TargetType="ImageButton" Binding="{Binding SelectionAddState}" Value="Added">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#ECEAF0, Dark=#36313F}"/>
-                            <Setter Property="BorderColor" Value="{AppThemeBinding Light=#BDB8C7, Dark=#6B6474}"/>
-                            <Setter Property="SemanticProperties.Description" Value="{DynamicResource UiSelectionAdded}"/>
-                            <Setter Property="ToolTipProperties.Text" Value="{DynamicResource UiSelectionAdded}"/>
-                        </DataTrigger>
-                    </ImageButton.Triggers>
-                </ImageButton>
-                <ImageButton x:Name="BasketButton" Source="scan_basket.png" SemanticProperties.Description="Selection basket" ToolTipProperties.Text="Selection basket" Clicked="TogglePanel"/>
-                <ImageButton Source="scan_makecards.png" SemanticProperties.Description="Create cards" ToolTipProperties.Text="Create cards" Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"/>
+              <HorizontalStackLayout HorizontalOptions="Start" Spacing="2">
+                <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_image}" CaptionResource="UiOpenimage" Clicked="OpenGallery"/>
+                <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_camera}" CaptionResource="UiActionCamera" Clicked="Capture"/>
+                <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_addword}" CaptionResource="UiEnterCardText"
+                                      IsEnabled="{Binding CanEnrich}" Clicked="CreateTextCard"/>
+                <views:ToolbarCommand x:Name="TargetLanguageButton" ImageSource="{DynamicResource V9Icon_globe}"
+                                      MinimumWidthRequest="54" WidthRequest="-1" IsEnabled="{Binding CanEnrich}" Clicked="ChangeTargetLanguage"
+                                      SemanticProperties.Description="{DynamicResource UiOfflineTarget}" ToolTipProperties.Text="{DynamicResource UiOfflineTarget}"/>
+                <views:ToolbarCommand x:Name="SelectionModeButton" ImageSource="{DynamicResource V9Icon_word}"
+                                      Clicked="ToggleMode"/>
+                <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_addselection}" CaptionResource="UiAddSelection"
+                                      Command="{Binding AddSelectionCommand}" IsEnabled="{Binding CanAddSelection}">
+                 <views:ToolbarCommand.Triggers>
+                  <DataTrigger TargetType="Button" Binding="{Binding SelectionAddState}" Value="Pending">
+                   <Setter Property="ImageSource" Value="{DynamicResource V9Icon_addselection_active}"/>
+                   <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSoft}"/>
+                  </DataTrigger>
+                  <DataTrigger TargetType="Button" Binding="{Binding SelectionAddState}" Value="Added">
+                   <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
+                   <Setter Property="SemanticProperties.Description" Value="{DynamicResource UiSelectionAdded}"/>
+                   <Setter Property="ToolTipProperties.Text" Value="{DynamicResource UiSelectionAdded}"/>
+                  </DataTrigger>
+                 </views:ToolbarCommand.Triggers>
+                </views:ToolbarCommand>
+                <views:ToolbarCommand IsVisible="{OnPlatform WinUI=False, Default=True}" ImageSource="{DynamicResource V9Icon_basket}" CaptionResource="UiBasketName" Clicked="TogglePanel"/>
+                <Grid VerticalOptions="Center">
+                 <BoxView CornerRadius="8" Color="{DynamicResource ThemeSoft}" BackgroundColor="Transparent"
+                          IsVisible="{OnPlatform WinUI=False, Default=True}" InputTransparent="True"/>
+                 <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_cards}" CaptionResource="UiCreateCards"
+                                       Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"/>
+                </Grid>
               </HorizontalStackLayout>
               </ScrollView>
             </Border>
         </Grid>
       </Grid>
-      <ContentView x:Name="NavigationBar" Grid.Row="1" Grid.ColumnSpan="2"/>
     </Grid>
 </ContentPage>

@@ -17,11 +17,12 @@ public partial class ScannerView : ContentPage
 #if WINDOWS
         Canvas.HandlerChanged += AttachMouseSelection;
 #endif
-		NavigationBar.Content = PageHeader.CreateBottomMenu(this, model);
+        View body = Content;
+        Content = null;
+        Content = PageHeader.WithNavigation(this, body, model);
 		BindingContext = model;
         if (OperatingSystem.IsWindows())
         {
-            BasketButton.IsVisible = false;
             ScanTools.RowDefinitions[1].Height = GridLength.Auto;
             StatusScroll.Orientation = ScrollOrientation.Vertical;
             StatusScroll.MaximumHeightRequest = 112;
@@ -29,8 +30,10 @@ public partial class ScannerView : ContentPage
             StatusText.MaxLines = -1;
             StatusText.LineBreakMode = LineBreakMode.WordWrap;
         }
+        UpdateSelectionMode();
         model.PropertyChanged += (_, change) =>
         {
+            if (change.PropertyName == nameof(model.IsPhraseMode)) UpdateSelectionMode();
             if (change.PropertyName != nameof(model.HasScan)) return;
             zoom = 1;
             while (Canvas.Children.Count > 1) Canvas.Children.RemoveAt(Canvas.Children.Count - 1);
@@ -50,10 +53,16 @@ public partial class ScannerView : ContentPage
                 SemanticProperties.SetDescription(button, word.Text);
                 void Paint() // Highlights the active selection
                 {
-                    button.BorderColor = word.IsSelected ? Color.FromArgb("#854CFF") :
-                        word.IsAdded ? Color.FromArgb("#167C79") : Color.FromArgb("#9075898A");
-                    button.BackgroundColor = word.IsSelected ? Color.FromArgb("#888354FF") :
-                        word.IsAdded ? Color.FromArgb("#556A83B7") : Color.FromArgb("#1075898A");
+                    button.BorderWidth = word.IsSelected ? 2.5 : 1;
+                    button.SetDynamicResource(Button.BorderColorProperty, word.IsSelected ? "ThemeAccent"
+                        : "ThemeScanOutline");
+                    if (word.IsSelected || word.IsAdded)
+                        button.SetDynamicResource(BackgroundColorProperty, word.IsSelected ? "ThemeScanSelected" : "ThemeScanAdded");
+                    else
+                    {
+                        button.RemoveDynamicResource(BackgroundColorProperty);
+                        button.BackgroundColor = Colors.Transparent;
+                    }
                 }
                 word.PropertyChanged += (_, change) =>
                 {
@@ -69,13 +78,16 @@ public partial class ScannerView : ContentPage
 
     private void ResizeWorkspace(object? sender, EventArgs e) // Adapts the basket
     {
-        if (Panel == null || NavigationBar == null) return;
+        if (Panel == null) return;
         bool desktop = OperatingSystem.IsWindows();
         bool next = desktop || Width >= 850;
-        if (desktop || next != wide) Panel.IsVisible = next;
+        if (next != wide) Panel.IsVisible = next;
         wide = next;
-        ScanTools.ColumnDefinitions[1].Width = Workspace.ColumnDefinitions[1].Width =
-            new GridLength(wide && Panel.IsVisible ? (desktop ? Math.Clamp(Width * .32, 120, 320) : 320) : 0);
+        FrameGrid.Padding = OperatingSystem.IsWindows() ? new Thickness(22, 12, 22, 0) : new Thickness(10, 8, 10, 0);
+        Workspace.ColumnDefinitions[0].Width = GridLength.Star;
+        double area = Workspace.Width > 0 ? Workspace.Width : FrameGrid.Width;
+        var basketWidth = desktop && area < 650 ? Math.Clamp(area * .32, 132, 210) : Math.Clamp(area * .25, 210, 290);
+        Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? basketWidth : 0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
@@ -85,6 +97,17 @@ public partial class ScannerView : ContentPage
     private async void ShowStatus(object? sender, EventArgs e) // Shows the full status
     {
         await DisplayAlertAsync("Request status", model.ProviderStatus, "OK");
+    }
+
+    private void UpdateSelectionMode()
+    {
+        SelectionModeButton.UpdateIcon(model.IsPhraseMode ? "phrase_active" : "word");
+        SelectionModeButton.UpdateCaption(UiLanguage.Get(model.IsPhraseMode ? "Phrase" : "Word"));
+    }
+
+    private void OpenGallery(object? sender, EventArgs e)
+    {
+        if (model.SelectImageCommand.CanExecute(null)) model.SelectImageCommand.Execute(null);
     }
 
     private async void CreateTextCard(object? sender, EventArgs e)
@@ -121,8 +144,11 @@ public partial class ScannerView : ContentPage
         base.OnDisappearing();
     }
 
-    private void UpdateTargetButton() =>
-        TargetLanguageButton.Text = $"→ {TranslationLanguages.Current.TargetLanguage.ToUpperInvariant()}";
+    private void UpdateTargetButton()
+    {
+        string language = TranslationLanguages.Current.TargetLanguage.ToUpperInvariant();
+        TargetLanguageButton.Text = OperatingSystem.IsWindows() ? $"{UiLanguage.Get("Target language")} · {language}" : language;
+    }
 
     private async void ChangeTargetLanguage(object? sender, EventArgs e)
     {
@@ -243,10 +269,8 @@ public partial class ScannerView : ContentPage
 
     private void TogglePanel(object? sender, EventArgs e) // Opens the basket
     {
-        if (OperatingSystem.IsWindows()) return;
-        Panel.IsVisible = !Panel.IsVisible;
-        ScanTools.ColumnDefinitions[1].Width = Workspace.ColumnDefinitions[1].Width =
-            new GridLength(wide && Panel.IsVisible ? 320 : 0);
+        if (!OperatingSystem.IsWindows()) Panel.IsVisible = !Panel.IsVisible;
+        ResizeWorkspace(sender, e);
     }
 
     private void ViewportChanged(object? sender, EventArgs e) => ResizePhoto(); // Fits the scan

@@ -140,16 +140,32 @@ internal partial class ScannerViewModel : BaseViewModel
         }
     }
 
-    internal void SaveLibrary() // Saves the card collection
+    internal bool TrySaveDifficulty(CardDraft card, int rating)
     {
-        if (!libraryReadable) return;
+        int? previousRating = card.DifficultyRating;
+        int? previousDifficulty = card.Difficulty;
+        card.DifficultyRating = rating == 0 ? null : rating;
+        card.Difficulty = null;
+        if (TrySaveLibrary()) return true;
+        card.DifficultyRating = previousRating;
+        card.Difficulty = previousDifficulty;
+        return false;
+    }
+
+    internal void SaveLibrary() => TrySaveLibrary();
+
+    internal bool TrySaveLibrary()
+    {
+        if (!libraryReadable) return false;
         try
         {
             CardLibrary.Save(Library);
+            return true;
         }
         catch (Exception)
         {
             ProviderStatus = "Could not save cards on this device.";
+            return false;
         }
     }
 

@@ -28,16 +28,24 @@ public partial class SettingsView
     private void LocalizeOfflineTranslation()
     {
         UpdateSectionTitles();
-        OfflineProviderLabel.Text = OfflineProviders.Title = UiLanguage.Get("Suggested model");
+        OfflineProviderLabel.Text = UiLanguage.Get("Suggested model");
         UseOfflineLabel.Text = UiLanguage.Get("Use offline translation for cards");
         OfflineText.Placeholder = UiLanguage.Get("Text to translate");
-        TryOffline.Text = UiLanguage.Get("Translate offline");
+        var translate = UiLanguage.Get("Translate offline");
+        SemanticProperties.SetDescription(TryOffline, translate);
+        ToolTipProperties.SetText(TryOffline, translate);
+#if WINDOWS
+        var refresh = UiLanguage.Get("Refresh Ollama models");
+        SemanticProperties.SetDescription(OfflineRefresh, refresh);
+        ToolTipProperties.SetText(OfflineRefresh, refresh);
+        OfflineRefresh.IsVisible = true;
+#endif
     }
 
     private void UpdateOfflineSuggestions()
     {
 #if WINDOWS
-        OfflineProviderLabel.Text = OfflineProviders.Title = UiLanguage.Get("Ollama model");
+        OfflineProviderLabel.Text = UiLanguage.Get("Ollama model");
         return;
 #else
         updatingOffline = true;
@@ -62,7 +70,7 @@ public partial class SettingsView
         OfflineResult.Text = "";
 #if WINDOWS
         if (OfflineProviders.SelectedIndex < 0) return;
-        OllamaTranslator.SelectedModel = OfflineProviders.SelectedIndex == 0 ? "" : (string)OfflineProviders.SelectedItem;
+        OllamaTranslator.SelectedModel = OfflineProviders.SelectedIndex == 0 ? "" : OfflineProviders.SelectedItem ?? "";
         ShowOllamaSelection();
 #else
         await RefreshOfflineAsync();
@@ -74,7 +82,7 @@ public partial class SettingsView
     {
         bool selected = OfflineProviders.SelectedIndex > 0;
         bool canTranslate = selected && OfflinePair.SourceLanguage != OfflinePair.TargetLanguage;
-        OfflineText.IsVisible = TryOffline.IsVisible = canTranslate;
+        OfflineTestRow.IsVisible = canTranslate;
         OfflineStatus.Text = selected
             ? $"Ollama · {UiLanguage.Get("Ready offline")}"
             : UiLanguage.Get("Select a model to translate cards with Ollama.");
@@ -84,9 +92,8 @@ public partial class SettingsView
     {
         if (offlineBusy) return;
         int revision = ++offlineRevision;
-        OfflineProviderLabel.IsVisible = OfflineProviders.IsVisible = OfflineText.IsVisible = TryOffline.IsVisible = false;
-        DownloadOffline.Text = UiLanguage.Get("Refresh Ollama models");
-        DownloadOffline.IsVisible = true;
+        OfflineProviders.IsVisible = OfflineTestRow.IsVisible = false;
+        OfflineRefresh.IsEnabled = false;
         OfflineStatus.Text = UiLanguage.Get("Checking offline models…");
         try
         {
@@ -116,6 +123,10 @@ public partial class SettingsView
             System.Diagnostics.Debug.WriteLine(ex);
             if (revision == offlineRevision) OfflineStatus.Text = UiLanguage.Get("Start Ollama and refresh the model list.");
         }
+        finally
+        {
+            if (revision == offlineRevision) OfflineRefresh.IsEnabled = true;
+        }
     }
 #endif
 
@@ -128,7 +139,7 @@ public partial class SettingsView
         int revision = ++offlineRevision;
         var pair = OfflinePair;
         var provider = SelectedOfflineProvider;
-        DownloadOffline.IsVisible = UseOffline.IsVisible = UseOfflineLabel.IsVisible = OfflineText.IsVisible = TryOffline.IsVisible = false;
+        DownloadOffline.IsVisible = UseOffline.IsVisible = UseOfflineLabel.IsVisible = OfflineTestRow.IsVisible = false;
         OfflineStatus.Text = UiLanguage.Get(provider == null ? "No offline model for this language pair" : "Checking offline models…");
         try
         {
@@ -143,7 +154,7 @@ public partial class SettingsView
                 updatingOffline = true;
                 UseOffline.IsToggled = OfflineTranslation.Preferred(pair) == provider;
                 updatingOffline = false;
-                UseOffline.IsVisible = UseOfflineLabel.IsVisible = OfflineText.IsVisible = TryOffline.IsVisible = installed;
+                UseOffline.IsVisible = UseOfflineLabel.IsVisible = OfflineTestRow.IsVisible = installed;
             }
             await RefreshOfflinePackagesAsync(revision);
         }

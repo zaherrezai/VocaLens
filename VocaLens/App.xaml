@@ -1,4 +1,4 @@
-﻿<?xml version = "1.0" encoding = "UTF-8" ?>
+<?xml version = "1.0" encoding = "UTF-8" ?>
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:VocaLens"
@@ -9,6 +9,7 @@
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <PathGeometry x:Key="LogoSilhouette" Figures="M 18,0 A 18,18 0 0 1 34.7,11.8 C 28.9,13 28.9,23 34.7,24.2 A 18,18 0 0 1 18,36 A 18,18 0 0 1 1.3,24.2 C 7.1,23 7.1,13 1.3,11.8 A 18,18 0 0 1 18,0 Z"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

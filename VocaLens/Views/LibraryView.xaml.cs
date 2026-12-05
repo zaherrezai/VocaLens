@@ -33,9 +33,7 @@ public partial class LibraryView : ContentPage
         public string LanguagePairs => $"{Primary.SourceLanguage.ToUpperInvariant()} → {string.Join(" / ",
             Members.Select(card => card.TranslationLanguage.ToUpperInvariant()).Distinct())}";
         public int DifficultyIndex => Primary.ReviewDifficulty ?? 0;
-        public static string[] Ratings { get; } = Enumerable.Range(0, 6)
-            .Select(rating => new string('●', rating) + new string('○', 5 - rating)).ToArray();
-        public string[] DifficultyOptions => Ratings;
+        internal void RefreshDifficulty() => PropertyChanged?.Invoke(this, new(nameof(DifficultyIndex)));
         private bool selected;
         internal bool Selected
         {
@@ -47,7 +45,8 @@ public partial class LibraryView : ContentPage
                 PropertyChanged?.Invoke(this, new(nameof(RowColor)));
             }
         }
-        public Color RowColor => Selected ? Color.FromArgb("#DCCEFF") : Colors.Transparent;
+        public Color RowColor => (Application.Current?.Resources[Selected ? "ThemeSoft" : "ThemeSurface"] as Color)
+            ?? Colors.Transparent;
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 
@@ -57,7 +56,8 @@ public partial class LibraryView : ContentPage
         this.folder = folder;
         this.matches = matches ?? (_ => true);
         InitializeComponent();
-        PageHeader.Attach(this, model);
+        if (folder != null) Title = folder;
+        PageHeader.Attach(this, model, showBack: folder != null);
         sortOptions = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
     }
 
@@ -80,14 +80,15 @@ public partial class LibraryView : ContentPage
             4 => members.OrderByDescending(card => card.IsUrgent).ThenBy(card => card.DisplayText),
             _ => members.OrderByDescending(card => card.CreatedAt)
         }).ToList();
-        FolderActions.IsVisible = folder != null;
+        NewCard.IsVisible = SelectCards.IsVisible = DeleteCards.IsVisible = CopyCards.IsVisible =
+            PasteCards.IsVisible = CutCards.IsVisible = SortCards.IsVisible = folder != null;
         transferTitle = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
-        SemanticProperties.SetDescription(TransferFolder, transferTitle);
-        ToolTipProperties.SetText(TransferFolder, transferTitle);
+        TransferFolder.UpdateCaption(transferTitle);
+        PasteCards.UpdateCaption(UiLanguage.Get("Paste here"));
         rows = visible.GroupBy(CardIdentity.Word).Select(group => new CardRow(group.ToArray())).ToArray();
-        Heading.Text = $"{folder ?? UiLanguage.Get("Cards")} ({rows.Length})";
+        Heading.Text = $"{UiLanguage.Get(folder == null ? "Cards in library" : "Cards")} · {rows.Length}";
         List.IsVisible = folder != null;
-        FolderPane.IsVisible = SelectFolders.IsVisible = DeleteFolders.IsVisible = NewFolder.IsVisible = PracticeButton.IsVisible = folder == null;
+        FolderPane.IsVisible = SelectFolders.IsVisible = DeleteFolders.IsVisible = NewFolder.IsVisible = folder == null;
         List.ItemsSource = folder == null ? null : rows;
         UpdateCardActions();
         Folders.Clear();
@@ -116,11 +117,27 @@ public partial class LibraryView : ContentPage
 
     private void AddFolder(string name, Func<CardDraft, bool> filter) // Opens a folder from its row
     {
-        var button = new Button { Text = $"{name}   ({visible.Where(filter).Select(CardIdentity.Word).Distinct().Count()})   ›", CornerRadius = 14,
-            BorderColor = Color.FromArgb("#CBBCE7"), BorderWidth = 1, Padding = new Thickness(14,8) };
+        int count = visible.Where(filter).Select(CardIdentity.Word).Distinct().Count();
+        var button = new Button
+        {
+            Text = name, Padding = new Thickness(11, 0), FontSize = 14, CornerRadius = 6, BorderWidth = 0,
+            MinimumHeightRequest = 44, ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 9)
+        };
+        button.SetDynamicResource(Button.ImageSourceProperty, "V9Icon_folder");
+        button.SetDynamicResource(Button.TextColorProperty, "ThemeText");
+        SemanticProperties.SetDescription(button, $"{name} ({count})");
+        button.HandlerChanged += (_, _) =>
+        {
+#if WINDOWS
+            if (button.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button native)
+                native.HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left;
+#elif ANDROID
+            if (button.Handler?.PlatformView is global::Android.Widget.Button native)
+                native.Gravity = global::Android.Views.GravityFlags.Start | global::Android.Views.GravityFlags.CenterVertical;
+#endif
+        };
         folderButtons[name] = button;
         ApplyFolderSelectionColor(name, button);
-        button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#483372"), Colors.White);
         button.Clicked += async (_, _) =>
         {
             if (selectingFolders)
@@ -133,9 +150,8 @@ public partial class LibraryView : ContentPage
             await Navigation.PushAsync(new LibraryView(model, name, filter));
         };
         bool isEarlier = name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase);
-        var remove = new Button { Text = "×", WidthRequest = 44, HeightRequest = 44, Padding = 0, FontSize = 22,
-            BackgroundColor = Colors.Transparent, IsVisible = !isEarlier };
-        remove.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#77506C"), Colors.Lavender);
+        var remove = new ImageButton { IsVisible = !isEarlier, Style = ToolbarStyle };
+        remove.SetDynamicResource(ImageButton.SourceProperty, "V9Icon_delete");
         SemanticProperties.SetDescription(remove, UiLanguage.Get("Delete folder") + " " + name);
         remove.Clicked += async (_, _) =>
         {
@@ -145,10 +161,8 @@ public partial class LibraryView : ContentPage
             model.ForgetFolders(new[] { name });
             Reload();
         };
-        var rename = new Button { Text = "✎", WidthRequest = 44, HeightRequest = 44, Padding = 0,
-            FontSize = 20, BackgroundColor = Colors.Transparent,
-            IsVisible = !isEarlier };
-        rename.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#77506C"), Colors.Lavender);
+        var rename = new ImageButton { IsVisible = !isEarlier, Style = ToolbarStyle };
+        rename.SetDynamicResource(ImageButton.SourceProperty, "V9Icon_edit");
         SemanticProperties.SetDescription(rename, UiLanguage.Get("Rename folder") + " " + name);
         rename.Clicked += async (_, _) =>
         {
@@ -160,19 +174,32 @@ public partial class LibraryView : ContentPage
             Reload();
         };
         var row = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star),
-            new ColumnDefinition(44), new ColumnDefinition(44) } };
+            new ColumnDefinition(GridLength.Auto), new ColumnDefinition(44), new ColumnDefinition(44) } };
         row.Add(button);
-        row.Add(rename, 1);
-        row.Add(remove, 2);
-        Folders.Add(row);
+        var total = new Label { Text = count.ToString(), VerticalOptions = LayoutOptions.Center, FontSize = 13,
+            Margin = new Thickness(0, 0, 7, 0) };
+        total.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
+        row.Add(total, 1);
+        row.Add(rename, 2);
+        row.Add(remove, 3);
+        var surface = new Border { Content = row, StrokeThickness = 1, Padding = new Thickness(3),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 } };
+        surface.SetDynamicResource(BackgroundColorProperty, "ThemeSurface");
+        surface.SetDynamicResource(Border.StrokeProperty, "ThemeLine");
+        Folders.Add(surface);
     }
+
+    private static Style ToolbarStyle => (Style)Application.Current!.Resources["ToolbarIconButton"];
 
     private void ApplyFolderSelectionColor(string name, Button button)
     {
         if (selectedFolders.Contains(name))
-            button.BackgroundColor = Color.FromArgb("#DCCEFF");
+            button.SetDynamicResource(BackgroundColorProperty, "ThemeNavigationPressed");
         else
-            button.SetAppThemeColor(Button.BackgroundColorProperty, Colors.White, Color.FromArgb("#30283C"));
+        {
+            button.RemoveDynamicResource(BackgroundColorProperty);
+            button.BackgroundColor = Colors.Transparent;
+        }
     }
 
     private void ToggleFolderSelection(object? sender, EventArgs e)
@@ -199,11 +226,9 @@ public partial class LibraryView : ContentPage
         if (folder != null) return;
         int count = selectedFolders.Count;
         string action = !selectingFolders ? "Select" : count == folderButtons.Count && count > 0 ? "Deselect all" : "Select all";
-        SelectFolders.Source = !selectingFolders ? "action_select.png" :
-            count == folderButtons.Count && count > 0 ? "action_deselect_all.png" : "action_select_all.png";
-        string label = UiLanguage.Get(action);
-        SemanticProperties.SetDescription(SelectFolders, label);
-        ToolTipProperties.SetText(SelectFolders, label);
+        SelectFolders.UpdateIcon(!selectingFolders ? "select" :
+            count == folderButtons.Count && count > 0 ? "unselect_active" : "selectall_active");
+        SelectFolders.UpdateCaption(UiLanguage.Get(action));
         DeleteFolders.IsEnabled = count > 0;
     }
 
@@ -310,33 +335,13 @@ public partial class LibraryView : ContentPage
         await Navigation.PushAsync(new PracticeView(model, null, folder));
     }
 
-    private void DifficultyChanged(object? sender, EventArgs e)
+    private async void ChangeDifficulty(object? sender, int rating)
     {
-        if (sender is not Picker { BindingContext: CardRow row } picker ||
-            picker.SelectedIndex < 0 || picker.SelectedIndex == row.DifficultyIndex) return;
-        row.Primary.DifficultyRating = picker.SelectedIndex == 0 ? null : picker.SelectedIndex;
-        row.Primary.Difficulty = null;
-        model.SaveLibrary();
-    }
-
-    private void StyleDifficultyPicker(object? sender, EventArgs e)
-    {
-        if (sender is not Picker picker) return;
-#if ANDROID
-        if (picker.Handler?.PlatformView is Android.Views.View androidPicker)
-            androidPicker.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
-#elif WINDOWS
-        if (picker.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ComboBox windowsPicker)
-            windowsPicker.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
-#endif
-    }
-
-    private void Remove(object? sender, EventArgs e) // Removes this membership
-    {
-        if (folder == null || sender is not Button { BindingContext: CardRow row }) return;
-        foreach (var card in row.Members) RemoveMembership(card, folder);
-        model.SaveLibrary();
-        Reload();
+        if (sender is not DifficultyBar { BindingContext: CardRow row } || !rows.Contains(row)) return;
+        if (model.TrySaveDifficulty(row.Primary, rating))
+            row.RefreshDifficulty();
+        else
+            await DisplayAlertAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Could not save cards on this device."), "OK");
     }
 
     internal static void RemoveMembership(CardDraft card, string folder) // Removes only the current folder link
@@ -384,11 +389,9 @@ public partial class LibraryView : ContentPage
         if (folder == null) return;
         int count = rows.Count(row => row.Selected);
         string selectAction = !selectingCards ? "Select" : count == rows.Length && count > 0 ? "Deselect all" : "Select all";
-        SelectCards.Source = !selectingCards ? "action_select.png" :
-            count == rows.Length && count > 0 ? "action_deselect_all.png" : "action_select_all.png";
-        string selectLabel = UiLanguage.Get(selectAction);
-        SemanticProperties.SetDescription(SelectCards, selectLabel);
-        ToolTipProperties.SetText(SelectCards, selectLabel);
+        SelectCards.UpdateIcon(!selectingCards ? "select" :
+            count == rows.Length && count > 0 ? "unselect_active" : "selectall_active");
+        SelectCards.UpdateCaption(UiLanguage.Get(selectAction));
         DeleteCards.IsEnabled = CutCards.IsEnabled = CopyCards.IsEnabled = count > 0;
         PasteCards.IsEnabled = clipboard is { Cards.Length: > 0 } saved &&
             !(saved.Cut && saved.SourceFolder.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -458,29 +461,4 @@ public partial class LibraryView : ContentPage
     {
         await Navigation.PushAsync(new PracticeView(model, folder));
     }
-
-    private async void EditCard(object? sender, EventArgs e) // Organizes a saved card
-    {
-        if (sender is not Button { BindingContext: CardRow row }) return;
-        var card = row.Primary;
-        var names = model.FolderNames.Concat(model.Library.SelectMany(entry => entry.Categories))
-            .Except(model.Library.SelectMany(entry => entry.ScanFolders), StringComparer.OrdinalIgnoreCase)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
-        if (names.Length == 0)
-        {
-            await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("Create a personal folder from the library first."), "OK");
-            return;
-        }
-        var labels = names.Select(name => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase) ? $"✓ {name}" : name).ToArray();
-        var selected = await DisplayActionSheetAsync(UiLanguage.Get("Choose a folder to add or remove"), UiLanguage.Get("Cancel"), null, labels);
-        int position = Array.IndexOf(labels, selected);
-        if (position < 0) return;
-        string name = names[position];
-        if (card.Categories.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0)
-            card.Categories.Add(name);
-        model.SaveLibrary();
-        Reload();
-    }
-
-
 }

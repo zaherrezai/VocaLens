@@ -1,59 +1,38 @@
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="{DynamicResource UiCards}" BackgroundColor="{AppThemeBinding Light=#F5F3FF, Dark=#191625}">
- <ContentPage.Resources>
-  <Style x:Key="LibraryAction" TargetType="Button">
-   <Setter Property="FontSize" Value="12"/>
-   <Setter Property="Padding" Value="8,2"/>
-   <Setter Property="HeightRequest" Value="36"/>
-   <Setter Property="MinimumHeightRequest" Value="36"/>
-   <Setter Property="CornerRadius" Value="9"/>
-   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#ECE5FF, Dark=#463469}"/>
-   <Setter Property="TextColor" Value="{AppThemeBinding Light=#4D308F, Dark=White}"/>
-  </Style>
-  <Style x:Key="LibraryIconAction" TargetType="ImageButton">
-   <Setter Property="WidthRequest" Value="30"/>
-   <Setter Property="HeightRequest" Value="30"/>
-   <Setter Property="MinimumWidthRequest" Value="0"/>
-   <Setter Property="MinimumHeightRequest" Value="0"/>
-   <Setter Property="Padding" Value="6"/>
-   <Setter Property="CornerRadius" Value="7"/>
-   <Setter Property="HorizontalOptions" Value="Center"/>
-   <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#ECE5FF, Dark=#E7DDFF}"/>
-  </Style>
- </ContentPage.Resources>
- <Grid Padding="16" MaximumWidthRequest="720" RowDefinitions="Auto,*" RowSpacing="12">
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="{DynamicResource UiCards}" BackgroundColor="{DynamicResource ThemeCanvas}">
+ <Grid Padding="16" MaximumWidthRequest="952" HorizontalOptions="Fill" RowDefinitions="Auto,*" RowSpacing="12">
   <VerticalStackLayout Spacing="4">
-  <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
-   <Label x:Name="Heading" FontSize="24" FontAttributes="Bold" VerticalOptions="Center"/>
-   <ImageButton x:Name="SelectFolders" Grid.Column="1" Source="action_select.png" Clicked="ToggleFolderSelection" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Select folders" ToolTipProperties.Text="Select folders"/>
-   <ImageButton x:Name="DeleteFolders" Grid.Column="2" Source="action_delete.png" Clicked="DeleteSelectedFolders" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Delete folders" ToolTipProperties.Text="Delete folders"/>
-   <ImageButton x:Name="NewFolder" Grid.Column="3" Source="action_folder_add.png" Clicked="CreateFolder" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="New folder" ToolTipProperties.Text="New folder"/>
-   <ImageButton x:Name="PracticeButton" Grid.Column="4" Source="action_practice.png" Style="{StaticResource LibraryIconAction}" Clicked="Practice" SemanticProperties.Description="Practice" ToolTipProperties.Text="Practice"/>
-  </Grid>
-  <Grid x:Name="FolderActions" ColumnDefinitions="*,*,*,*,*,*,*,*" ColumnSpacing="2">
-   <ImageButton Grid.Column="0" Source="scan_add.png" Style="{StaticResource LibraryIconAction}" SemanticProperties.Description="Add words" ToolTipProperties.Text="Add words" Clicked="AddWords"/>
-   <ImageButton x:Name="SelectCards" Grid.Column="1" Source="action_select.png" Style="{StaticResource LibraryIconAction}" Clicked="ToggleCardSelection"/>
-   <ImageButton x:Name="DeleteCards" Grid.Column="2" Source="action_delete.png" Style="{StaticResource LibraryIconAction}" Clicked="DeleteSelectedCards" SemanticProperties.Description="Delete" ToolTipProperties.Text="Delete"/>
-   <ImageButton x:Name="CutCards" Grid.Column="3" Source="action_cut.png" Style="{StaticResource LibraryIconAction}" Clicked="CutSelectedCards" SemanticProperties.Description="Cut" ToolTipProperties.Text="Cut"/>
-   <ImageButton x:Name="CopyCards" Grid.Column="4" Source="action_copy.png" Style="{StaticResource LibraryIconAction}" Clicked="CopySelectedCards" SemanticProperties.Description="Copy" ToolTipProperties.Text="Copy"/>
-   <ImageButton x:Name="PasteCards" Grid.Column="5" Source="action_paste.png" Style="{StaticResource LibraryIconAction}" Clicked="PasteCardsHere" SemanticProperties.Description="Paste here" ToolTipProperties.Text="Paste here"/>
-   <ImageButton x:Name="TransferFolder" Grid.Column="6" Source="action_export.png" Style="{StaticResource LibraryIconAction}" Clicked="Transfer" SemanticProperties.Description="Export folder" ToolTipProperties.Text="Export folder"/>
-   <ImageButton x:Name="SortCards" Grid.Column="7" Source="action_sort.png" Style="{StaticResource LibraryIconAction}" Clicked="ChooseSort" SemanticProperties.Description="Order" ToolTipProperties.Text="Order"/>
-  </Grid>
+  <Border Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7"
+          BackgroundColor="{DynamicResource ThemeCommandSurface}" Padding="6,3">
+   <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+    <HorizontalStackLayout Spacing="2">
+     <views:ToolbarCommand x:Name="NewFolder" ImageSource="{DynamicResource V9Icon_add}" CaptionResource="UiNewFolder" Clicked="CreateFolder"/>
+     <views:ToolbarCommand x:Name="NewCard" ImageSource="{DynamicResource V9Icon_add}" CaptionResource="UiAddWords" Clicked="AddWords"/>
+     <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_practice}" CaptionResource="UiPractice" Clicked="Practice"/>
+     <views:ToolbarCommand x:Name="SelectFolders" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleFolderSelection"/>
+     <views:ToolbarCommand x:Name="SelectCards" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleCardSelection"/>
+     <views:ToolbarCommand x:Name="DeleteFolders" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedFolders"/>
+     <views:ToolbarCommand x:Name="DeleteCards" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedCards"/>
+     <views:ToolbarCommand x:Name="TransferFolder" ImageSource="{DynamicResource V9Icon_export}" Clicked="Transfer"/>
+     <views:ToolbarCommand x:Name="CopyCards" ImageSource="{DynamicResource V9Icon_copy}" CaptionResource="UiCopy" Clicked="CopySelectedCards"/>
+     <views:ToolbarCommand x:Name="PasteCards" ImageSource="{DynamicResource V9Icon_paste}" Clicked="PasteCardsHere"
+                           SemanticProperties.Description="Paste here" ToolTipProperties.Text="Paste here"/>
+     <views:ToolbarCommand x:Name="CutCards" ImageSource="{DynamicResource V9Icon_cut}" CaptionResource="UiCut" Clicked="CutSelectedCards"/>
+     <views:ToolbarCommand x:Name="SortCards" ImageSource="{DynamicResource V9Icon_sort}" CaptionResource="UiOrder" Clicked="ChooseSort"/>
+    </HorizontalStackLayout>
+   </ScrollView>
+  </Border>
+  <Label x:Name="Heading" FontSize="13" TextColor="{DynamicResource ThemeMuted}" Margin="6,7,6,0"/>
   </VerticalStackLayout>
   <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>
   <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
    
    <CollectionView.EmptyView><Label Text="{DynamicResource UiNocardsyet}" Margin="12"/></CollectionView.EmptyView>
    <CollectionView.ItemTemplate><DataTemplate>
-    <Border Padding="12,8" Margin="0,2" Stroke="#D6CBEF" BackgroundColor="{Binding RowColor}" StrokeShape="RoundRectangle 12"><Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
+    <Border Padding="12,8" Margin="0,2" StrokeThickness="1" Stroke="{DynamicResource ThemeLine}" BackgroundColor="{Binding RowColor}" StrokeShape="RoundRectangle 7"><Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
      <Label Text="{Binding DisplayText}" FontSize="17" FontAttributes="Bold"/>
      <Label Grid.Row="1" Text="{Binding LanguagePairs}" FontSize="12"/>
-     <Picker Grid.Column="1" Grid.RowSpan="2" MinimumWidthRequest="78" FontSize="11"
-             ItemsSource="{Binding DifficultyOptions}" SelectedIndex="{Binding DifficultyIndex, Mode=OneWay}"
-             HandlerChanged="StyleDifficultyPicker" SelectedIndexChanged="DifficultyChanged"
-             SemanticProperties.Description="{DynamicResource UiDifficulty}"/>
-     <Button Grid.Column="2" Grid.RowSpan="2" Padding="4,0" BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#7353A8, Dark=White}" Text="⋯" Clicked="EditCard" SemanticProperties.Description="Organize card"/>
-     <Button Grid.Column="3" Grid.RowSpan="2" Padding="4,0" Text="×" BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#7353A8, Dark=White}" Clicked="Remove" SemanticProperties.Description="Remove from folder"/>
+     <views:DifficultyBar Grid.Column="1" Grid.RowSpan="2" Rating="{Binding DifficultyIndex}"
+                          RatingRequested="ChangeDifficulty"/>
     </Grid></Border>
    </DataTemplate></CollectionView.ItemTemplate>
   </CollectionView>

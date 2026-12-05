@@ -53,6 +53,8 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public string? Genitive { get; set; }
     public string? GrammarNotes { get; set; }
     public bool IsFavorite { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasManualEdits { get; set; }
     public List<string> ScanFolders { get; set; } = [];
     public string SourceLanguage { get; set; } = "de";
     public string TranslationLanguage { get; set; } = "fa";
@@ -72,12 +74,12 @@ internal sealed class CardDraft : INotifyPropertyChanged
         Antonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
         !string.IsNullOrWhiteSpace(GrammarNotes);
     [JsonIgnore]
-    internal bool NeedsEnrichment => NeedsOnlineFields || (CardType == CardType.Word && !HasDictionaryRelations) ||
+    internal bool NeedsEnrichment => !HasManualEdits && (NeedsOnlineFields || (CardType == CardType.Word && !HasDictionaryRelations) ||
         (!string.IsNullOrWhiteSpace(Definition) && string.IsNullOrWhiteSpace(DefinitionTranslation) &&
             (DefinitionLanguage ?? SourceLanguage) != TranslationLanguage) ||
         DictionaryExamples.Take(3).Any(example =>
             (!example.GeneratedLocally && (example.Language ?? SourceLanguage) != "en" && string.IsNullOrWhiteSpace(example.EnglishTranslation)) ||
-            example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation));
+            example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation)));
     [JsonIgnore]
     internal bool NeedsOnlineFields => string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition) || NeedsExamples;
     [JsonIgnore]

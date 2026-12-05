@@ -69,25 +69,25 @@ internal sealed class LanguageRegistry : ILanguageRegistry
             LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("tr", "tur", "7393381111E1152420FC4092CB44EEF4237580D21B92BF30D7D221AAD192C6B7")]),
         new("fr", "Français", "fr-FR", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("fr", "fra", "CED037562E8C80C13122DECE28DD477D399AF80911A28791A66A63AC1E3445CA")]),
         new("it", "Italiano", "it-IT", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("it", "ita", "B8F89E1E785118DAC4D51AE042C029A64EDB5C3EE42EF73027A6D412748D8827")]),
         new("es", "Español", "es-ES", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("es", "spa", "6F2E04D02774A18F01BED44B1111F2CD7F3BA7AC9DC4373CD3F898A40EA6B464")]),
         new("ro", "Română", "ro-MD", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("ro", "ron", "9ADFDE6B51BA4B97EFD10EA37C3070FD3FC2BAD7815E81F5C3C198CD96216CC9")]),
         new("pl", "Polski", "pl-PL", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("pl", "pol", "C4476CDBC0E33D898D32345122B7BE1CBF85ACE15F920F06C7714756E1EF79B2")]),
         new("pt", "Português", "pt-PT", false,
-            LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
+            LanguageCapability.Interface | LanguageCapability.Ocr | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget,
             [Ocr("pt", "por", "C4932B937207A9514B7514D518B931A99938C02A28A5A5A553F8599ED58B7DEB")]),
         new("zh", "中文（简体）", "zh-CN", false,
-            LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
+            LanguageCapability.Interface | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
 #if WINDOWS
             [Ocr("zh", "chi_sim", "A5FCB6F0DB1E1D6D8522F39DB4E848F05984669172E584E8D76B6B3141E1F730")]
 #else
@@ -95,7 +95,7 @@ internal sealed class LanguageRegistry : ILanguageRegistry
 #endif
         ),
         new("ar", "العربية", "ar-SA", true,
-            LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
+            LanguageCapability.Interface | LanguageCapability.TranslationSource | LanguageCapability.TranslationTarget | WindowsOnlyOcr,
 #if WINDOWS
             [Ocr("ar", "ara", "E3206D3DC87FD50C24A0FB9F01838615911D25168F4E64415244B67D2BB3E729")]
 #else

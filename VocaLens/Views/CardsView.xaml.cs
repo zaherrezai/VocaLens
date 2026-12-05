@@ -12,7 +12,11 @@ public partial class CardsView : ContentPage
     private readonly CardDraft[][]? folderVariants;
     private int index;
     private bool flipped;
+    private bool cardAnimating;
+    private CardEditPage? editor;
     private readonly bool practice;
+    private readonly bool preview;
+    private ContentPage? previewOwner;
     private readonly string? folder;
     private readonly HashSet<Guid> reviewed = [];
 
@@ -27,22 +31,41 @@ public partial class CardsView : ContentPage
     }
 
     private CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice, string? folder,
-        int startIndex, CardDraft[][]? folderVariants)
+        int startIndex, CardDraft[][]? folderVariants, bool preview = false)
     {
         this.model = model;
         this.practice = practice;
+        this.preview = preview;
+        flipped = preview;
         this.folder = folder;
         this.folderVariants = folderVariants;
         cards = deck.ToList();
         index = startIndex;
         InitializeComponent();
-        PageHeader.Attach(this, model);
+        Surface.Gesture += AnimateCard;
+        LexicalHeader.SpeechRequested += Speak;
+        if (preview) CardActions.InputTransparent = true;
+        else PageHeader.Attach(this, model);
         Render();
+    }
+
+    internal static View CreateAppearancePreview(ContentPage owner, ScannerViewModel model, IEnumerable<CardDraft> deck)
+    {
+        var cardPage = new CardsView(model, deck, false, null, 0, null, preview: true) { previewOwner = owner };
+        View content = cardPage.Content;
+        cardPage.Content = null;
+        content.SetDynamicResource(FlowDirectionProperty, "UiFlow");
+        return content;
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (editor != null && !Navigation.ModalStack.Contains(editor))
+        {
+            if (editor.Saved) Render();
+            editor = null;
+        }
         _ = CompleteCurrentCardAsync();
     }
 
@@ -51,7 +74,7 @@ public partial class CardsView : ContentPage
     private async Task CompleteCurrentCardAsync()
     {
         var card = cards.ElementAtOrDefault(index);
-        if (practice || card == null || !card.NeedsEnrichment || !completedOnOpen.Add(card.Id)) return;
+        if (preview || practice || card == null || !card.NeedsEnrichment || !completedOnOpen.Add(card.Id)) return;
         try
         {
             if (!await model.CompleteSavedCardAsync(card))
@@ -72,39 +95,44 @@ public partial class CardsView : ContentPage
     {
         speech?.Cancel();
         var card = cards.ElementAtOrDefault(index);
-        BindingContext = card;
+        if (!preview) BindingContext = card;
+        Sound.Text = card?.Pronunciation;
         Empty.IsVisible = card == null;
         Front.IsVisible = card != null && !flipped;
         Back.IsVisible = card != null && flipped;
         Counter.Text = card == null ? "0 cards" : $"{index + 1} / {cards.Count}";
-        Prev.IsEnabled = index > 0;
-        Next.IsEnabled = index + 1 < cards.Count;
         VariantLanguage.IsVisible = folderVariants?.ElementAtOrDefault(index) is { Length: > 1 };
-        Flip.IsEnabled = Heart.IsEnabled = Priority.IsEnabled = card != null;
-        Ribbon.IsVisible = card != null && !flipped && card.IsFavorite;
+        CardActions.IsVisible = card != null;
+        Heart.IsEnabled = Priority.IsEnabled = card != null;
+        Edit.IsVisible = card != null && (preview || model.Library.Contains(card));
         if (card == null) return;
+        Difficulty.IsVisible = preview || model.Library.Contains(card);
+        Difficulty.Rating = card.ReviewDifficulty ?? 0;
         if (VariantLanguage.IsVisible)
             VariantLanguage.Text = TranslationLanguageName(card);
-        FrontTitle.Text = BackTitle.Text = card.CardTitle;
+        FrontTitle.Text = card.CardTitle;
+        SourceLanguageLabel.Text = (LanguageRegistry.Default.Find(card.SourceLanguage)?.Name ?? card.SourceLanguage).ToUpperInvariant();
+        string? article = CardGrammar.Allows(card.PartOfSpeech, GrammarKind.Nominal) ? card.Article : null;
+        if (article != null && card.CardTitle.StartsWith(article + " ", StringComparison.CurrentCultureIgnoreCase))
+            article = null;
+        FrontArticle.Text = article;
+        FrontArticle.IsVisible = !string.IsNullOrWhiteSpace(article);
         Sound.IsVisible = !string.IsNullOrWhiteSpace(card.Pronunciation);
         bool hasMeaning = !string.IsNullOrWhiteSpace(card.Translation);
-        Meaning.Text = hasMeaning ? card.Translation : UiLanguage.Get("Translation pending");
-        Meaning.FontSize = hasMeaning ? 26 : 16;
-        Meaning.FlowDirection = hasMeaning && card.TranslationLanguage is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        Heart.Text = card.IsFavorite ? "♥" : "♡";
-        Priority.Text = card.IsUrgent ? "★" : "☆";
+        Heart.SetDynamicResource(ImageButton.SourceProperty, card.IsFavorite ? "V9Icon_heart_active" : "V9Icon_heart");
+        Priority.SetDynamicResource(ImageButton.SourceProperty, card.IsUrgent ? "V9Icon_star_active" : "V9Icon_star");
+        Heart.BackgroundColor = Priority.BackgroundColor = Colors.Transparent;
+        if (card.IsFavorite) Heart.SetDynamicResource(BackgroundColorProperty, "ThemeSoft");
+        if (card.IsUrgent) Priority.SetDynamicResource(BackgroundColorProperty, "ThemeSoft");
         SemanticProperties.SetHint(Priority, UiLanguage.Get(card.IsUrgent ? "Remove priority" : "Mark for priority review"));
         Kind.Text = string.Join(" · ", new[] { PartOfSpeech(card), card.LanguageLevel }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        DetailKind.Text = Kind.Text;
+        LexicalHeader.Show(card, PartOfSpeech(card));
         Details.Clear();
         if (!flipped) return;
         if (!string.Equals(card.Lemma, card.CardTitle, StringComparison.OrdinalIgnoreCase))
             AddDetail("Lemma", card.Lemma);
-        var grammar = new[] { ("Article", card.Article), ("Plural", card.Plural), ("Genitive", card.Genitive),
-            ("Präteritum", card.Praeteritum), ("Partizip II", card.PartizipII), ("Auxiliary", card.AuxiliaryVerb),
-            ("Comparative", card.DictionaryForms.FirstOrDefault(form => form.Tags is ["comparative"])?.Text),
-            ("Superlative", card.DictionaryForms.FirstOrDefault(form => form.Tags is ["superlative"])?.Text) };
-        var grammarRows = grammar.Append(("Gender", FormatTags(card.GrammarTags.Where(IsGender))))
+
+        var grammarRows = new[] { ("Gender", FormatTags(card.GrammarTags.Where(IsGender))) }
             .Append(("Grammar features", FormatTags(card.GrammarTags.Where(tag => !IsGender(tag)))))
             .Where(item => !string.IsNullOrWhiteSpace(item.Item2)).ToArray();
         if (grammarRows.Length > 0 || !string.IsNullOrWhiteSpace(card.GrammarNotes))
@@ -116,28 +144,30 @@ public partial class CardsView : ContentPage
                 Details.Add(new Label { Text = card.GrammarNotes, FontSize = 15 });
         }
         if (BuildInflectionView(card) is { } inflected)
-            AddExpandable(card.PartOfSpeech == "verb" ? "Full conjugation" : "Inflected forms", inflected);
+            AddExpandable(CardGrammar.Normalize(card.PartOfSpeech) == "verb" ? "Full conjugation" : "Inflected forms", inflected);
         string definitionTitle = string.IsNullOrWhiteSpace(card.DefinitionLanguage) ? UiLanguage.Get("Definition")
             : $"{UiLanguage.Get("Definition")} · {card.DefinitionLanguage.ToUpperInvariant()}";
-        AddDetail(definitionTitle, card.Definition);
+        AddLexicalText(definitionTitle, card.Definition, card.DefinitionLanguage);
         if (!string.Equals(card.Definition, card.DefinitionTranslation, StringComparison.Ordinal))
-            AddDetail("Definition translation", card.DefinitionTranslation);
+            AddLexicalText("Definition translation", card.DefinitionTranslation, card.TranslationLanguage);
         if (card.DictionaryExamples.Count > 0)
         {
             AddHeading("Examples");
-            foreach (var example in card.DictionaryExamples.Take(3))
+            foreach (var example in card.DictionaryExamples.Take(card.HasManualEdits ? card.DictionaryExamples.Count : 3))
             {
-                Details.Add(new Label { Text = example.Text, FontSize = 17 });
+                Details.Add(new Label { Text = example.Text, FontSize = 17, LineHeight = 1.24 });
                 if (!string.IsNullOrWhiteSpace(example.EnglishTranslation) &&
                     !string.Equals(example.Text, example.EnglishTranslation, StringComparison.Ordinal))
-                    Details.Add(new Label { Text = $"EN · {example.EnglishTranslation}", FontSize = 15 });
+                    Details.Add(new Label { Text = $"EN · {example.EnglishTranslation}", FontSize = 16, LineHeight = 1.24 });
                 if (!string.IsNullOrWhiteSpace(example.Translation) &&
-                    example.TranslationLanguage != "en")
-                    Details.Add(new Label { Text = $"{example.TranslationLanguage?.ToUpperInvariant()} · {example.Translation}", FontSize = 15,
+                    (example.TranslationLanguage != "en" || (card.HasManualEdits &&
+                        !string.Equals(example.EnglishTranslation, example.Translation, StringComparison.Ordinal))))
+                    Details.Add(new Label { Text = $"{example.TranslationLanguage?.ToUpperInvariant()} · {example.Translation}", FontSize = 16, LineHeight = 1.28,
                         FlowDirection = example.TranslationLanguage is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight });
             }
         }
-        else AddDetail("Examples", string.Join("\n", card.Examples));
+        if (card.DictionaryExamples.Count == 0 || card.HasManualEdits)
+            AddDetail("Examples", string.Join("\n", card.Examples));
         if (card.HasDictionaryRelations)
         {
             if (card.Synonyms.Count > 0) AddRelatedGroup(Details, "Synonyms", card.Synonyms, card);
@@ -171,6 +201,15 @@ public partial class CardsView : ContentPage
         AddDetail("Categories and tags", string.Join(", ", card.Categories.Concat(card.Tags)));
     }
 
+    private void AddLexicalText(string title, string? text, string? language)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        AddHeading(title);
+        var value = new Label { Text = text, FontSize = 16, LineHeight = 1.24,
+            FlowDirection = language is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        Details.Add(value);
+    }
+
     private void AddDetail(string title, string? value) // Shows a filled detail
     {
         if (string.IsNullOrWhiteSpace(value)) return;
@@ -181,18 +220,8 @@ public partial class CardsView : ContentPage
     private static string Terms(string title, IReadOnlyCollection<string> words) =>
         words.Count == 0 ? "" : $"{UiLanguage.Get(title)} · {string.Join(", ", words)}";
 
-    private static string PartOfSpeech(CardDraft card) => UiLanguage.Get(card.PartOfSpeech switch
-    {
-        "noun" => "Noun",
-        "verb" => "Verb",
-        "adj" => "Adjective",
-        "adv" => "Adverb",
-        "pron" => "Pronoun",
-        "prep" => "Preposition",
-        "num" => "Numeral",
-        "name" => "Proper noun",
-        _ => card.PartOfSpeech ?? card.CardType.ToString()
-    });
+    private static string PartOfSpeech(CardDraft card) =>
+        UiLanguage.Get(CardGrammar.Label(card.PartOfSpeech) ?? card.CardType.ToString());
 
     private void AddRelatedGroup(VerticalStackLayout layout, string title, IReadOnlyCollection<string> words, CardDraft? card)
     {
@@ -203,16 +232,16 @@ public partial class CardsView : ContentPage
         foreach (string word in filled)
         {
             var label = new Label { Text = word, Padding = new Thickness(9, 6), FontSize = 13 };
-            label.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#575561"), Color.FromArgb("#D2CDD9"));
+            label.SetDynamicResource(Label.TextColorProperty, "ThemeCardMuted");
             var chip = new Border
             {
                 Content = label, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 11 },
                 StrokeThickness = 1, Margin = new Thickness(0, 0, 6, 6)
             };
-            SetChipStroke(chip, "#B9B5C2", "#726A80");
-            chip.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F1EFF3"), Color.FromArgb("#3A3545"));
+            chip.SetDynamicResource(Border.StrokeProperty, "ThemeCardLine");
+            chip.SetDynamicResource(BackgroundColorProperty, "ThemeCardRaised");
             terms.Children.Add(chip);
-            if (card != null) _ = EnableRelatedCardAsync(chip, card, word);
+            if (!preview && card != null) _ = EnableRelatedCardAsync(chip, card, word);
         }
         layout.Add(terms);
     }
@@ -231,8 +260,9 @@ public partial class CardsView : ContentPage
             };
             SemanticProperties.SetDescription(button, $"{UiLanguage.Get("Add related card")} · {word}");
             button.Clicked += async (_, _) => await OpenRelatedCardAsync(button, card, word, entry);
-            SetChipStroke(chip, "#BDA6E6", "#A48ACB");
-            chip.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F1EBFF"), Color.FromArgb("#423454"));
+            chip.SetDynamicResource(Border.StrokeProperty, "ThemeCardLine");
+            chip.SetDynamicResource(BackgroundColorProperty, "ThemeCardRaised");
+            button.SetDynamicResource(Button.TextColorProperty, "ThemeCardAccent");
             chip.Content = button;
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
@@ -263,10 +293,10 @@ public partial class CardsView : ContentPage
     private static View? BuildInflectionView(CardDraft card)
     {
         var forms = card.DictionaryForms.Where(form => !string.IsNullOrWhiteSpace(form.Text) &&
-            !form.Tags.Any(tag => tag is "table-tags" or "inflection-template" or "class")).ToArray();
+            CardGrammar.IsDisplayForm(form) && CardGrammar.Allows(card.PartOfSpeech, CardGrammar.FormKind(form))).ToArray();
         if (forms.Length == 0) return null;
-        if (card.SourceLanguage != "de" || card.PartOfSpeech != "verb")
-            return BuildTwoColumnTable(forms.Select(FormRow).Distinct());
+        if (card.SourceLanguage != "de" || CardGrammar.Normalize(card.PartOfSpeech) != "verb")
+            return BuildFormPager(forms);
 
         var pronouns = new[]
         {
@@ -274,28 +304,75 @@ public partial class CardsView : ContentPage
             ("singular", "third-person", "er/sie/es"), ("plural", "first-person", "wir"),
             ("plural", "second-person", "ihr"), ("plural", "third-person", "sie/Sie")
         };
-        var table = new Grid { FlowDirection = FlowDirection.LeftToRight, ColumnSpacing = 4, RowSpacing = 1,
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star) } };
-        AddTableRow(table, 0, UiLanguage.Get("Person"), "Präsens", "Präteritum");
-        foreach (var (number, person, pronoun) in pronouns)
+        var summarized = new HashSet<DictionaryForm>();
+        string Cell(string number, string person, string tense)
         {
-            string ForTense(string tense) => string.Join(" / ", forms.Where(form => form.Tags.Contains("indicative") &&
-                form.Tags.Contains(tense) && form.Tags.Contains(number) && form.Tags.Contains(person))
-                .Select(form => form.Text).Distinct());
-            string present = ForTense("present");
-            string past = ForTense("preterite");
-            if (present.Length > 0 || past.Length > 0)
-                AddTableRow(table, table.RowDefinitions.Count, pronoun, present, past);
+            var variants = forms.Where(form =>
+                form.Tags.Contains(number) && form.Tags.Contains(person) &&
+                !form.Tags.Any(tag => tag is "subjunctive" or "subjunctive-i" or "subjunctive-ii" or
+                    "imperative" or "participle" or "infinitive" or "auxiliary") &&
+                (form.Tags.Contains(tense) || tense == "preterite" && form.Tags.Contains("past")))
+                .GroupBy(form => form.Text).ToArray();
+            var visible = variants.Take(3).ToArray();
+            foreach (var group in visible) summarized.UnionWith(group);
+            string text = string.Join(" / ", visible.Select(group => group.Key));
+            return variants.Length > visible.Length ? $"{text}  +{variants.Length - visible.Length}" : text;
         }
-        var other = forms.Where(form => !form.Tags.Contains("indicative") ||
-            !(form.Tags.Contains("present") || form.Tags.Contains("preterite")))
-            .Select(FormRow).Distinct().ToArray();
+
+        var rows = pronouns.Select(p => (Person: p.Item3, Present: Cell(p.Item1, p.Item2, "present"),
+            Past: Cell(p.Item1, p.Item2, "preterite")))
+            .Where(row => row.Present.Length > 0 || row.Past.Length > 0).ToArray();
+        if (rows.Length == 0) return BuildFormPager(forms);
+
         var content = new VerticalStackLayout { Spacing = 10 };
-        if (table.RowDefinitions.Count > 1) content.Add(table);
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacCatalyst())
+        {
+            var table = ConjugationTable(3);
+            AddTableRow(table, 0, UiLanguage.Get("Person"), "Präsens", "Präteritum");
+            foreach (var row in rows)
+                AddTableRow(table, table.RowDefinitions.Count, row.Person, ShowForm(row.Present), ShowForm(row.Past));
+            content.Add(table);
+        }
+        else
+        {
+            AddMobileTense("Präsens", rows.Select(row => (row.Person, row.Present)));
+            AddMobileTense("Präteritum", rows.Select(row => (row.Person, row.Past)));
+        }
+
+        var other = forms.Where(form => !summarized.Contains(form)).ToArray();
         if (other.Length > 0)
-            content.Add(CreateExpandable("Other verb forms", BuildTwoColumnTable(other)));
-        return content.Count > 0 ? content : BuildTwoColumnTable(forms.Select(FormRow).Distinct());
+            content.Add(CreateExpandable("Other verb forms", BuildFormPager(other)));
+        return content;
+
+        void AddMobileTense(string title, IEnumerable<(string Person, string Value)> cells)
+        {
+            var entries = cells.ToArray();
+            if (!entries.Any(entry => entry.Value.Length > 0)) return;
+            var table = ConjugationTable(2);
+            AddTableRow(table, 0, UiLanguage.Get("Person"), title);
+            foreach (var (person, value) in entries)
+                AddTableRow(table, table.RowDefinitions.Count, person, ShowForm(value));
+            content.Add(table);
+        }
+    }
+
+    private static string ShowForm(string text) => text.Length == 0 ? "—" : text;
+
+    private static Grid ConjugationTable(int columns)
+    {
+        var table = new Grid { FlowDirection = FlowDirection.LeftToRight, ColumnSpacing = 4, RowSpacing = 1 };
+        table.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
+        for (int i = 1; i < columns; i++)
+            table.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(3, GridUnitType.Star)));
+        return table;
+    }
+
+    private static CardFormPager BuildFormPager(IEnumerable<DictionaryForm> source)
+    {
+        var forms = source.DistinctBy(form => (FormRow(form), CardGrammar.Section(form))).ToArray();
+        var pager = new CardFormPager(i => BuildTwoColumnTable(new[] { FormRow(forms[i]) }));
+        pager.SetForms(forms.Select((form, i) => (i, CardGrammar.Section(form))));
+        return pager;
     }
 
     private static bool IsGender(string tag) => tag is "masculine" or "feminine" or "neuter" or "common-gender";
@@ -317,11 +394,11 @@ public partial class CardsView : ContentPage
             table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var caption = new Label { Text = label, Padding = new Thickness(8, 6), FontSize = 13,
                 FontAttributes = FontAttributes.Bold };
-            caption.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#523987"), Color.FromArgb("#DFC9FF"));
-            caption.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#EDE4FA"), Color.FromArgb("#423454"));
+            caption.SetDynamicResource(Label.TextColorProperty, "ThemeAccent");
+            caption.SetDynamicResource(BackgroundColorProperty, "ThemeCardRaised");
             var entry = new Label { Text = value, Padding = new Thickness(8, 6), FontSize = 15,
                 FlowDirection = FlowDirection.LeftToRight };
-            entry.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F8F5FC"), Color.FromArgb("#322A42"));
+            entry.SetDynamicResource(BackgroundColorProperty, "ThemeCard");
             table.Add(caption, 0, row);
             table.Add(entry, 1, row);
         }
@@ -334,9 +411,10 @@ public partial class CardsView : ContentPage
         for (int column = 0; column < values.Length; column++)
         {
             var cell = new Label { Text = values[column], Padding = new Thickness(6, 5), FontSize = 13,
-                FontAttributes = row == 0 ? FontAttributes.Bold : FontAttributes.None };
+                FontAttributes = row == 0 ? FontAttributes.Bold : FontAttributes.None,
+                LineBreakMode = LineBreakMode.WordWrap, VerticalTextAlignment = TextAlignment.Center };
             if (row % 2 == 0)
-                cell.SetAppThemeColor(Label.BackgroundColorProperty, Color.FromArgb("#F1EBFF"), Color.FromArgb("#423454"));
+                cell.SetDynamicResource(Label.BackgroundColorProperty, "ThemeCardRaised");
             table.Add(cell, column, row);
         }
     }
@@ -363,9 +441,11 @@ public partial class CardsView : ContentPage
 
     private void AddHeading(string title) // Labels a card section
     {
-        Details.Add(new BoxView { HeightRequest = 1, Color = Color.FromArgb("#D6CAEA") });
+        var divider = new BoxView { HeightRequest = 1 };
+        divider.SetDynamicResource(BoxView.ColorProperty, "ThemeBorder");
+        Details.Add(divider);
         var heading = new Label { Text = UiLanguage.Get(title), FontAttributes = FontAttributes.Bold, FontSize = 16 };
-        heading.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#543B83"), Color.FromArgb("#DBC9FF"));
+        heading.SetDynamicResource(Label.TextColorProperty, "ThemeCardAccent");
         Details.Add(heading);
     }
 
@@ -373,6 +453,7 @@ public partial class CardsView : ContentPage
 
     protected override void OnDisappearing() // Stops pronunciation
     {
+        Surface.CancelAnimations();
         speech?.Cancel();
         base.OnDisappearing();
     }
@@ -391,7 +472,7 @@ public partial class CardsView : ContentPage
             var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals(cards[index].SourceLanguage, StringComparison.OrdinalIgnoreCase));
             if (german == null)
             {
-                await DisplayAlertAsync("Pronunciation", "Install a speech voice for this card language in your device settings.", "OK");
+                await (previewOwner ?? this).DisplayAlertAsync("Pronunciation", "Install a speech voice for this card language in your device settings.", "OK");
                 return;
             }
             await TextToSpeech.Default.SpeakAsync(text, new SpeechOptions { Locale = german }, request.Token);
@@ -399,7 +480,7 @@ public partial class CardsView : ContentPage
         catch (OperationCanceledException) { }
         catch (Exception) when (!request.IsCancellationRequested)
         {
-            await DisplayAlertAsync("Pronunciation", "Audio is unavailable. Check your device's speech voice for this card language.", "OK");
+            await (previewOwner ?? this).DisplayAlertAsync("Pronunciation", "Audio is unavailable. Check your device's speech voice for this card language.", "OK");
         }
         catch (Exception) when (request.IsCancellationRequested) { }
         finally
@@ -408,8 +489,34 @@ public partial class CardsView : ContentPage
         }
     }
 
-    private void Previous(object? sender, EventArgs e) => Move(-1);
-    private void Forward(object? sender, EventArgs e) => Move(1);
+    private async void AnimateCard(int offset)
+    {
+        if (cardAnimating || editor != null || cards.ElementAtOrDefault(index + offset) == null) return;
+        cardAnimating = true;
+        try
+        {
+            if (offset == 0)
+            {
+                if (await Surface.RotateYToAsync(75, 85, Easing.CubicIn)) return;
+                Turn();
+                Surface.RotationY = -75;
+                await Surface.RotateYToAsync(0, 105, Easing.CubicOut);
+            }
+            else
+            {
+                double distance = Math.Min(44, Surface.Width / 6);
+                if (await Surface.TranslateToAsync(-distance * offset, 0, 85, Easing.CubicIn)) return;
+                Move(offset);
+                Surface.TranslationX = distance * offset;
+                await Surface.TranslateToAsync(0, 0, 115, Easing.CubicOut);
+            }
+        }
+        finally
+        {
+            Surface.TranslationX = Surface.RotationY = 0;
+            cardAnimating = false;
+        }
+    }
 
     private void Move(int offset)
     {
@@ -438,7 +545,7 @@ public partial class CardsView : ContentPage
         _ = CompleteCurrentCardAsync();
     }
 
-    private void Turn(object? sender, EventArgs e) // Reveals the answer and records practice
+    private void Turn() // Reveals the answer and records practice
     {
         flipped = !flipped;
         var card = cards[index];
@@ -449,6 +556,29 @@ public partial class CardsView : ContentPage
             model.SaveLibrary();
         }
         Render();
+    }
+
+    private async void EditCard(object? sender, EventArgs e)
+    {
+        if (editor != null || cards.ElementAtOrDefault(index) is not { } card || !model.Library.Contains(card)) return;
+        if (model.IsEnriching)
+        {
+            await DisplayAlertAsync(UiLanguage.Get("Edit card"), UiLanguage.Get("Another card request is running"), "OK");
+            return;
+        }
+
+        editor = new CardEditPage(card, () => !model.IsEnriching && model.Library.Contains(card) && model.TrySaveLibrary());
+        await Navigation.PushModalAsync(editor);
+    }
+
+    private async void ChangeDifficulty(object? sender, int rating)
+    {
+        var card = cards.ElementAtOrDefault(index);
+        if (card == null || !model.Library.Contains(card)) return;
+        if (model.TrySaveDifficulty(card, rating))
+            Render();
+        else
+            await DisplayAlertAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Could not save cards on this device."), "OK");
     }
 
     private void Favorite(object? sender, EventArgs e) // Saves favorite status
