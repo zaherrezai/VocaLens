@@ -25,7 +25,7 @@ internal sealed class WordToken : INotifyPropertyChanged
     public int Start { get; }
     public int Length { get; }
     public bool IsSelected => _isPhraseMode ? IsPhraseSelected : IsWordSelected;
-    public bool IsAdded => _isPhraseMode ? IsInPhraseBasket : IsInWordBasket;
+    public bool IsAdded => IsInWordBasket || IsInPhraseBasket;
 
     public bool IsPhraseMode
     {
@@ -104,23 +104,58 @@ internal sealed class SelectedPhrase
     public string Text => string.Join(" ", Words.Select(word => word.Text));
 }
 
-internal sealed class SelectionItem
+internal sealed class SelectionItem : INotifyPropertyChanged
 {
+    private string _text;
+    private string _editText;
+    private bool _isEditing;
+    private CardType _cardType;
+    private readonly WordToken[] _sourceWords;
     public bool CreatedHere { get; set; }
     public CardDraft? Draft { get; set; }
 
-    private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase) // Stores one basket item
+    private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase,
+        IEnumerable<WordToken>? sourceWords = null) // Stores one basket item
     {
-        CardType = cardType;
-        Text = text;
+        _cardType = cardType;
+        _text = text;
+        _editText = text;
         Word = word;
         Phrase = phrase;
+        _sourceWords = sourceWords?.OrderBy(token => token.Index).ToArray() ??
+            (word == null ? phrase?.Words.ToArray() ?? [] : [word]);
     }
 
-    public CardType CardType { get; }
-    public string Text { get; }
+    public CardType CardType { get => _cardType; private set { _cardType = value; PropertyChanged?.Invoke(this, new(nameof(CardType))); } }
+    public string Text { get => _text; private set { _text = value; PropertyChanged?.Invoke(this, new(nameof(Text))); } }
+    public string EditText { get => _editText; set { _editText = value; PropertyChanged?.Invoke(this, new(nameof(EditText))); } }
+    public bool IsEditing { get => _isEditing; private set { _isEditing = value; PropertyChanged?.Invoke(this, new(nameof(IsEditing))); } }
     public WordToken? Word { get; }
     public SelectedPhrase? Phrase { get; }
+    public IReadOnlyList<WordToken> SourceWords => _sourceWords;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal void BeginEdit()
+    {
+        EditText = Text;
+        IsEditing = true;
+    }
+
+    internal bool CommitEdit()
+    {
+        string value = EditText.Trim();
+        if (value.Length == 0) return false;
+        Text = value;
+        CardType = value.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word;
+        IsEditing = false;
+        return true;
+    }
+
+    internal void CancelEdit()
+    {
+        EditText = Text;
+        IsEditing = false;
+    }
 
     internal static SelectionItem FromText(string text) =>
         new(text.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word, text, null, null);
@@ -133,5 +168,10 @@ internal sealed class SelectionItem
     public static SelectionItem FromPhrase(SelectedPhrase phrase) // Creates a phrase item
     {
         return new SelectionItem(CardType.Phrase, phrase.Text, null, phrase);
+    }
+
+    public static SelectionItem FromJoinedWords(IEnumerable<WordToken> words, string text) // Creates one word from split OCR tokens
+    {
+        return new SelectionItem(CardType.Word, text, null, null, words);
     }
 }

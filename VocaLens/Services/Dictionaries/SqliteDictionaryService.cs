@@ -44,6 +44,77 @@ internal sealed class SqliteDictionaryService : IDictionaryService
         return matches.Take(query.Limit).ToArray();
     }
 
+    internal async Task<IReadOnlyList<DictionaryLookupMatch>> LookupHeadwordsAsync(IEnumerable<string> texts,
+        string sourceLanguage, string targetLanguage, CancellationToken cancellationToken = default)
+    {
+        string[] candidates = texts.Where(text => !string.IsNullOrWhiteSpace(text))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (candidates.Length == 0) return [];
+
+        string root = Path.Combine(FileSystem.AppDataDirectory, "packages", "dictionaries");
+        var bundled = LanguageRegistry.Default.Find(sourceLanguage)?.Packages.FirstOrDefault(package =>
+            package.Type == ResourcePackageType.Dictionary && package.Bundled && package.TargetLanguage == targetLanguage);
+        if (bundled != null) await EnsureBundledAsync(bundled, cancellationToken);
+        if (!Directory.Exists(root)) return [];
+        var currentPaths = LanguageRegistry.Default.All.SelectMany(language => language.Packages)
+            .Where(package => package.Type == ResourcePackageType.Dictionary)
+            .ToDictionary(package => package.Id, package =>
+                Path.Combine(Path.GetDirectoryName(ResourcePackageManager.GetPackagePath(package))!, "dictionary.db"),
+                StringComparer.OrdinalIgnoreCase);
+        var matches = new List<DictionaryLookupMatch>();
+        foreach (string database in Directory.EnumerateFiles(root, "dictionary.db", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string packageId = Path.GetRelativePath(root, database).Split(Path.DirectorySeparatorChar)[0];
+            if (currentPaths.TryGetValue(packageId, out var currentPath) &&
+                !database.Equals(currentPath, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                if (!await SupportsAsync(database, sourceLanguage, targetLanguage, cancellationToken)) continue;
+                matches.AddRange(await LookupHeadwordsInDatabaseAsync(database, candidates, sourceLanguage, cancellationToken));
+            }
+            catch (SqliteException)
+            {
+                // A broken optional dictionary must not prevent other installed dictionaries from working.
+            }
+        }
+        return matches;
+    }
+
+    private static async Task<IReadOnlyList<DictionaryLookupMatch>> LookupHeadwordsInDatabaseAsync(string databasePath,
+        IReadOnlyList<string> candidates, string sourceLanguage, CancellationToken token)
+    {
+        var result = new List<DictionaryLookupMatch>();
+        await using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync(token);
+        foreach (string[] batch in candidates.Chunk(350))
+        {
+            token.ThrowIfCancellationRequested();
+            var values = batch.Select((_, index) => $"($input{index},$normalized{index})");
+            string cte = string.Join(",", values);
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"""
+                WITH candidates(input,normalized) AS (VALUES {cte})
+                SELECT c.input,e.headword,e.lemma,e.part_of_speech
+                FROM candidates c JOIN entries e ON e.source_language=$language AND e.normalized_headword=c.normalized
+                UNION
+                SELECT c.input,e.headword,e.lemma,e.part_of_speech
+                FROM candidates c JOIN forms f ON f.normalized_form=c.normalized
+                    JOIN entries e ON e.id=f.entry_id AND e.source_language=$language
+                """;
+            command.Parameters.AddWithValue("$language", sourceLanguage);
+            for (int index = 0; index < batch.Length; index++)
+            {
+                command.Parameters.AddWithValue($"$input{index}", batch[index]);
+                command.Parameters.AddWithValue($"$normalized{index}", JsonlDictionaryImporter.Normalize(batch[index]));
+            }
+            await using var reader = await command.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+                result.Add(new(reader.GetString(0), reader.GetString(1), Text(reader, 2), Text(reader, 3)));
+        }
+        return result;
+    }
+
     internal static async Task<IReadOnlyList<DictionaryEntry>> LookupDatabaseAsync(string databasePath,
         DictionaryQuery query, CancellationToken cancellationToken = default)
     {

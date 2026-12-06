@@ -7,7 +7,7 @@ namespace VocaLens.Services.Ocr;
 
 internal sealed class OcrTextBuilder(bool rightToLeft = false)
 {
-    private static readonly Regex WordPattern = new(@"\p{L}[\p{L}\p{M}]*(?:[-‐‑’']\p{L}[\p{L}\p{M}]*)*");
+    private static readonly Regex WordPattern = new(@"\p{L}[\p{L}\p{M}]*(?:(?:[|¦]|[---'’])\p{L}[\p{L}\p{M}]*)*");
     private readonly StringBuilder text = new();
 
     internal List<WordToken> Words { get; } = [];
@@ -33,7 +33,8 @@ internal sealed class OcrTextBuilder(bool rightToLeft = false)
                 selection = new Rect(bounds.X + start * characterWidth, bounds.Y,
                     match.Length * characterWidth, bounds.Height);
             }
-            Words.Add(new WordToken(match.Value, Words.Count, offset + match.Index, match.Length) { Bounds = selection });
+            string word = match.Value.Replace("|", "").Replace("¦", "");
+            Words.Add(new WordToken(word, Words.Count, offset + match.Index, match.Length) { Bounds = selection });
         }
     }
 }

@@ -32,6 +32,9 @@ internal partial class ScannerViewModel : BaseViewModel
         ToggleTokenCommand = new RelayCommand(ToggleToken);
         AddSelectionCommand = new RelayCommand(AddSelection);
         RemoveSelectionCommand = new RelayCommand(RemoveSelection);
+        EditSelectionCommand = new RelayCommand(EditSelection);
+        SaveSelectionEditCommand = new RelayCommand(SaveSelectionEdit);
+        CancelSelectionEditCommand = new RelayCommand(CancelSelectionEdit);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
         RestoreLibrary();
@@ -48,6 +51,9 @@ internal partial class ScannerViewModel : BaseViewModel
     public ICommand ToggleTokenCommand { get; }
     public ICommand AddSelectionCommand { get; }
     public ICommand RemoveSelectionCommand { get; }
+    public ICommand EditSelectionCommand { get; }
+    public ICommand SaveSelectionEditCommand { get; }
+    public ICommand CancelSelectionEditCommand { get; }
     public ICommand ToggleCardsCommand { get; }
     public ICommand CancelGeminiCommand { get; }
     public IReadOnlyList<string> Providers { get; } = new[] { "Google Gemini", "OpenAI", "Custom" };
@@ -271,7 +277,8 @@ internal partial class ScannerViewModel : BaseViewModel
     private IEnumerable<WordToken> UnselectedWords()
     {
         var existing = WordBasketKeys();
-        return Words.Where(word => !word.IsWordSelected && !existing.Contains(CardIdentity.Normalize(word.Text)));
+        return Words.Where(word => !word.IsWordSelected && !word.IsAdded &&
+            !existing.Contains(CardIdentity.Normalize(word.Text)));
     }
 
     private void SelectAllWords()
@@ -383,6 +390,8 @@ internal partial class ScannerViewModel : BaseViewModel
         }
         ExtractedText = scan.Text;
         SelectedImage = ImageSource.FromStream(() => new MemoryStream(scan.Pixels, false));
+        if (string.Equals(language.Code, "de", StringComparison.OrdinalIgnoreCase))
+            await DetectAutomaticExpressionsAsync(language.Code);
         OnPropertyChanged(nameof(HasScan));
         RefreshSelectionState();
     }
@@ -444,7 +453,7 @@ internal partial class ScannerViewModel : BaseViewModel
         bool changed = false;
         foreach (var word in words)
         {
-            if (word.IsSelected == selected || (!_isPhraseMode && word.IsInWordBasket)) continue;
+            if (word.IsSelected == selected || word.IsAdded) continue;
             if (_isPhraseMode) word.IsPhraseSelected = selected;
             else word.IsWordSelected = selected;
             changed = true;
@@ -452,7 +461,7 @@ internal partial class ScannerViewModel : BaseViewModel
         if (changed) RefreshSelectionState();
     }
 
-    private void AddSelection() // Adds the current choice
+    private async void AddSelection() // Adds the current choice
     {
         if (IsEnriching) return;
         if (_isPhraseMode)
@@ -461,22 +470,116 @@ internal partial class ScannerViewModel : BaseViewModel
         }
         else
         {
-            AddWords();
+            await AddWordsAsync();
         }
         RefreshSelectionState();
     }
 
-    private void AddWords() // Adds separate words
+    private async Task AddWordsAsync() // Adds words and rejoins OCR fragments when the dictionary confirms the compound
     {
         var existing = WordBasketKeys();
-        foreach (WordToken word in Words.Where(word => word.IsWordSelected).OrderBy(word => word.Index))
+        WordToken[] selected = Words.Where(word => word.IsWordSelected).OrderBy(word => word.Index).ToArray();
+        var pair = TranslationLanguages.Current;
+        var merged = new Dictionary<WordToken, (string Text, WordToken[] Sources)>();
+        var consumed = new HashSet<WordToken>();
+
+        // A separable verb can place its particle at the end of a clause, far from its conjugated verb.
+        foreach (WordToken particle in selected.Where(word => SeparableParticles.Contains(word.Text,
+                     StringComparer.OrdinalIgnoreCase) && IsClauseFinalParticle(word)))
         {
+            foreach (WordToken verb in selected.Where(word => word.Index < particle.Index && !consumed.Contains(word))
+                         .OrderByDescending(word => word.Index))
+            {
+                if (!AreInSameClause(verb, particle)) continue;
+                string candidate = particle.Text + verb.Text;
+                string? dictionaryHeadword = await FindDictionaryHeadwordAsync(candidate,
+                    pair.SourceLanguage, pair.TargetLanguage);
+                if (dictionaryHeadword == null) continue;
+                merged[particle] = (dictionaryHeadword, [verb, particle]);
+                consumed.Add(verb);
+                consumed.Add(particle);
+                break;
+            }
+        }
+
+        for (int i = 0; i < selected.Length; i++)
+        {
+            WordToken word = selected[i];
+            if (merged.TryGetValue(word, out var separatedVerb))
+            {
+                if (existing.Add(CardIdentity.Normalize(separatedVerb.Text)))
+                    SelectionBasket.Add(SelectionItem.FromJoinedWords(separatedVerb.Sources, separatedVerb.Text));
+                continue;
+            }
+            if (consumed.Contains(word)) continue;
+            if (i + 1 < selected.Length && selected[i + 1].Index == word.Index + 1 &&
+                !consumed.Contains(selected[i + 1]))
+            {
+                WordToken next = selected[i + 1];
+                string joined = string.Concat(word.Text, next.Text);
+                ProviderStatus = $"{UiLanguage.Get("Checking dictionary")}: {joined}";
+                string? headword = await FindDictionaryHeadwordAsync(joined, pair.SourceLanguage, pair.TargetLanguage);
+                if (headword != null)
+                {
+                    if (existing.Add(CardIdentity.Normalize(headword)))
+                        SelectionBasket.Add(SelectionItem.FromJoinedWords(new[] { word, next }, headword));
+                    word.IsWordSelected = false;
+                    next.IsWordSelected = false;
+                    i++;
+                    continue;
+                }
+            }
             if (existing.Add(CardIdentity.Normalize(word.Text)))
                 SelectionBasket.Add(SelectionItem.FromWord(word));
             word.IsWordSelected = false;
         }
+        foreach (WordToken word in selected) word.IsWordSelected = false;
         foreach (var word in Words)
-            word.IsInWordBasket = existing.Contains(CardIdentity.Normalize(word.Text));
+            word.IsInWordBasket = SelectionBasket.Any(item => item.CardType == CardType.Word &&
+                item.SourceWords.Contains(word));
+        ProviderStatus = SelectionBasket.Count > 0
+            ? $"{UiLanguage.Get("Added to selection")}: {string.Join(", ", selected.Select(word => word.Text))}"
+            : UiLanguage.Get("Select at least one word");
+    }
+
+    private static readonly string[] SeparableParticles =
+        ["ab", "an", "auf", "aus", "bei", "ein", "fest", "her", "hin", "los", "mit", "nach", "nieder", "vor", "weg", "weiter", "wieder", "zu", "zurück", "zusammen", "durch", "über", "um", "unter", "voll", "vorbei", "vorüber", "weg", "wieder"];
+
+    private bool IsClauseFinalParticle(WordToken particle)
+    {
+        int end = Math.Min(ExtractedText.Length, particle.Start + particle.Length);
+        if (end >= ExtractedText.Length) return true;
+        string after = ExtractedText[end..];
+        int boundary = after.IndexOfAny(['.', '!', '?', ';', ':', '\n']);
+        string clauseTail = boundary >= 0 ? after[..boundary] : after;
+        return !Regex.IsMatch(clauseTail, @"\p{L}");
+    }
+
+    private bool AreInSameClause(WordToken first, WordToken second)
+    {
+        int start = Math.Min(first.Start + first.Length, second.Start + second.Length);
+        int end = Math.Max(first.Start, second.Start);
+        if (start >= end || start >= ExtractedText.Length) return true;
+        string between = ExtractedText[start..Math.Min(end, ExtractedText.Length)];
+        return !between.Any(character => character is '.' or '!' or '?' or ';' or ':' or '\n');
+    }
+
+    private static async Task<string?> FindDictionaryHeadwordAsync(string candidate, string sourceLanguage,
+        string targetLanguage)
+    {
+        string normalized = JsonlDictionaryImporter.Normalize(candidate);
+        foreach (string target in new[] { targetLanguage, "und" }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var matches = await SqliteDictionaryService.Default.LookupAsync(
+                new DictionaryQuery(candidate, sourceLanguage, target, 8));
+            var exact = matches.FirstOrDefault(entry =>
+                string.Equals(JsonlDictionaryImporter.Normalize(entry.Headword), normalized, StringComparison.Ordinal) ||
+                string.Equals(JsonlDictionaryImporter.Normalize(entry.Lemma ?? string.Empty), normalized, StringComparison.Ordinal) ||
+                entry.Forms?.Any(form => string.Equals(JsonlDictionaryImporter.Normalize(form.Text), normalized,
+                    StringComparison.Ordinal)) == true);
+            if (exact != null) return exact.Headword;
+        }
+        return null;
     }
 
     private void AddPhrase() // Adds one phrase
@@ -523,11 +626,10 @@ internal partial class ScannerViewModel : BaseViewModel
                 OnPropertyChanged(nameof(CardsJson));
             }
         }
-        if (item.Word != null)
+        if (item.CardType == CardType.Word)
         {
-            string key = CardIdentity.Normalize(item.Word.Text);
-            foreach (var word in Words.Where(word => CardIdentity.Normalize(word.Text) == key))
-                word.IsInWordBasket = false;
+            foreach (WordToken sourceWord in item.SourceWords)
+                sourceWord.IsInWordBasket = SelectionBasket.Any(entry => entry.SourceWords.Contains(sourceWord));
         }
 
         if (item.Phrase != null)
@@ -538,6 +640,39 @@ internal partial class ScannerViewModel : BaseViewModel
             }
         }
         RefreshSelectionState();
+    }
+
+    private void EditSelection(object? value)
+    {
+        if (!IsEnriching && value is SelectionItem item) item.BeginEdit();
+    }
+
+    private async void SaveSelectionEdit(object? value)
+    {
+        if (IsEnriching || value is not SelectionItem item) return;
+        if (!item.CommitEdit())
+        {
+            ProviderStatus = UiLanguage.Get("Enter a word or phrase before saving");
+            return;
+        }
+        ProviderStatus = $"{UiLanguage.Get("Updated selection")}: {item.Text}";
+        if (item.Draft is not { } card ||
+            (string.Equals(card.CardTitle, item.Text, StringComparison.Ordinal) && card.CardType == item.CardType)) return;
+
+        card.PrepareForTitleRetry(item.Text, item.CardType);
+        card.GenerationStatus = $"{UiLanguage.Get("Checking dictionary")}: {card.CardTitle}";
+        ProviderStatus = card.GenerationStatus;
+        if (!TrySaveLibrary())
+        {
+            ProviderStatus = UiLanguage.Get("Could not save cards on this device.");
+            return;
+        }
+        await CompleteSavedCardAsync(card);
+    }
+
+    private void CancelSelectionEdit(object? value)
+    {
+        if (!IsEnriching && value is SelectionItem item) item.CancelEdit();
     }
 
     internal async Task<CardDraft[]> CreateSelectionCardsAsync()
@@ -570,16 +705,19 @@ internal partial class ScannerViewModel : BaseViewModel
         _geminiCancellation = cancellation;
         try
         {
-            var rejected = await PrepareCardDraftsAsync(pair, items, fromScan, cancellation.Token);
+            PrepareCardDrafts(pair, items, fromScan);
             var batch = CardDrafts.ToArray();
             if (batch.Length > 0)
                 await CompleteCardsAsync(batch, pair, fromScan ? ExtractedText : "", cancellation.Token);
-            else if (rejected.Count == 0)
+            else
                 ProviderStatus = UiLanguage.Get("Selected cards already have translations");
-            if (rejected.Count > 0)
+            var missingDictionary = items.Select(item => item.Draft).OfType<CardDraft>()
+                .Where(card => card.DictionaryEntryMissing).Select(card => card.DisplayText)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (missingDictionary.Length > 0)
             {
-                string message = $"{UiLanguage.Get("Words not found in Kaikki")} · {string.Join(", ", rejected)}";
-                ProviderStatus = items.Any(item => item.Draft != null) ? $"{ProviderStatus} · {message}" : message;
+                string message = $"{UiLanguage.Get("Words not found in Kaikki")} · {string.Join(", ", missingDictionary)}";
+                ProviderStatus = batch.Length > 0 ? $"{ProviderStatus} · {message}" : message;
             }
 
             foreach (var item in items) item.CreatedHere = false;
@@ -587,12 +725,16 @@ internal partial class ScannerViewModel : BaseViewModel
         catch (OperationCanceledException)
         {
             ProviderStatus = UiLanguage.Get("Request cancelled");
+            foreach (var card in items.Select(item => item.Draft).OfType<CardDraft>().Where(card => card.NeedsEnrichment))
+                card.GenerationStatus = $"{UiLanguage.Get("Request cancelled")} · {card.CardTitle}";
         }
         catch (Exception ex)
         {
             _ = AppDiagnostics.RecordAsync(DiagnosticEvent.CardCompletionFailed);
             System.Diagnostics.Debug.WriteLine(ex);
             ProviderStatus = UiLanguage.Get("Could not check the offline dictionary.");
+            foreach (var card in items.Select(item => item.Draft).OfType<CardDraft>().Where(card => card.NeedsEnrichment))
+                card.GenerationStatus = $"{ProviderStatus} · {card.CardTitle}";
         }
         finally
         {
@@ -604,29 +746,21 @@ internal partial class ScannerViewModel : BaseViewModel
         }
     }
 
-    private async Task<List<string>> PrepareCardDraftsAsync(LanguagePair pair, SelectionItem[] items, bool fromScan,
-        CancellationToken token)
+    private void PrepareCardDrafts(LanguagePair pair, SelectionItem[] items, bool fromScan)
     {
         CardDrafts.Clear();
-        var rejected = new List<string>();
+        int itemNumber = 0;
         foreach (var item in items)
         {
-            token.ThrowIfCancellationRequested();
+            itemNumber++;
+            ProviderStatus = $"{UiLanguage.Get("Preparing card")} · {item.Text} ({itemNumber}/{items.Length})";
             var matches = Library.Where(existing => CardIdentity.Matches(existing, item.CardType,
                 pair.SourceLanguage, pair.TargetLanguage, item.Text)).ToArray();
             bool isNew = matches.Length == 0;
             var card = isNew
-                ? new CardDraft(item.CardType, item.Text, item.Word != null ? [item.Word.Index]
-                    : item.Phrase?.Words.Select(word => word.Index).ToArray() ?? [])
+                ? new CardDraft(item.CardType, item.Text, item.SourceWords.Select(word => word.Index).ToArray())
                     { SourceLanguage = pair.SourceLanguage, TranslationLanguage = pair.TargetLanguage }
                 : CardIdentity.Best(matches);
-            if (pair.SourceLanguage == "de" && item.CardType == CardType.Word && !card.HasDictionaryRelations &&
-                !await DictionaryCardEnrichment.Default.FillAsync(card, token))
-            {
-                item.Draft = null;
-                rejected.Add(item.Text);
-                continue;
-            }
             if (isNew)
             {
                 Library.Add(card);
@@ -635,46 +769,112 @@ internal partial class ScannerViewModel : BaseViewModel
             if (fromScan && currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
                 card.ScanFolders.Add(currentScanFolder);
             item.Draft = card;
-            if (card.NeedsEnrichment && !CardDrafts.Contains(card)) CardDrafts.Add(card);
+            if (card.NeedsEnrichment)
+            {
+                if (!CardDrafts.Contains(card)) CardDrafts.Add(card);
+            }
         }
-        return rejected;
     }
 
     private async Task CompleteCardsAsync(CardDraft[] batch, LanguagePair pair, string context, CancellationToken token)
     {
+        int cardNumber = 0;
         foreach (var card in batch)
         {
             token.ThrowIfCancellationRequested();
-            try { await DictionaryCardEnrichment.Default.FillAsync(card, token); }
+            cardNumber++;
+            card.GenerationStatus = $"{UiLanguage.Get("Checking dictionary")} · {card.CardTitle} ({cardNumber}/{batch.Length})";
+            ProviderStatus = card.GenerationStatus;
+            bool found = false;
+            try { found = await DictionaryCardEnrichment.Default.FillAsync(card, token); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 System.Diagnostics.Debug.WriteLine(ex);
+            }
+            if (pair.SourceLanguage == "de" && card.CardType == CardType.Word)
+            {
+                card.DictionaryEntryMissing = !found;
+                if (!found)
+                {
+                    card.GenerationStatus = $"{UiLanguage.Get("Not found in dictionary; sending to AI")} · {card.CardTitle}";
+                    ProviderStatus = card.GenerationStatus;
+                }
+                else
+                {
+                    card.GenerationStatus = $"{UiLanguage.Get("Dictionary entry found")} · {card.CardTitle}";
+                }
+            }
+            else if (!found && card.CardType == CardType.Phrase)
+            {
+                card.GenerationStatus = $"{UiLanguage.Get("Not found in dictionary; sending to AI")} · {card.CardTitle}";
             }
         }
 
         var translator = OfflineTranslation.ForCards(pair);
         bool useOllama = translator?.Id == "ollama" && translator.Supports(pair);
-        var onlineCards = batch.Where(card => !useOllama && card.NeedsOnlineFields).ToArray();
-        string? onlineFailure = onlineCards.Length == 0 ? null
-            : await TryEnrichOnlineAsync(onlineCards, pair.SourceLanguage, pair.TargetLanguage, context, token);
+        var onlineCards = batch.Where(card => !useOllama && (card.NeedsOnlineFields || card.DictionaryEntryMissing)).ToArray();
+        string? onlineFailure = null;
+        for (int i = 0; i < onlineCards.Length; i++)
+        {
+            var card = onlineCards[i];
+            card.GenerationStatus = $"{UiLanguage.Get("AI is processing")} · {card.CardTitle} ({i + 1}/{onlineCards.Length})";
+            ProviderStatus = card.GenerationStatus;
+            string? failure = await TryEnrichOnlineAsync([card], pair.SourceLanguage, pair.TargetLanguage, context, token);
+            if (failure != null)
+            {
+                onlineFailure ??= failure;
+                card.GenerationStatus = $"{UiLanguage.Get("AI could not complete this card")} · {card.CardTitle}";
+            }
+            else if (!card.NeedsEnrichment)
+            {
+                card.GenerationStatus = $"{UiLanguage.Get("AI finished")} · {card.CardTitle} ({i + 1}/{onlineCards.Length})";
+            }
+            else if (card.DictionaryEntryMissing && !card.NeedsOnlineFields)
+            {
+                card.GenerationStatus = $"{UiLanguage.Get("AI finished")} · {card.CardTitle} · {UiLanguage.Get("Not found in dictionary")}";
+            }
+            else
+            {
+                card.GenerationStatus = $"{UiLanguage.Get("Card is incomplete; edit or retry")} · {card.CardTitle}";
+            }
+            ProviderStatus = card.GenerationStatus;
+        }
         if (useOllama && !await translator!.IsAvailableAsync(pair, token))
         {
             ProviderStatus = UiLanguage.Get("The selected Ollama model is unavailable.");
+            foreach (var card in batch)
+                card.GenerationStatus = $"{ProviderStatus} · {card.CardTitle}";
             return;
         }
+        cardNumber = 0;
         foreach (var card in batch)
         {
             token.ThrowIfCancellationRequested();
+            cardNumber++;
+            if (useOllama)
+            {
+                card.GenerationStatus = $"{UiLanguage.Get("AI is processing")} · {card.CardTitle} ({cardNumber}/{batch.Length})";
+                ProviderStatus = card.GenerationStatus;
+            }
             await TryTranslateWithModelAsync(card, pair, translator, token);
             await FillLocalCardDetailsAsync(card, pair, context, translator, token);
             await DictionaryCardEnrichment.TranslateFieldsAsync(card, translator, token);
+            if (!card.NeedsEnrichment && (string.IsNullOrWhiteSpace(card.GenerationStatus) || useOllama))
+                card.GenerationStatus = $"{UiLanguage.Get("Card is complete")} · {card.CardTitle}" +
+                    (card.DictionaryEntryMissing ? $" · {UiLanguage.Get("Not found in dictionary")}" : "");
+            else if (card.DictionaryEntryMissing && !card.NeedsOnlineFields && useOllama)
+                card.GenerationStatus = $"{UiLanguage.Get("AI finished")} · {card.CardTitle} · {UiLanguage.Get("Not found in dictionary")}";
+            else if (card.NeedsEnrichment && !onlineCards.Contains(card))
+                card.GenerationStatus = $"{UiLanguage.Get("Card is incomplete; edit or retry")} · {card.CardTitle}";
+            if (useOllama || !onlineCards.Contains(card)) ProviderStatus = card.GenerationStatus ?? "";
         }
 
         int translated = batch.Count(card => !string.IsNullOrWhiteSpace(card.Translation));
         int translationOnly = batch.Count(card => !string.IsNullOrWhiteSpace(card.Translation) && !card.HasLearningDetails);
+        int complete = batch.Count(card => !card.NeedsOnlineFields);
         ProviderStatus = onlineFailure == null && onlineCards.Length > 0
-            ? $"{UiLanguage.Get("Cards completed online")} · {translated}/{batch.Length}"
-            : $"{UiLanguage.Get("Translated offline")} {translated}/{batch.Length}";
+            ? $"{UiLanguage.Get("Cards completed online")} · {complete}/{batch.Length}"
+            : $"{UiLanguage.Get("Card generation finished")} · {complete}/{batch.Length}";
         if (onlineFailure != null) ProviderStatus = $"{onlineFailure} · {ProviderStatus}";
         if (translationOnly > 0) ProviderStatus += $" · {UiLanguage.Get("Translation only")} {translationOnly}";
         if (translated < batch.Length) ProviderStatus += $" · {UiLanguage.Get("Some cards need a translation")}";

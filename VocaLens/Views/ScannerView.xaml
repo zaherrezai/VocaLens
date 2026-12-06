@@ -115,10 +115,30 @@
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectionBasket}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6" Padding="4">
                             <Label Text="{Binding CardType}" FontAttributes="Bold" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="×" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Remove item"
+                            <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center">
+                                <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding IsEditing}" Value="True"><Setter Property="IsVisible" Value="False"/></DataTrigger></Label.Triggers>
+                            </Label>
+                            <Entry Grid.Column="1" Text="{Binding EditText}" IsVisible="False" VerticalOptions="Center" ClearButtonVisibility="WhileEditing" ReturnType="Done">
+                                <Entry.Triggers><DataTrigger TargetType="Entry" Binding="{Binding IsEditing}" Value="True"><Setter Property="IsVisible" Value="True"/></DataTrigger></Entry.Triggers>
+                            </Entry>
+                            <Button Grid.Column="2" Text="✎" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Edit item"
+                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.EditSelectionCommand}"
+                                    CommandParameter="{Binding .}">
+                                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsEditing}" Value="True"><Setter Property="IsVisible" Value="False"/></DataTrigger></Button.Triggers>
+                            </Button>
+                            <Button Grid.Column="2" Text="✓" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Save edit" IsVisible="False"
+                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.SaveSelectionEditCommand}"
+                                    CommandParameter="{Binding .}">
+                                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsEditing}" Value="True"><Setter Property="IsVisible" Value="True"/></DataTrigger></Button.Triggers>
+                            </Button>
+                            <Button Grid.Column="3" Text="↶" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel edit" IsVisible="False"
+                                    Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.CancelSelectionEditCommand}"
+                                    CommandParameter="{Binding .}">
+                                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsEditing}" Value="True"><Setter Property="IsVisible" Value="True"/></DataTrigger></Button.Triggers>
+                            </Button>
+                            <Button Grid.Column="4" Text="×" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" HeightRequest="28" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Remove item"
                                     Command="{Binding Source={x:Reference ScannerPage}, Path=BindingContext.RemoveSelectionCommand}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
@@ -146,15 +166,17 @@
                 </Grid>
             </Border>
         </Grid>
-        <Grid x:Name="ScanTools" RowDefinitions="Auto,42" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8" RowSpacing="2">
-            <Grid Grid.Row="1" ColumnDefinitions="*,28" FlowDirection="LeftToRight" VerticalOptions="Fill" ColumnSpacing="4" Margin="12,5,8,5">
+        <Grid x:Name="ScanTools" RowDefinitions="Auto,Auto" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8" RowSpacing="2">
+            <Border Grid.Row="1" Margin="8,3,8,5" Padding="8,4" Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeSoft}">
+              <Grid ColumnDefinitions="*,28" FlowDirection="LeftToRight" VerticalOptions="Center" ColumnSpacing="4">
                 <Button Grid.Column="1" Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
                 <ScrollView x:Name="StatusScroll" Orientation="Neither" VerticalScrollBarVisibility="Never">
-                    <Label x:Name="StatusText" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" HorizontalTextAlignment="Start" VerticalOptions="Center">
+                    <Label x:Name="StatusText" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="13" MaxLines="3" LineBreakMode="WordWrap" HorizontalTextAlignment="Start" VerticalOptions="Center">
                         <Label.GestureRecognizers><TapGestureRecognizer Tapped="ShowStatus"/></Label.GestureRecognizers>
                     </Label>
                 </ScrollView>
-            </Grid>
+              </Grid>
+            </Border>
             <Border Margin="0,6,0,0" Padding="5" StrokeThickness="1" StrokeShape="RoundRectangle 7"
                     Stroke="{DynamicResource ThemeLine}" BackgroundColor="{DynamicResource ThemeCommandSurface}">
               <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
