@@ -2,6 +2,8 @@ namespace VocaLens.Models;
 
 internal sealed record DictionaryQuery(string Text, string SourceLanguage, string TargetLanguage, int Limit = 10);
 
+internal sealed record DictionaryLookupMatch(string QueryText, string Headword, string? Lemma, string? PartOfSpeech);
+
 internal sealed record DictionaryForm(string Text, IReadOnlyList<string> Tags);
 
 internal sealed record DictionaryExample(string Text, string? Translation, string? Language = null,

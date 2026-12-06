@@ -46,7 +46,7 @@ internal partial class ScannerViewModel
         {
             var pair = new LanguagePair(card.SourceLanguage, card.TranslationLanguage);
             await CompleteCardsAsync([card], pair, "", CancellationToken.None);
-            return true;
+            return !card.NeedsEnrichment;
         }
         finally
         {
@@ -110,7 +110,12 @@ internal partial class ScannerViewModel
                 return UiLanguage.Get("No internet connection");
 
             var prompt = CardProviderClient.CreatePrompt(context, batch, source, target);
-            var client = new CardProviderClient(providerName, prompt, batch.Select(card => card.Id).ToArray(), status => ProviderStatus = status);
+            var client = new CardProviderClient(providerName, prompt, batch.Select(card => card.Id).ToArray(), status =>
+            {
+                string current = $"{string.Join(", ", batch.Select(card => card.CardTitle))} · {status}";
+                ProviderStatus = current;
+                foreach (var card in batch) card.GenerationStatus = current;
+            });
             using var onlineBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             onlineBudget.CancelAfter(TimeSpan.FromSeconds(30));
             string responseText = await client.SendAsync(provider, onlineBudget.Token);

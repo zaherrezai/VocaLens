@@ -84,10 +84,9 @@ public partial class ScannerView : ContentPage
         if (next != wide) Panel.IsVisible = next;
         wide = next;
         FrameGrid.Padding = OperatingSystem.IsWindows() ? new Thickness(22, 12, 22, 0) : new Thickness(10, 8, 10, 0);
-        Workspace.ColumnDefinitions[0].Width = GridLength.Star;
-        double area = Workspace.Width > 0 ? Workspace.Width : FrameGrid.Width;
-        var basketWidth = desktop && area < 650 ? Math.Clamp(area * .32, 132, 210) : Math.Clamp(area * .25, 210, 290);
-        Workspace.ColumnDefinitions[1].Width = new GridLength(wide && Panel.IsVisible ? basketWidth : 0);
+        Workspace.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        Workspace.ColumnDefinitions[1].Width = wide && Panel.IsVisible
+            ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);

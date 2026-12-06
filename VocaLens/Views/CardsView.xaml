@@ -7,22 +7,26 @@
   <Setter Property="CornerRadius" Value="7"/><Setter Property="MinimumHeightRequest" Value="36"/>
   <Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="14"/>
  </Style></ContentPage.Resources>
- <Grid Padding="{OnPlatform WinUI='24,8,24,16', Default='12,6,12,10'}" RowDefinitions="Auto,*" RowSpacing="8" MaximumWidthRequest="{OnPlatform WinUI=652, Default=540}" VerticalOptions="Fill" HorizontalOptions="Fill">
+ <Grid Padding="{OnPlatform WinUI='24,8,24,16', Default='12,6,12,10'}" RowDefinitions="Auto,Auto,*" RowSpacing="8" MaximumWidthRequest="{OnPlatform WinUI=652, Default=540}" VerticalOptions="Fill" HorizontalOptions="Fill">
   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
    <Label x:Name="Counter" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"/>
    <Button x:Name="VariantLanguage" Grid.Column="1" IsVisible="False" Clicked="ChangeVariantLanguage"
            SemanticProperties.Description="{DynamicResource UiOfflineTarget}"/>
   </Grid>
-  <Border Grid.Row="1" Padding="0" Stroke="{DynamicResource ThemeCardLine}" StrokeThickness="1"
+  <Label x:Name="OperationStatus" Grid.Row="1" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" IsVisible="False"/>
+  <Border x:Name="CardFrame" Grid.Row="2" Padding="0" Stroke="{DynamicResource ThemeCardLine}" StrokeThickness="1"
           StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeCard}">
    <Grid RowDefinitions="Auto,*" RowSpacing="4">
-    <Grid x:Name="CardActions" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" Padding="9,0">
+     <Grid x:Name="CardActions" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="2" Padding="9,0">
      <views:DifficultyBar x:Name="Difficulty" HorizontalOptions="Start" RatingRequested="ChangeDifficulty"/>
-     <ImageButton x:Name="Edit" Grid.Column="1" Source="{DynamicResource V9Icon_edit}" Style="{StaticResource ToolbarIconButton}"
+      <ImageButton x:Name="RetryAI" Grid.Column="1" Source="{DynamicResource V9Icon_refresh}" Style="{StaticResource ToolbarIconButton}"
+                   IsVisible="False" Clicked="RetryWithAI" SemanticProperties.Description="{DynamicResource UiRetryWithAi}"
+                   ToolTipProperties.Text="{DynamicResource UiRetryWithAi}"/>
+      <ImageButton x:Name="Edit" Grid.Column="2" Source="{DynamicResource V9Icon_edit}" Style="{StaticResource ToolbarIconButton}"
                   Clicked="EditCard" SemanticProperties.Description="{DynamicResource UiEditCard}" ToolTipProperties.Text="{DynamicResource UiEditCard}"/>
-     <ImageButton x:Name="Priority" Grid.Column="2" Source="{DynamicResource V9Icon_star}" Style="{StaticResource ToolbarIconButton}"
+      <ImageButton x:Name="Priority" Grid.Column="3" Source="{DynamicResource V9Icon_star}" Style="{StaticResource ToolbarIconButton}"
                   Clicked="TogglePriority" SemanticProperties.Description="{DynamicResource UiPriorityReview}" ToolTipProperties.Text="{DynamicResource UiPriorityReview}"/>
-     <ImageButton x:Name="Heart" Grid.Column="3" Source="{DynamicResource V9Icon_heart}" Style="{StaticResource ToolbarIconButton}"
+      <ImageButton x:Name="Heart" Grid.Column="4" Source="{DynamicResource V9Icon_heart}" Style="{StaticResource ToolbarIconButton}"
                   Clicked="Favorite" SemanticProperties.Description="Toggle favorite" ToolTipProperties.Text="Toggle favorite"/>
     </Grid>
     <views:CardSurface x:Name="Surface" Grid.Row="1" BackgroundColor="Transparent">
@@ -40,6 +44,7 @@
       </Grid>
       <Label x:Name="Sound"  FontSize="17" HorizontalTextAlignment="Center"/>
       <Border Padding="14,5" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="{DynamicResource ThemeSoft}" StrokeShape="RoundRectangle 7"><Label x:Name="Kind" TextColor="{DynamicResource ThemeOnSoft}"/></Border>
+      <Label x:Name="CardStatus" FontSize="12" HorizontalTextAlignment="Center" IsVisible="False"/>
      </VerticalStackLayout>
     </ScrollView>
     <ScrollView x:Name="Back">

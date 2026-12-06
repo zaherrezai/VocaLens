@@ -46,6 +46,17 @@ public partial class CardsView : ContentPage
         LexicalHeader.SpeechRequested += Speak;
         if (preview) CardActions.InputTransparent = true;
         else PageHeader.Attach(this, model);
+        OperationStatus.Text = model.ProviderStatus;
+        OperationStatus.IsVisible = !string.IsNullOrWhiteSpace(model.ProviderStatus);
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(model.ProviderStatus))
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    OperationStatus.Text = model.ProviderStatus;
+                    OperationStatus.IsVisible = !string.IsNullOrWhiteSpace(model.ProviderStatus);
+                });
+        };
         Render();
     }
 
@@ -56,39 +67,6 @@ public partial class CardsView : ContentPage
         cardPage.Content = null;
         content.SetDynamicResource(FlowDirectionProperty, "UiFlow");
         return content;
-    }
-
-    protected override void OnAppearing()
-    {
-        base.OnAppearing();
-        if (editor != null && !Navigation.ModalStack.Contains(editor))
-        {
-            if (editor.Saved) Render();
-            editor = null;
-        }
-        _ = CompleteCurrentCardAsync();
-    }
-
-    private readonly HashSet<Guid> completedOnOpen = [];
-
-    private async Task CompleteCurrentCardAsync()
-    {
-        var card = cards.ElementAtOrDefault(index);
-        if (preview || practice || card == null || !card.NeedsEnrichment || !completedOnOpen.Add(card.Id)) return;
-        try
-        {
-            if (!await model.CompleteSavedCardAsync(card))
-                completedOnOpen.Remove(card.Id);
-            else if (ReferenceEquals(card, cards.ElementAtOrDefault(index)))
-                Render();
-            else
-                _ = CompleteCurrentCardAsync();
-        }
-        catch (Exception ex)
-        {
-            completedOnOpen.Remove(card.Id);
-            System.Diagnostics.Debug.WriteLine(ex);
-        }
     }
 
     private void Render() // Displays the current face
@@ -103,9 +81,28 @@ public partial class CardsView : ContentPage
         Counter.Text = card == null ? "0 cards" : $"{index + 1} / {cards.Count}";
         VariantLanguage.IsVisible = folderVariants?.ElementAtOrDefault(index) is { Length: > 1 };
         CardActions.IsVisible = card != null;
+        RetryAI.IsVisible = card != null && !preview && !practice && card.NeedsEnrichment && model.Library.Contains(card);
+        RetryAI.IsEnabled = !model.IsEnriching;
         Heart.IsEnabled = Priority.IsEnabled = card != null;
         Edit.IsVisible = card != null && (preview || model.Library.Contains(card));
         if (card == null) return;
+        if (card.NeedsAttention)
+        {
+            CardFrame.StrokeThickness = 2;
+            CardFrame.Stroke = new SolidColorBrush(Color.FromArgb("#C62828"));
+            CardFrame.SetAppThemeColor(VisualElement.BackgroundColorProperty, Color.FromArgb("#FCE8E6"), Color.FromArgb("#3A2024"));
+        }
+        else
+        {
+            CardFrame.StrokeThickness = 1;
+            CardFrame.SetDynamicResource(Border.StrokeProperty, "ThemeCardLine");
+            CardFrame.SetDynamicResource(VisualElement.BackgroundColorProperty, "ThemeCard");
+        }
+        CardStatus.Text = card.GenerationStatus;
+        CardStatus.IsVisible = !string.IsNullOrWhiteSpace(card.GenerationStatus);
+        CardStatus.SetAppThemeColor(Label.TextColorProperty,
+            card.NeedsAttention ? Color.FromArgb("#B42318") : Color.FromArgb("#64748B"),
+            card.NeedsAttention ? Color.FromArgb("#FFB4AB") : Color.FromArgb("#B7C3D0"));
         Difficulty.IsVisible = preview || model.Library.Contains(card);
         Difficulty.Rating = card.ReviewDifficulty ?? 0;
         if (VariantLanguage.IsVisible)
@@ -525,7 +522,6 @@ public partial class CardsView : ContentPage
         index = destination;
         flipped = false;
         Render();
-        _ = CompleteCurrentCardAsync();
     }
 
     private static string TranslationLanguageName(CardDraft card) =>
@@ -542,7 +538,6 @@ public partial class CardsView : ContentPage
         if (choice < 0 || index != position || ReferenceEquals(cards[position], alternatives[choice])) return;
         cards[position] = alternatives[choice];
         Render();
-        _ = CompleteCurrentCardAsync();
     }
 
     private void Turn() // Reveals the answer and records practice
@@ -567,8 +562,50 @@ public partial class CardsView : ContentPage
             return;
         }
 
-        editor = new CardEditPage(card, () => !model.IsEnriching && model.Library.Contains(card) && model.TrySaveLibrary());
-        await Navigation.PushModalAsync(editor);
+        var editPage = new CardEditPage(card, () => !model.IsEnriching && model.Library.Contains(card) && model.TrySaveLibrary());
+        editor = editPage;
+        try
+        {
+            await Navigation.PushModalAsync(editPage);
+            bool saved = await editPage.Completion;
+            editor = null;
+            if (!saved) return;
+            Render();
+            if (card.NeedsEnrichment) await RetryAfterEditAsync(card);
+        }
+        finally { editor = null; }
+    }
+
+    private async void RetryWithAI(object? sender, EventArgs e)
+    {
+        var card = cards.ElementAtOrDefault(index);
+        if (card == null || !card.NeedsEnrichment || model.IsEnriching || !model.Library.Contains(card)) return;
+
+        await RetryAfterEditAsync(card);
+    }
+
+    private async Task RetryAfterEditAsync(CardDraft card)
+    {
+        if (!card.NeedsEnrichment || model.IsEnriching || !model.Library.Contains(card)) return;
+        RetryAI.IsEnabled = false;
+        card.GenerationStatus = $"{UiLanguage.Get("Checking dictionary")} · {card.CardTitle}";
+        model.ProviderStatus = card.GenerationStatus;
+        try
+        {
+            await model.CompleteSavedCardAsync(card);
+            Render();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            card.GenerationStatus = $"{UiLanguage.Get("AI could not complete this card")} · {card.CardTitle}";
+            model.ProviderStatus = card.GenerationStatus;
+            Render();
+        }
+        finally
+        {
+            RetryAI.IsEnabled = true;
+        }
     }
 
     private async void ChangeDifficulty(object? sender, int rating)

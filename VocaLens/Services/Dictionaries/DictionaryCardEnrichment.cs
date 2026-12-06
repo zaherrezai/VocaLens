@@ -68,9 +68,10 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
 
     private async Task<IReadOnlyList<DictionaryEntry>> LookupAsync(CardDraft card, string target, CancellationToken token)
     {
-        var matches = await dictionary.LookupAsync(new(card.OriginalText, card.SourceLanguage, target, 8), token);
+        string lookupText = card.CardTitle;
+        var matches = await dictionary.LookupAsync(new(lookupText, card.SourceLanguage, target, 8), token);
         if (matches.Count > 0 || card.CardType != CardType.Phrase) return matches;
-        var firstWord = card.OriginalText.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var firstWord = lookupText.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return firstWord == null ? [] : await dictionary.LookupAsync(new(firstWord, card.SourceLanguage, target, 8), token);
     }
 
@@ -81,7 +82,7 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
             .Where(item => !string.IsNullOrWhiteSpace(item.Sense.Definition) ||
                 !string.IsNullOrWhiteSpace(item.Sense.Translation)).ToArray();
         if (options.Length == 0) return null;
-        string text = JsonlDictionaryImporter.Normalize(card.OriginalText);
+        string text = JsonlDictionaryImporter.Normalize(card.CardTitle);
         if (card.CardType == CardType.Phrase)
         {
             foreach (var option in options)

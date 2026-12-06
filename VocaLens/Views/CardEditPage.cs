@@ -13,8 +13,10 @@ internal sealed class CardEditPage : ContentPage
     private readonly Func<bool> saveCard;
     private readonly Button save;
     private readonly Button cancel;
+    private readonly TaskCompletionSource<bool> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool closing;
     internal bool Saved { get; private set; }
+    internal Task<bool> Completion => completion.Task;
 
     internal CardEditPage(CardDraft card, Func<bool> saveCard)
     {
@@ -86,23 +88,27 @@ internal sealed class CardEditPage : ContentPage
                 await DisplayAlertAsync(Title, UiLanguage.Get("Enter the example text before adding its translation."), "OK");
                 return;
             }
-            var undo = changes.Select(change => change()).OfType<Action>().ToList();
-            if (Clean(title.Text) is { } editedTitle && editedTitle != Clean(originalTitle))
-            {
-                string? previousText = card.CorrectedText;
-                string? previousLemma = card.Lemma;
-                if (UsesLemma(card)) card.Lemma = editedTitle;
-                else card.CorrectedText = editedTitle == card.OriginalText ? null : editedTitle;
-                undo.Add(() => { card.CorrectedText = previousText; card.Lemma = previousLemma; });
-            }
+            bool wasEdited = card.HasManualEdits;
+            bool wasDictionaryMissing = card.DictionaryEntryMissing;
+            string? previousStatus = card.GenerationStatus;
+            string? editedTitle = Clean(title.Text);
+            bool titleChanged = editedTitle != Clean(originalTitle) && editedTitle != null;
+            var undo = new List<Action>();
+            if (titleChanged)
+                undo.Add(card.PrepareForTitleRetry(editedTitle!, editedTitle!.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word));
+            undo.AddRange(changes.Select(change => change()).OfType<Action>());
             if (undo.Count > 0)
             {
-                bool wasEdited = card.HasManualEdits;
                 card.HasManualEdits = true;
+                card.GenerationStatus = titleChanged
+                    ? $"{UiLanguage.Get("Checking dictionary")}: {card.CardTitle}"
+                    : UiLanguage.Get("Edited manually");
                 if (!saveCard())
                 {
                     for (int i = undo.Count - 1; i >= 0; i--) undo[i]();
                     card.HasManualEdits = wasEdited;
+                    card.DictionaryEntryMissing = wasDictionaryMissing;
+                    card.GenerationStatus = previousStatus;
                     await DisplayAlertAsync(Title, UiLanguage.Get("Could not save cards on this device."), "OK");
                     return;
                 }
@@ -267,6 +273,12 @@ internal sealed class CardEditPage : ContentPage
         if (closing) return;
         closing = true;
         await Navigation.PopModalAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        completion.TrySetResult(Saved);
     }
 
     private static bool UsesLemma(CardDraft card) => card.CardType == CardType.Word &&

@@ -18,7 +18,8 @@ internal sealed class CardProviderClient(string providerName, string prompt, Gui
             context = string.IsNullOrWhiteSpace(context) ? null : context,
             cards = cards.Select(card => new
             {
-                card.Id, card.OriginalText, card.CardType, card.Lemma, card.PartOfSpeech,
+                card.Id, card.OriginalText, textForCompletion = card.CardTitle,
+                card.CardType, card.Lemma, card.PartOfSpeech,
                 card.Translation, card.Definition, card.DefinitionLanguage,
                 hasExamples = card.Examples.Count > 0 || card.DictionaryExamples.Count > 0
             })

@@ -6,6 +6,8 @@ namespace VocaLens.ViewModels;
 
 internal sealed class CardDraft : INotifyPropertyChanged
 {
+    private string? generationStatus;
+
     [JsonConstructor]
     public CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
     {
@@ -19,8 +21,18 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public Guid Id { get; init; }
     public string OriginalText { get; }
     public string? CorrectedText { get; set; }
+    public string? GenerationStatus
+    {
+        get => generationStatus;
+        set
+        {
+            if (generationStatus == value) return;
+            generationStatus = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GenerationStatus)));
+        }
+    }
     public string? Lemma { get; set; }
-    public CardType CardType { get; }
+    public CardType CardType { get; private set; }
     public string? PartOfSpeech { get; set; }
     public string? Translation { get; set; }
     public string? Definition { get; set; }
@@ -37,6 +49,7 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public string? Hyphenation { get; set; }
     public string? Etymology { get; set; }
     public string? DictionarySourceUrl { get; set; }
+    public bool DictionaryEntryMissing { get; set; }
     public string? ColloquialMeaning { get; set; }
     public List<string> Synonyms { get; set; } = new();
     public List<string> Antonyms { get; set; } = new();
@@ -74,12 +87,14 @@ internal sealed class CardDraft : INotifyPropertyChanged
         Antonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
         !string.IsNullOrWhiteSpace(GrammarNotes);
     [JsonIgnore]
-    internal bool NeedsEnrichment => !HasManualEdits && (NeedsOnlineFields || (CardType == CardType.Word && !HasDictionaryRelations) ||
+    internal bool NeedsEnrichment => NeedsOnlineFields || DictionaryEntryMissing ||
         (!string.IsNullOrWhiteSpace(Definition) && string.IsNullOrWhiteSpace(DefinitionTranslation) &&
             (DefinitionLanguage ?? SourceLanguage) != TranslationLanguage) ||
         DictionaryExamples.Take(3).Any(example =>
             (!example.GeneratedLocally && (example.Language ?? SourceLanguage) != "en" && string.IsNullOrWhiteSpace(example.EnglishTranslation)) ||
-            example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation)));
+            example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation));
+    [JsonIgnore]
+    internal bool NeedsAttention => DictionaryEntryMissing || NeedsEnrichment;
     [JsonIgnore]
     internal bool NeedsOnlineFields => string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition) || NeedsExamples;
     [JsonIgnore]
@@ -136,6 +151,53 @@ internal sealed class CardDraft : INotifyPropertyChanged
     [JsonIgnore]
     public string TagsDisplay => Show(Tags);
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal Action PrepareForTitleRetry(string title, CardType type)
+    {
+        var restore = new List<Action>();
+        void Reset<T>(T current, Action<T> setter, T empty)
+        {
+            restore.Add(() => setter(current));
+            setter(empty);
+        }
+
+        Reset(CorrectedText, value => CorrectedText = value, title == OriginalText ? null : title);
+        Reset(CardType, value => CardType = value, type);
+        Reset(Lemma, value => Lemma = value, null);
+        Reset(PartOfSpeech, value => PartOfSpeech = value, null);
+        Reset(Translation, value => Translation = value, null);
+        Reset(Definition, value => Definition = value, null);
+        Reset(DefinitionLanguage, value => DefinitionLanguage = value, null);
+        Reset(DefinitionTranslation, value => DefinitionTranslation = value, null);
+        Reset(DictionarySenseId, value => DictionarySenseId = value, null);
+        Reset(HasDictionaryRelations, value => HasDictionaryRelations = value, false);
+        Reset(DictionaryForms, value => DictionaryForms = value, []);
+        Reset(DictionaryExamples, value => DictionaryExamples = value, []);
+        Reset(GrammarTags, value => GrammarTags = value, []);
+        Reset(EntrySynonyms, value => EntrySynonyms = value, []);
+        Reset(EntryAntonyms, value => EntryAntonyms = value, []);
+        Reset(RelatedWords, value => RelatedWords = value, []);
+        Reset(Hyphenation, value => Hyphenation = value, null);
+        Reset(Etymology, value => Etymology = value, null);
+        Reset(DictionarySourceUrl, value => DictionarySourceUrl = value, null);
+        Reset(DictionaryEntryMissing, value => DictionaryEntryMissing = value, true);
+        Reset(ColloquialMeaning, value => ColloquialMeaning = value, null);
+        Reset(Synonyms, value => Synonyms = value, []);
+        Reset(Antonyms, value => Antonyms = value, []);
+        Reset(Examples, value => Examples = value, []);
+        Reset(Article, value => Article = value, null);
+        Reset(Plural, value => Plural = value, null);
+        Reset(PartizipII, value => PartizipII = value, null);
+        Reset(Praeteritum, value => Praeteritum = value, null);
+        Reset(AuxiliaryVerb, value => AuxiliaryVerb = value, null);
+        Reset(Prepositions, value => Prepositions = value, []);
+        Reset(LanguageLevel, value => LanguageLevel = value, null);
+        Reset(Pronunciation, value => Pronunciation = value, null);
+        Reset(WordFamily, value => WordFamily = value, null);
+        Reset(Genitive, value => Genitive = value, null);
+        Reset(GrammarNotes, value => GrammarNotes = value, null);
+        return () => { foreach (var action in restore.AsEnumerable().Reverse()) action(); };
+    }
 
     public static CardDraft FromWord(WordToken word) // Creates a word draft
     {

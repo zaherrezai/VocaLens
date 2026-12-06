@@ -1,4 +1,4 @@
-# VocaLens 1.0.9
+# VocaLens 1.0.14
 
 VocaLens turns text from photos or manual input into vocabulary cards. Save words and phrases in folders and review them later.
 
@@ -11,6 +11,8 @@ VocaLens turns text from photos or manual input into vocabulary cards. Save word
 5. In Cards, open a folder and flip a card to see available details. Tap a linked synonym or antonym for a preview. Confirm to add or open its card in the same folder.
 
 ## How card enrichment works
+
+- **Automatic German expression detection** checks OCR text against the bundled Kaikki dictionary. Recognized multiword phrases and separated verbs are added to the selection basket automatically. Review the matches before building cards; unmatched expressions still need manual selection.
 
 - **Text recognition** extracts text from the image. Android includes recognition for Latin text.
 - **Kaikki / Wiktionary** supplies the bundled German dictionary. Its database is unpacked on first use and needs additional storage. Downloadable bilingual dictionaries are managed separately in Settings.
