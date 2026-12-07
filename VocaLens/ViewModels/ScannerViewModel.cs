@@ -158,7 +158,11 @@ internal partial class ScannerViewModel : BaseViewModel
         return false;
     }
 
-    internal void SaveLibrary() => TrySaveLibrary();
+    internal void SaveLibrary() // Saves in the background, a moment after the last change
+    {
+        if (libraryReadable)
+            CardLibrary.SaveSoon(Library, () => ProviderStatus = "Could not save cards on this device.");
+    }
 
     internal bool TrySaveLibrary()
     {

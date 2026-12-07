@@ -15,6 +15,10 @@ namespace VocaLens
         protected override Window CreateWindow(IActivationState? activationState)
         {
             var window = new Window(new AppShell());
+            // Card saves are delayed briefly; write any pending one before the app can be suspended or closed.
+            window.Deactivated += (_, _) => Services.CardLibrary.Flush();
+            window.Stopped += (_, _) => Services.CardLibrary.Flush();
+            window.Destroying += (_, _) => Services.CardLibrary.Flush();
 #if WINDOWS
             window.Title = "VocaLens";
             window.TitleBar = CreateWindowsTitleBar();

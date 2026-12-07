@@ -56,12 +56,18 @@
             <Border x:Name="PreviewFrame" Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeSurface}">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <Label Text="{DynamicResource UiScananimage}" FontSize="15" FontAttributes="Bold" Margin="14,11,14,5"/>
-            <ScrollView Grid.Row="1" x:Name="Viewport" Orientation="Both" SizeChanged="ViewportChanged">
+            <ScrollView Grid.Row="1" x:Name="Viewport" Orientation="Both" FlowDirection="LeftToRight"
+                        SizeChanged="ViewportChanged" Scrolled="ViewportScrolled">
                 <AbsoluteLayout FlowDirection="LeftToRight" x:Name="Canvas" HorizontalOptions="Start" VerticalOptions="Start">
                     <AbsoluteLayout.GestureRecognizers><PinchGestureRecognizer PinchUpdated="Pinched" /></AbsoluteLayout.GestureRecognizers>
                     <Image x:Name="Photo" Source="{Binding SelectedImage}" Aspect="Fill" InputTransparent="True" />
+                    <!-- One transparent hit surface replaces the old per-word buttons. -->
+                    <ContentView x:Name="WordHitLayer" BackgroundColor="Transparent" ZIndex="2" />
                 </AbsoluteLayout>
             </ScrollView>
+            <!-- Word boxes are painted over the visible part of the scan only. -->
+            <GraphicsView Grid.Row="1" x:Name="WordLayer" InputTransparent="True" FlowDirection="LeftToRight"
+                          BackgroundColor="Transparent" ZIndex="3" />
                     <HorizontalStackLayout Grid.Row="2" HorizontalOptions="End" Spacing="4" Margin="6" IsVisible="{Binding HasScan}">
                         <Button Style="{StaticResource ScanImageControl}" Text="{DynamicResource UiSelectall}" Command="{Binding SelectAllWordsCommand}"
                                 IsVisible="{Binding ShowSelectAllWords}" IsEnabled="{Binding CanSelectAllWords}"/>

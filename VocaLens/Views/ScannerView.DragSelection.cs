@@ -26,13 +26,13 @@ public partial class ScannerView
 
     private void AttachTouchSelection(object? sender, EventArgs e)
     {
-        if (sender is Button { Handler.PlatformView: AndroidView button })
-            button.Touch += HandleScanTouch;
+        if (sender is ContentView { Handler.PlatformView: AndroidView surface })
+            surface.Touch += HandleScanTouch;
     }
 
     private void HandleScanTouch(object? sender, AndroidView.TouchEventArgs e)
     {
-        if (sender is not AndroidView button || e.Event is not { } touch ||
+        if (sender is not AndroidView surface || e.Event is not { } touch ||
             Canvas.Handler?.PlatformView is not AndroidView canvas) return;
 
         e.Handled = false;
@@ -43,34 +43,28 @@ public partial class ScannerView
                 BeginScanDrag(TouchPosition(touch, canvas));
                 if (scanDragStarted)
                 {
-                    button.Pressed = true;
-                    button.Parent?.RequestDisallowInterceptTouchEvent(true);
+                    surface.Parent?.RequestDisallowInterceptTouchEvent(true);
                     e.Handled = true;
                 }
                 break;
             case MotionEventActions.Move when !touchSelectionMultitouch && touch.PointerCount == 1:
                 MoveScanDrag(TouchPosition(touch, canvas));
-                if (scanDragStarted)
-                {
-                    if (scanDragging) button.Pressed = false;
-                    e.Handled = true;
-                }
+                if (scanDragStarted) e.Handled = true;
                 break;
             case MotionEventActions.PointerDown:
                 touchSelectionMultitouch = true;
                 scanDragStarted = false;
-                button.Pressed = false;
-                button.Parent?.RequestDisallowInterceptTouchEvent(false);
+                surface.Parent?.RequestDisallowInterceptTouchEvent(false);
                 break;
             case MotionEventActions.Up:
             case MotionEventActions.Cancel:
                 bool tap = touch.ActionMasked == MotionEventActions.Up && scanDragStarted &&
                     !scanDragging && !touchSelectionMultitouch;
                 e.Handled = scanDragStarted || scanDragging || touchSelectionMultitouch;
-                if (e.Handled) button.Pressed = false;
+                var tapPoint = TouchPosition(touch, canvas);
                 scanDragStarted = scanDragging = false;
-                button.Parent?.RequestDisallowInterceptTouchEvent(false);
-                if (tap) button.PerformClick();
+                surface.Parent?.RequestDisallowInterceptTouchEvent(false);
+                if (tap) ToggleWordAt(tapPoint);
                 break;
         }
     }
@@ -122,7 +116,7 @@ public partial class ScannerView
         scanDragStarted = false;
         if (scanDragging)
         {
-            // A native word button can deliver its click while the mouse-up event is still routing.
+            // The word tap gesture can fire while the mouse-up event is still routing.
             ((UIElement)sender).DispatcherQueue.TryEnqueue(() => scanDragging = false);
         }
     }

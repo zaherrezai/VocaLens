@@ -16,42 +16,20 @@ internal partial class ScannerViewModel
 
         ProviderStatus = UiLanguage.Get("Searching for phrases");
         WordToken[] detectionWords = Words.Take(AutomaticDetectionWordLimit).ToArray();
-        var phrases = new List<(WordToken[] Words, string Text)>();
-        for (int length = Math.Min(8, detectionWords.Length); length >= 2; length--)
-        {
-            for (int start = 0; start + length <= detectionWords.Length; start++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                WordToken[] span = detectionWords.Skip(start).Take(length).ToArray();
-                if (!IsOneClause(span)) continue;
-                phrases.Add((span, string.Join(" ", span.Select(word => word.Text))));
-            }
-        }
+        string text = ExtractedText;
 
         try
         {
-            var wordMatches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-                detectionWords.Select(word => word.Text), sourceLanguage, "und", cancellationToken,
-                installBundled: false);
-            var lemmasByWord = wordMatches
-                .Where(match => !match.Headword.Contains(' '))
-                .GroupBy(match => JsonlDictionaryImporter.Normalize(match.QueryText))
-                .ToDictionary(group => group.Key,
-                    group => group.Select(match => match.Headword).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray(),
-                    StringComparer.Ordinal);
-            string[] phraseCandidates = phrases.SelectMany(phrase => PhraseVariants(phrase, lemmasByWord))
-                .Distinct(StringComparer.OrdinalIgnoreCase).Take(AutomaticDetectionCandidateLimit).ToArray();
-            var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-                phraseCandidates, sourceLanguage, "und", cancellationToken, installBundled: false);
-            var phraseKeys = matches.Where(IsMultiwordExpression)
-                .Select(match => JsonlDictionaryImporter.Normalize(match.QueryText))
-                .ToHashSet(StringComparer.Ordinal);
+            // Microsoft.Data.Sqlite completes its "async" calls synchronously, so the n-gram building and
+            // every dictionary query run on a worker thread. Only the basket updates come back to the UI.
+            var phrases = await Task.Run(() => FindKnownPhrasesAsync(detectionWords, text, sourceLanguage,
+                cancellationToken), cancellationToken);
+            if (!IsCurrentScan(detectionWords)) return;
+
             var occupied = new HashSet<WordToken>();
             foreach (var phrase in phrases)
             {
-                if (!PhraseVariants(phrase, lemmasByWord).Any(candidate =>
-                        phraseKeys.Contains(JsonlDictionaryImporter.Normalize(candidate))) ||
-                    phrase.Words.Any(occupied.Contains)) continue;
+                if (phrase.Words.Any(occupied.Contains)) continue;
                 if (SelectionBasket.Any(item => item.CardType == CardType.Phrase &&
                         CardIdentity.Normalize(item.Text) == CardIdentity.Normalize(phrase.Text))) continue;
 
@@ -65,6 +43,7 @@ internal partial class ScannerViewModel
 
             int separableVerbCount = await DetectSeparatedVerbsAsync(sourceLanguage, occupied, detectionWords,
                 cancellationToken);
+            if (!IsCurrentScan(detectionWords)) return;
             int found = SelectionBasket.Count(item => item.CardType == CardType.Phrase) + separableVerbCount;
             if (found > 0) ProviderStatus = $"{found} {UiLanguage.Get("Expressions detected automatically")}";
             else ProviderStatus = UiLanguage.Get("No known expressions found");
@@ -82,8 +61,56 @@ internal partial class ScannerViewModel
         RefreshSelectionState();
     }
 
+    // A new scan replaces Words while detection is still running; its results must not leak into it.
+    private bool IsCurrentScan(WordToken[] detectionWords) =>
+        detectionWords.Length > 0 && Words.Count > 0 && ReferenceEquals(Words[0], detectionWords[0]);
+
+    /// <summary>Runs on a worker thread. Returns dictionary phrases, longest first, ready to add.</summary>
+    private static async Task<List<(WordToken[] Words, string Text)>> FindKnownPhrasesAsync(
+        WordToken[] detectionWords, string text, string sourceLanguage, CancellationToken cancellationToken)
+    {
+        // Longest first, so a long expression wins over the shorter ones inside it.
+        var phrases = new List<(WordToken[] Words, string Text)>();
+        for (int length = Math.Min(8, detectionWords.Length); length >= 2; length--)
+        {
+            for (int start = 0; start + length <= detectionWords.Length; start++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                WordToken[] span = detectionWords[start..(start + length)];
+                if (!IsOneClause(span, text)) continue;
+                phrases.Add((span, string.Join(" ", span.Select(word => word.Text))));
+            }
+        }
+
+        var wordMatches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
+            detectionWords.Select(word => word.Text), sourceLanguage, "und", cancellationToken,
+            installBundled: false);
+        var lemmasByWord = wordMatches
+            .Where(match => !match.Headword.Contains(' '))
+            .GroupBy(match => JsonlDictionaryImporter.Normalize(match.QueryText))
+            .ToDictionary(group => group.Key,
+                group => group.Select(match => match.Headword).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray(),
+                StringComparer.Ordinal);
+
+        // The candidate cap keeps short n-grams first: two- and three-word expressions are by far the most
+        // common dictionary entries, and long spans used to use up the whole budget on a full page.
+        string[] phraseCandidates = phrases.OrderBy(phrase => phrase.Words.Length)
+            .SelectMany(phrase => PhraseVariants(phrase, lemmasByWord))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(AutomaticDetectionCandidateLimit).ToArray();
+        var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
+            phraseCandidates, sourceLanguage, "und", cancellationToken, installBundled: false);
+        var phraseKeys = matches.Where(IsMultiwordExpression)
+            .Select(match => JsonlDictionaryImporter.Normalize(match.QueryText))
+            .ToHashSet(StringComparer.Ordinal);
+        if (phraseKeys.Count == 0) return [];
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return phrases.Where(phrase => PhraseVariants(phrase, lemmasByWord).Any(candidate =>
+            phraseKeys.Contains(JsonlDictionaryImporter.Normalize(candidate)))).ToList();
+    }
+
     private async Task<int> DetectSeparatedVerbsAsync(string sourceLanguage, HashSet<WordToken> occupied,
-        IReadOnlyList<WordToken> detectionWords, CancellationToken cancellationToken)
+        WordToken[] detectionWords, CancellationToken cancellationToken)
     {
         var candidates = new List<(WordToken Verb, WordToken Particle, string Query)>();
         foreach (WordToken particle in detectionWords.Where(word => SeparableParticles.Contains(word.Text,
@@ -99,14 +126,15 @@ internal partial class ScannerViewModel
         }
         if (candidates.Count == 0) return 0;
 
-        var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-            candidates.Select(candidate => candidate.Query), sourceLanguage, "und", cancellationToken,
-            installBundled: false);
+        string[] queries = candidates.Select(candidate => candidate.Query).ToArray();
+        var matches = await Task.Run(() => SqliteDictionaryService.Default.LookupHeadwordsAsync(
+            queries, sourceLanguage, "und", cancellationToken, installBundled: false), cancellationToken);
         var verbsByQuery = matches.Where(match =>
                 match.PartOfSpeech?.Contains("verb", StringComparison.OrdinalIgnoreCase) == true)
             .GroupBy(match => JsonlDictionaryImporter.Normalize(match.QueryText))
             .ToDictionary(group => group.Key, group => group.Select(match => match.Headword).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
                 StringComparer.Ordinal);
+        if (!IsCurrentScan(detectionWords)) return 0;
 
         var added = new HashSet<WordToken>();
         var existing = WordBasketKeys();
@@ -129,14 +157,14 @@ internal partial class ScannerViewModel
         return added.Count / 2;
     }
 
-    private bool IsOneClause(IReadOnlyList<WordToken> words)
+    private static bool IsOneClause(IReadOnlyList<WordToken> words, string text)
     {
         for (int index = 1; index < words.Count; index++)
         {
             int start = words[index - 1].Start + words[index - 1].Length;
             int end = words[index].Start;
-            if (start >= end || start >= ExtractedText.Length) continue;
-            string between = ExtractedText[start..Math.Min(end, ExtractedText.Length)];
+            if (start >= end || start >= text.Length) continue;
+            string between = text[start..Math.Min(end, text.Length)];
             if (between.Any(character => character is '.' or '!' or '?' or ';' or ':' or '\n')) return false;
         }
         return true;

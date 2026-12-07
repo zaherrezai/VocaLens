@@ -6,15 +6,49 @@ namespace VocaLens.Services.Ocr;
 
 internal sealed class TesseractOcrService : IOcrService
 {
+    // Loading the language model and hashing it took a noticeable part of every scan. The engine is kept
+    // for the language that was used last; one scan uses it at a time.
+    private readonly SemaphoreSlim engineGate = new(1, 1);
+    private TesseractEngine? engine;
+    private string? enginePath;
+    private string? engineLanguage;
+
     public async Task<ScanResult> ReadAsync(Stream input, ScanLanguage language,
         CancellationToken cancellationToken = default)
     {
         using var buffer = new MemoryStream();
         await input.CopyToAsync(buffer, cancellationToken);
         byte[] pixels = buffer.ToArray();
+        await engineGate.WaitAsync(cancellationToken);
+        try
+        {
+            var engine = await EngineForAsync(language, cancellationToken);
+            return await ReadWithEngineAsync(engine, pixels, language, cancellationToken);
+        }
+        finally
+        {
+            engineGate.Release();
+        }
+    }
+
+    private async Task<TesseractEngine> EngineForAsync(ScanLanguage language, CancellationToken cancellationToken)
+    {
+        if (engine != null && engineLanguage == language.Pack && File.Exists(enginePath)) return engine;
+
+        // First use of this language in this session: verify the model file once, then keep it loaded.
         string modelPath = await ResourcePackageManager.Default.EnsureInstalledAsync(language.Package,
             cancellationToken: cancellationToken);
-        using var engine = new TesseractEngine(Path.GetDirectoryName(modelPath), language.Pack, EngineMode.Default);
+        engine?.Dispose();
+        engine = null;
+        engine = new TesseractEngine(Path.GetDirectoryName(modelPath), language.Pack, EngineMode.Default);
+        enginePath = modelPath;
+        engineLanguage = language.Pack;
+        return engine;
+    }
+
+    private static async Task<ScanResult> ReadWithEngineAsync(TesseractEngine engine, byte[] pixels,
+        ScanLanguage language, CancellationToken cancellationToken)
+    {
         using var img = Pix.LoadFromMemory(pixels);
         using var enlarged = OcrTextBuilder.ShouldEnlarge(img.Width, img.Height)
             ? await EnlargeAsync(pixels, img, cancellationToken) : null;
