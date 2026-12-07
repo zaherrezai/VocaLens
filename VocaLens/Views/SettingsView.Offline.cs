@@ -94,15 +94,14 @@ public partial class SettingsView
         int revision = ++offlineRevision;
         OfflineProviders.IsVisible = OfflineTestRow.IsVisible = GetOllama.IsVisible = false;
         OfflineRefresh.IsEnabled = false;
-        OfflineStatus.Text = UiLanguage.Get("Checking offline models…");
+        OfflineStatus.Text = UiLanguage.Get(OllamaTranslator.IsInstalled ? "Starting Ollama…" : "Checking offline models…");
         try
         {
-            string[] models = await OllamaTranslator.ListModelsAsync();
+            string[] models = await OllamaTranslator.ListModelsStartingAsync();
             if (revision != offlineRevision) return;
             if (models.Length == 0)
             {
                 OfflineStatus.Text = UiLanguage.Get("Ollama has no local models.");
-                GetOllama.IsVisible = true;
                 return;
             }
             updatingOffline = true;
@@ -124,8 +123,10 @@ public partial class SettingsView
             System.Diagnostics.Debug.WriteLine(ex);
             if (revision == offlineRevision)
             {
-                OfflineStatus.Text = UiLanguage.Get("Runs on this computer. Install Ollama, download a model in it, then refresh.");
-                GetOllama.IsVisible = true;
+                bool installed = OllamaTranslator.IsInstalled;
+                OfflineStatus.Text = UiLanguage.Get(installed ? "Ollama is installed but could not start. Open it once, then refresh."
+                    : "Runs on this computer. Install Ollama, download a model in it, then refresh.");
+                GetOllama.IsVisible = !installed;
             }
         }
         finally
@@ -153,9 +154,9 @@ public partial class SettingsView
             if (provider != null)
             {
                 OfflineStatus.Text = installed ? $"{provider.Name} · {UiLanguage.Get("Ready offline")}"
-                    : $"{string.Join(", ", provider.RequiredModels(pair).Select(provider.ModelName))} · {UiLanguage.Get("About 30 MB per language. Works without internet.")}";
+                    : UiLanguage.Get("Download the languages below to translate without internet.");
                 DownloadOffline.Text = UiLanguage.Get("Download");
-                DownloadOffline.IsVisible = !installed;
+                DownloadOffline.IsVisible = false; // Each language model has its own Download button below
                 updatingOffline = true;
                 UseOffline.IsToggled = OfflineTranslation.Preferred(pair) == provider;
                 updatingOffline = false;
@@ -181,15 +182,18 @@ public partial class SettingsView
                 provider.RequiredModels(new(source.Code, target.Code))))).Distinct(StringComparer.Ordinal);
             foreach (string model in models)
             {
-                if (!await provider.IsInstalledAsync(model)) continue; // Downloads are offered above; this list only manages space
-                rows.Add(StorageRow(provider.ModelName(model), $"{UiLanguage.Get("Offline translation")} · {provider.Name}",
-                    async () => await RemoveOfflineModelAsync(provider, model)));
+                // One row per language model: the ones this language pair needs, plus any other downloaded ones.
+                bool installed = await provider.IsInstalledAsync(model);
+                if (!installed && !required.Contains(model)) continue;
+                string detail = installed ? $"{UiLanguage.Get("Installed")} · {provider.Name}"
+                    : $"{UiLanguage.Get("Not downloaded")} · {UiLanguage.Get("About 30 MB per language. Works without internet.")}";
+                rows.Add(PackageRow(provider.ModelName(model), detail, UiLanguage.Get(installed ? "Remove" : "Download"), !installed,
+                    installed ? async () => await RemoveOfflineModelAsync(provider, model) : async () => await DownloadOfflineModelAsync(provider, model)));
             }
         }
         if (revision != offlineRevision) return;
         OfflinePackages.Clear();
         foreach (var row in rows) OfflinePackages.Add(row);
-        UpdateStorageSection();
     }
 
     private void UseOfflineChanged(object? sender, ToggledEventArgs e)

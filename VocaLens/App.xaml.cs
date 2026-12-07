@@ -19,6 +19,7 @@ namespace VocaLens
             window.Deactivated += (_, _) => Services.CardLibrary.Flush();
             window.Stopped += (_, _) => Services.CardLibrary.Flush();
             window.Destroying += (_, _) => Services.CardLibrary.Flush();
+            window.Activated += CheckForUpdateOnStart;
 #if WINDOWS
             window.Title = "VocaLens";
             window.TitleBar = CreateWindowsTitleBar();
@@ -28,6 +29,12 @@ namespace VocaLens
             window.Activated += OpenInstalledUpdate;
 #endif
             return window;
+        }
+        private static async void CheckForUpdateOnStart(object? sender, EventArgs e)
+        {
+            if (sender is Window window) window.Activated -= CheckForUpdateOnStart;
+            await Task.Delay(TimeSpan.FromSeconds(4)); // Let the first page settle before asking anything
+            await Services.UpdatePrompt.CheckOnStartAsync();
         }
 #if WINDOWS
         private TitleBar CreateWindowsTitleBar()

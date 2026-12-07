@@ -46,6 +46,70 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         LanguageRegistry.Default.Find(pair.SourceLanguage) != null &&
         LanguageRegistry.Default.Find(pair.TargetLanguage) != null;
 
+    private static Task<bool>? starting;
+
+    // Ollama is often installed but not running. Start the installed copy ourselves, then ask again,
+    // so the user never has to open Ollama by hand.
+    internal static async Task<string[]> ListModelsStartingAsync(CancellationToken token = default)
+    {
+        try { return await ListModelsAsync(token); }
+        catch (Exception ex) when (ex is HttpRequestException ||
+            (ex is OperationCanceledException && !token.IsCancellationRequested)) { }
+        var start = starting ??= StartInstalledAsync();
+        bool started;
+        try { started = await start.WaitAsync(token); }
+        finally { if (ReferenceEquals(starting, start) && start.IsCompleted) starting = null; }
+        if (!started) throw new HttpRequestException("Ollama is not installed or did not start.");
+        return await ListModelsAsync(token);
+    }
+
+    internal static bool IsInstalled => FindInstalled() != null;
+
+    private static string? FindInstalled()
+    {
+        var folders = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Ollama")
+        }.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
+        foreach (string folder in folders)
+        {
+            try
+            {
+                string path = Path.Combine(folder.Trim('"'), "ollama.exe");
+                if (File.Exists(path)) return path;
+            }
+            catch (ArgumentException) { }
+        }
+        return null;
+    }
+
+    private static async Task<bool> StartInstalledAsync()
+    {
+        if (FindInstalled() is not { } server) return false;
+        try
+        {
+            // Prefer the Ollama app (tray icon, same as opening it by hand); fall back to a hidden server.
+            string tray = Path.Combine(Path.GetDirectoryName(server)!, "ollama app.exe");
+            var start = File.Exists(tray)
+                ? new System.Diagnostics.ProcessStartInfo(tray) { UseShellExecute = true }
+                : new System.Diagnostics.ProcessStartInfo(server, "serve") { UseShellExecute = false, CreateNoWindow = true };
+            using var process = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception) { return false; }
+        for (int attempt = 0; attempt < 30; attempt++)
+        {
+            await Task.Delay(500);
+            try
+            {
+                await ListModelsAsync();
+                return true;
+            }
+            catch (Exception) { }
+        }
+        return false;
+    }
+
     internal static async Task<string[]> ListModelsAsync(CancellationToken token = default)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -71,7 +135,7 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         if (!Supports(pair)) return false;
         try
         {
-            availableModels ??= ListModelsAsync(cancellationToken);
+            availableModels ??= ListModelsStartingAsync(cancellationToken);
             return (await availableModels).Contains(model, StringComparer.Ordinal);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

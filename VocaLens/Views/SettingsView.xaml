@@ -177,30 +177,47 @@
     </VerticalStackLayout>
    </Border>
 
+   <!-- Dictionaries for the language being learned: each one can be downloaded, tried and removed right here -->
+   <Label x:Name="DictionaryHeading" Style="{StaticResource SettingsCaption}"/>
+   <Border Style="{StaticResource SettingsSection}" Padding="0">
+    <VerticalStackLayout>
+     <VerticalStackLayout Padding="18,12,18,4" Spacing="6">
+      <Label x:Name="DictionaryStatus" Style="{StaticResource RowHint}"/>
+      <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
+     </VerticalStackLayout>
+     <VerticalStackLayout x:Name="DictionaryList"/>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <VerticalStackLayout Padding="18,12" Spacing="6">
+      <Label Text="{DynamicResource UiTryDictionary}" Style="{StaticResource RowHint}"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+       <Entry x:Name="DictionaryTryText" MaxLength="80" ReturnType="Search" Completed="TryDictionary"
+              IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
+       <ImageButton Grid.Column="1" Source="{DynamicResource V9Icon_send}" Style="{StaticResource ToolbarIconButton}"
+                    Clicked="TryDictionary" SemanticProperties.Description="{DynamicResource UiTryDictionary}"/>
+      </Grid>
+      <Label x:Name="DictionaryTryResult" IsVisible="False"/>
+     </VerticalStackLayout>
+    </VerticalStackLayout>
+   </Border>
+
    <Label Text="{DynamicResource UiSectionDownloads}" Style="{StaticResource SettingsCaption}"/>
    <Border Style="{StaticResource SettingsSection}" Padding="0">
     <VerticalStackLayout>
-     <!-- Dictionary for the chosen pair -->
-     <Grid Style="{StaticResource SettingRow}">
-      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-       <Label x:Name="DictionaryHeading" Style="{StaticResource RowTitle}"/>
-       <Label x:Name="DictionaryStatus" Style="{StaticResource RowHint}"/>
-      </VerticalStackLayout>
-      <Button Grid.Column="1" x:Name="InstallDictionary" Style="{StaticResource RowButton}" Clicked="InstallSelectedDictionary" IsVisible="False"/>
-      <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
-     </Grid>
      <!-- Text recognition (scan) -->
-     <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference OcrRow}, Path=IsVisible}"/>
      <Grid x:Name="OcrRow" Style="{StaticResource SettingRow}" IsVisible="{Binding Source={x:Reference OcrHeading}, Path=IsVisible}">
       <VerticalStackLayout Spacing="2" VerticalOptions="Center">
        <Label x:Name="OcrHeading" Style="{StaticResource RowTitle}"/>
        <Label x:Name="LanguageStatus" Style="{StaticResource RowHint}"/>
       </VerticalStackLayout>
-      <Button Grid.Column="1" x:Name="Install" Style="{StaticResource RowButton}" Clicked="InstallLanguage"/>
+      <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+       <Button x:Name="Install" Style="{StaticResource RowButton}" Clicked="InstallLanguage"/>
+       <Button x:Name="RemoveOcr" Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiRemove}"
+               Padding="14,6" Clicked="RemoveScanLanguage" IsVisible="False"/>
+      </HorizontalStackLayout>
       <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
      </Grid>
      <!-- Offline translation (phone) or local AI with Ollama (computer) -->
-     <BoxView Style="{StaticResource RowDivider}"/>
+     <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference OcrRow}, Path=IsVisible}"/>
      <VerticalStackLayout x:Name="OfflineControls">
       <Grid Style="{StaticResource SettingRow}">
        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -220,6 +237,7 @@
        <Label x:Name="OfflineProviderLabel" Style="{StaticResource RowHint}"/>
        <views:ModelOptions x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
       </VerticalStackLayout>
+      <VerticalStackLayout x:Name="OfflinePackages"/>
       <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference UseOffline}, Path=IsVisible}"/>
       <Grid Style="{StaticResource SettingRow}" IsVisible="{Binding Source={x:Reference UseOffline}, Path=IsVisible}">
        <Label x:Name="UseOfflineLabel" Style="{StaticResource RowTitle}" VerticalOptions="Center"/>
@@ -233,20 +251,19 @@
         <ImageButton x:Name="TryOffline" Grid.Column="1" Source="{DynamicResource V9Icon_send}"
                      Style="{StaticResource ToolbarIconButton}" Clicked="TranslateOfflineText"/>
        </Grid>
-       <Label x:Name="OfflineResult"/>
+       <Label x:Name="OfflineResult" IsVisible="False"/>
       </VerticalStackLayout>
      </VerticalStackLayout>
     </VerticalStackLayout>
    </Border>
 
-   <!-- Everything downloaded, in one list, with one way to remove it -->
+   <!-- Downloads for other languages, each with Remove -->
    <VerticalStackLayout x:Name="StorageSection" Spacing="10" IsVisible="False">
     <Label x:Name="PackageHeading" Style="{StaticResource SettingsCaption}"/>
     <Border Style="{StaticResource SettingsSection}" Padding="0">
      <VerticalStackLayout>
       <Label Text="{DynamicResource UiStorageHint}" Style="{StaticResource RowHint}" Margin="18,12,18,0"/>
       <VerticalStackLayout x:Name="PackageList"/>
-      <VerticalStackLayout x:Name="OfflinePackages"/>
      </VerticalStackLayout>
     </Border>
    </VerticalStackLayout>

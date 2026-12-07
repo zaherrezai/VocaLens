@@ -184,22 +184,30 @@ public partial class LibraryView : ContentPage
         row.Add(remove, 3);
         var surface = new Border { Content = row, StrokeThickness = 1, Padding = new Thickness(3),
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 } };
-        surface.SetDynamicResource(BackgroundColorProperty, "ThemeSurface");
-        surface.SetDynamicResource(Border.StrokeProperty, "ThemeLine");
         Folders.Add(surface);
+        ApplyFolderSelectionColor(name, button);
     }
 
     private static Style ToolbarStyle => (Style)Application.Current!.Resources["ToolbarIconButton"];
 
+    // A selected folder must be obvious at a glance: the whole row gets the accent border and a tinted
+    // background, and its folder icon turns into a check mark.
     private void ApplyFolderSelectionColor(string name, Button button)
     {
-        if (selectedFolders.Contains(name))
-            button.SetDynamicResource(BackgroundColorProperty, "ThemeNavigationPressed");
-        else
+        bool selected = selectingFolders && selectedFolders.Contains(name);
+        button.RemoveDynamicResource(BackgroundColorProperty);
+        button.BackgroundColor = Colors.Transparent;
+        button.SetDynamicResource(Button.ImageSourceProperty, selected ? "V9Icon_select" : "V9Icon_folder");
+        if (button.Parent?.Parent is not Border surface) return;
+        surface.SetDynamicResource(BackgroundColorProperty, selected ? "ThemeSoft" : "ThemeSurface");
+        if (selected && Application.Current?.Resources["ThemeAccent"] is Color accent)
         {
-            button.RemoveDynamicResource(BackgroundColorProperty);
-            button.BackgroundColor = Colors.Transparent;
+            surface.RemoveDynamicResource(Border.StrokeProperty);
+            surface.Stroke = new SolidColorBrush(accent); // The theme has no accent brush, only a color
         }
+        else surface.SetDynamicResource(Border.StrokeProperty, "ThemeLine");
+        surface.StrokeThickness = selected ? 2 : 1;
+        surface.Padding = new Thickness(selected ? 2 : 3); // Same row height either way
     }
 
     private void ToggleFolderSelection(object? sender, EventArgs e)

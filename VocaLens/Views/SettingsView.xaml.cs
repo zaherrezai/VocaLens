@@ -181,51 +181,119 @@ public partial class SettingsView : ContentPage
         AboutVersion.Text = AboutSummary.Text;
         OfflineHeading.Text = UiLanguage.Get(OperatingSystem.IsWindows() ? "Local AI (Ollama)" : "Offline translation");
         OcrHeading.Text = UiLanguage.Get("Scan language");
-        DictionaryHeading.Text = UiLanguage.Get("Offline dictionary");
+        DictionaryHeading.Text = $"{UiLanguage.Get("Dictionaries")} · {Source.SelectedItem}";
     }
 
+    // Every download appears exactly once with its own button: dictionaries for the language being learned in the
+    // dictionary list, the scan and translation models in their rows, and anything for other languages below.
     private async Task RefreshPackagesAsync()
     {
-        PackageHeading.Text = UiLanguage.Get("Downloaded on this device");
-        PackageList.Clear();
+        PackageHeading.Text = UiLanguage.Get("Downloads for other languages");
+        var pair = TranslationLanguages.Current;
+        var dictionaryRows = new List<View>();
+        var otherRows = new List<View>();
+        if (LanguageRegistry.Default.Find(pair.SourceLanguage) is { } source)
+            foreach (var package in source.Packages.Where(item => item.Type == ResourcePackageType.Dictionary)
+                .OrderBy(item => item.TargetLanguage == pair.TargetLanguage ? 0 : item.TargetLanguage == "und" ? 1 : 2))
+                dictionaryRows.Add(await DictionaryRowAsync(package, source, pair));
+        string? currentOcr = ScanLanguages.Current?.Package.Id;
         foreach (var language in LanguageRegistry.Default.All)
-        foreach (var package in language.Packages.Where(item => !item.Bundled && item.Url != null)
-            .SelectMany(PackageVersions))
+        foreach (var registered in language.Packages.Where(item => !item.Bundled && item.Url != null))
+        foreach (var package in PackageVersions(registered))
         {
 #if ANDROID
             if (package.Type == ResourcePackageType.Ocr) continue;
 #endif
+            bool shownAbove = package.Version == registered.Version &&
+                ((package.Type == ResourcePackageType.Dictionary && package.SourceLanguage == pair.SourceLanguage) ||
+                 package.Id == currentOcr);
+            if (shownAbove) continue;
             var state = await ResourcePackageManager.Default.GetStateAsync(package);
             if (state.Status == PackageStatus.NotInstalled) continue;
             string label = package.Type == ResourcePackageType.Dictionary ? DictionaryPair(package) : language.Name;
             string kind = UiLanguage.Get(package.Type == ResourcePackageType.Ocr ? "Scan language" : "Offline dictionary");
-            PackageList.Add(StorageRow(label, $"{kind} · v{package.Version} · {FormatBytes(state.Bytes)}",
-                async () => await RemovePackageAsync(package, label)));
+            otherRows.Add(PackageRow(label, $"{kind} · v{package.Version} · {FormatBytes(state.Bytes)}",
+                UiLanguage.Get("Remove"), false, async () => await RemovePackageAsync(package, label)));
         }
+        DictionaryList.Clear();
+        foreach (var row in dictionaryRows) DictionaryList.Add(row);
+        PackageList.Clear();
+        foreach (var row in otherRows) PackageList.Add(row);
         UpdateStorageSection();
         UpdateScanChoice();
     }
 
-    // One row of the "Downloaded on this device" list: what it is, its size, and a Remove button.
-    private View StorageRow(string title, string detail, Func<Task> remove)
+    private async Task<View> DictionaryRowAsync(ResourcePackageDefinition package, LanguageDefinition source, LanguagePair pair)
     {
-        var button = new Button { Text = UiLanguage.Get("Remove"), IsEnabled = !managingPackage && !offlineBusy,
-            Style = (Style)Resources["SettingsSupportButton"], HorizontalOptions = LayoutOptions.End,
-            VerticalOptions = LayoutOptions.Center, Padding = new Thickness(14, 6) };
-        SemanticProperties.SetDescription(button, $"{button.Text} · {title}");
-        button.Clicked += async (_, _) => await remove();
+        bool general = package.TargetLanguage == "und";
+        string title = general ? $"Kaikki / Wiktionary · {source.Name}" : DictionaryPair(package);
+        string what = UiLanguage.Get(general ? "Meanings, word forms and examples" : "Translations into this language");
+        if (package.Bundled)
+            return PackageRow(title, $"{what} · {UiLanguage.Get(package.Id.Contains("sample") ? "Sample dictionary included" : "Included in app")}", null, false, null);
+        if (DictionaryPackageInstaller.IsInstalled(package))
+        {
+            var state = await ResourcePackageManager.Default.GetStateAsync(package);
+            return PackageRow(title, $"{what} · {UiLanguage.Get("Installed")} · {FormatBytes(state.Bytes)}",
+                UiLanguage.Get("Remove"), false, async () => await RemovePackageAsync(package, title));
+        }
+        string size = package.SizeBytes is long bytes and > 0 ? $" · {FormatBytes(bytes)}" : "";
+        string suggested = package.TargetLanguage == pair.TargetLanguage ? $"{UiLanguage.Get("Recommended")} · " : "";
+        return PackageRow(title, $"{suggested}{what}{size}", UiLanguage.Get("Download"), true,
+            async () => await PrepareDictionaryAsync(package));
+    }
+
+    // One download row: what it is, its state and size, and at most one button (Download or Remove).
+    private View PackageRow(string title, string detail, string? action, bool primary, Func<Task>? run)
+    {
         var text = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
         text.Add(new Label { Text = title, Style = (Style)Resources["RowTitle"] });
         text.Add(new Label { Text = detail, Style = (Style)Resources["RowHint"] });
         var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
             ColumnSpacing = 12, Padding = new Thickness(18, 10) };
         row.Add(text);
-        row.Add(button, 1);
+        if (action != null && run != null)
+        {
+            var button = new Button { Text = action, IsEnabled = !managingPackage && !offlineBusy,
+                Style = (Style)Resources[primary ? "RowButton" : "SettingsSupportButton"], HorizontalOptions = LayoutOptions.End,
+                VerticalOptions = LayoutOptions.Center, Padding = new Thickness(14, 6) };
+            SemanticProperties.SetDescription(button, $"{action} · {title}");
+            button.Clicked += async (_, _) => await run();
+            row.Add(button, 1);
+        }
         return row;
     }
 
-    private void UpdateStorageSection() =>
-        StorageSection.IsVisible = PackageList.Count > 0 || OfflinePackages.Count > 0;
+    private void UpdateStorageSection() => StorageSection.IsVisible = PackageList.Count > 0;
+
+    private async void TryDictionary(object? sender, EventArgs e)
+    {
+        string text = DictionaryTryText.Text?.Trim() ?? "";
+        if (text.Length == 0) return;
+        var pair = TranslationLanguages.Current;
+        DictionaryTryResult.IsVisible = true;
+        DictionaryTryResult.Text = "…";
+        try
+        {
+            var entries = await Task.Run(async () =>
+            {
+                var found = await SqliteDictionaryService.Default.LookupAsync(new(text, pair.SourceLanguage, pair.TargetLanguage, 3));
+                return found.Count > 0 ? found
+                    : await SqliteDictionaryService.Default.LookupAsync(new(text, pair.SourceLanguage, "und", 3));
+            });
+            DictionaryTryResult.Text = entries.Count == 0 ? UiLanguage.Get("Not found in the offline dictionaries.")
+                : string.Join("\n", entries.Take(3).Select(entry =>
+                {
+                    string meaning = string.Join("; ", entry.Senses.Select(sense => sense.Translation ?? sense.Definition)
+                        .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().Take(3));
+                    string kind = string.IsNullOrWhiteSpace(entry.PartOfSpeech) ? "" : $" ({entry.PartOfSpeech})";
+                    return $"{entry.Headword}{kind}: {meaning}";
+                }));
+        }
+        catch (Exception)
+        {
+            DictionaryTryResult.Text = UiLanguage.Get("Not found in the offline dictionaries.");
+        }
+    }
 
     private static IEnumerable<ResourcePackageDefinition> PackageVersions(ResourcePackageDefinition package)
     {
@@ -369,7 +437,9 @@ public partial class SettingsView : ContentPage
         UpdateSectionTitles();
         UpdateDictionaryChoice();
         OfflineResult.Text = "";
+        DictionaryTryResult.IsVisible = false;
         UpdateOfflineSuggestions();
+        await RefreshPackagesAsync();
         await RefreshOfflineAsync();
     }
 
@@ -385,37 +455,19 @@ public partial class SettingsView : ContentPage
 
     private void UpdateDictionaryChoice()
     {
-        var package = SelectedDictionary();
-        bool installed = package != null && (package.Bundled || DictionaryPackageInstaller.IsInstalled(package));
-        InstallDictionary.IsVisible = package is { Bundled: false } && !installed;
-        InstallDictionary.Text = package?.SizeBytes is long size and > 0
-            ? $"{UiLanguage.Get("Download")} · {FormatBytes(size)}" : UiLanguage.Get("Download");
-        string pairStatus = package == null ? UiLanguage.Get("No bilingual dictionary for this language pair")
-            : installed ? $"{DictionaryPair(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
-            : DictionaryPair(package);
-        var source = LanguageRegistry.Default.Find(TranslationLanguages.Current.SourceLanguage);
-        bool hasSourceDictionary = source?.Packages.Any(item => item.Type == ResourcePackageType.Dictionary &&
-            item.Bundled && item.TargetLanguage == "und") == true;
-        DictionaryStatus.Text = hasSourceDictionary
-            ? $"Kaikki / Wiktionary · {source!.Name} · {UiLanguage.Get("Included in app")}\n{pairStatus}"
-            : pairStatus;
+        var pair = TranslationLanguages.Current;
+        string from = LanguageRegistry.Default.Find(pair.SourceLanguage)?.Name ?? pair.SourceLanguage;
+        string to = LanguageRegistry.Default.Find(pair.TargetLanguage)?.Name ?? pair.TargetLanguage;
+        DictionaryStatus.Text = SelectedDictionary() != null
+            ? UiLanguage.Get("Words are looked up here first, without internet.")
+            : $"{from} → {to}: {UiLanguage.Get("No dictionary for this pair yet. Translations come from offline translation or AI.")}";
     }
 
-    private async void InstallSelectedDictionary(object? sender, EventArgs e)
+    private async Task PrepareDictionaryAsync(ResourcePackageDefinition dictionary)
     {
-        if (SelectedDictionary() is not { Bundled: false } package) return;
-        if (DictionaryPackageInstaller.IsInstalled(package))
-            await RemovePackageAsync(package, DictionaryPair(package));
-        else await PrepareSelectedDictionaryAsync();
-    }
-
-    private async Task PrepareSelectedDictionaryAsync()
-    {
-        if (managingPackage || offlineBusy) return;
-        var dictionary = SelectedDictionary();
-        if (dictionary == null || dictionary.Bundled) return;
+        if (managingPackage || offlineBusy || dictionary.Bundled) return;
         managingPackage = true;
-        Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = InstallDictionary.IsEnabled = false;
+        Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = DictionaryList.IsEnabled = false;
         try
         {
             string label = DictionaryPair(dictionary);
@@ -423,7 +475,6 @@ public partial class SettingsView : ContentPage
             if (state.Status != PackageStatus.Installed && !await DisplayAlertAsync(label,
                 $"{UiLanguage.Get("Download dictionary?")} {FormatBytes(dictionary.SizeBytes ?? 0)}",
                 UiLanguage.Get("Download"), UiLanguage.Get("Cancel"))) return;
-            DictionaryStatus.IsVisible = true;
             DictionaryStatus.Text = UiLanguage.Get("Preparing language…");
             DictionaryProgress.Progress = 0;
             DictionaryProgress.IsVisible = state.Status != PackageStatus.Installed;
@@ -450,7 +501,7 @@ public partial class SettingsView : ContentPage
         finally
         {
             managingPackage = false;
-            Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = InstallDictionary.IsEnabled = true;
+            Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = DictionaryList.IsEnabled = true;
             DictionaryProgress.IsVisible = false;
             UpdateDictionaryChoice();
             await RefreshPackagesAsync();
@@ -468,6 +519,7 @@ public partial class SettingsView : ContentPage
 #endif
         bool installed = language != null && ScanLanguages.Available(language);
         Install.IsVisible = language != null && !installed;
+        RemoveOcr.IsVisible = language is { Package.Bundled: false } && installed;
         Install.Text = UiLanguage.Get("Download");
         if (language == null)
         {
@@ -479,6 +531,12 @@ public partial class SettingsView : ContentPage
 #else
         LanguageStatus.Text = UiLanguage.Get(installed ? "Ready offline" : "Needed to read text from photos in this language.");
 #endif
+    }
+
+    private async void RemoveScanLanguage(object? sender, EventArgs e)
+    {
+        if (ScanLanguages.Current is { Package.Bundled: false } language)
+            await RemovePackageAsync(language.Package, LanguageRegistry.Default.Find(language.Package.SourceLanguage ?? "")?.Name ?? language.Package.Id);
     }
 
     private async void InstallLanguage(object? sender, EventArgs e) // Activates an offline scan language

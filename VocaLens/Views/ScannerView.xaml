@@ -153,22 +153,6 @@
             </VerticalStackLayout>
 
                  </VerticalStackLayout></ScrollView>
-                 <Button Grid.Row="2" Text="{DynamicResource UiCreateCards}" Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"
-                         BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" BorderWidth="0">
-                    <VisualStateManager.VisualStateGroups>
-                        <VisualStateGroup Name="CommonStates">
-                            <VisualState Name="Normal"/>
-                            <VisualState Name="Disabled">
-                                <VisualState.Setters>
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
-                                    <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
-                                </VisualState.Setters>
-                            </VisualState>
-                            <VisualState Name="PointerOver"/>
-                            <VisualState Name="Pressed"/>
-                        </VisualStateGroup>
-                    </VisualStateManager.VisualStateGroups>
-                 </Button>
                 </Grid>
             </Border>
         </Grid>
