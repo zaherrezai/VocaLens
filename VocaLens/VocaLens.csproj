@@ -51,6 +51,9 @@
 
 	<PropertyGroup Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+		<!-- The local Android emulator is x64. Keeping ARM out of Debug makes deploys
+		     substantially smaller and avoids exhausting the emulator's data partition. -->
+		<RuntimeIdentifier>android-x64</RuntimeIdentifier>
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(VocaLensFeedbackEmail)' != ''">
@@ -84,7 +87,7 @@
 		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
 		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.TextRecognition" Version="116.0.1.1" />
 		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.Translate" Version="117.0.3.4" />
-		<PackageReference Include="Tesseract" Version="5.2.0" />
+		<PackageReference Condition="!$(TargetFramework.Contains('ios'))" Include="Tesseract" Version="5.2.0" />
 	</ItemGroup>
 
 	<ItemGroup>

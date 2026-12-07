@@ -9,9 +9,11 @@ internal static class ImageScanner
 {
     private static readonly IOcrService Service =
 #if ANDROID
-        new AndroidOcrService();
+    new AndroidOcrService();
+#elif IOS
+    new IosOcrService();
 #else
-        new TesseractOcrService();
+    new TesseractOcrService();
 #endif
 
     internal static Task<ScanResult> ReadAsync(Stream input, ScanLanguage language) =>
