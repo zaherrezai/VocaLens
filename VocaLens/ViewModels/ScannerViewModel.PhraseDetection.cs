@@ -7,17 +7,22 @@ namespace VocaLens.ViewModels;
 
 internal partial class ScannerViewModel
 {
-    private async Task DetectAutomaticExpressionsAsync(string sourceLanguage)
+    private const int AutomaticDetectionWordLimit = 160;
+    private const int AutomaticDetectionCandidateLimit = 2500;
+
+    private async Task DetectAutomaticExpressionsAsync(string sourceLanguage, CancellationToken cancellationToken)
     {
         if (Words.Count < 2) return;
 
         ProviderStatus = UiLanguage.Get("Searching for phrases");
+        WordToken[] detectionWords = Words.Take(AutomaticDetectionWordLimit).ToArray();
         var phrases = new List<(WordToken[] Words, string Text)>();
-        for (int length = Math.Min(8, Words.Count); length >= 2; length--)
+        for (int length = Math.Min(8, detectionWords.Length); length >= 2; length--)
         {
-            for (int start = 0; start + length <= Words.Count; start++)
+            for (int start = 0; start + length <= detectionWords.Length; start++)
             {
-                WordToken[] span = Words.Skip(start).Take(length).ToArray();
+                cancellationToken.ThrowIfCancellationRequested();
+                WordToken[] span = detectionWords.Skip(start).Take(length).ToArray();
                 if (!IsOneClause(span)) continue;
                 phrases.Add((span, string.Join(" ", span.Select(word => word.Text))));
             }
@@ -26,7 +31,8 @@ internal partial class ScannerViewModel
         try
         {
             var wordMatches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-                Words.Select(word => word.Text), sourceLanguage, "und");
+                detectionWords.Select(word => word.Text), sourceLanguage, "und", cancellationToken,
+                installBundled: false);
             var lemmasByWord = wordMatches
                 .Where(match => !match.Headword.Contains(' '))
                 .GroupBy(match => JsonlDictionaryImporter.Normalize(match.QueryText))
@@ -34,9 +40,9 @@ internal partial class ScannerViewModel
                     group => group.Select(match => match.Headword).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray(),
                     StringComparer.Ordinal);
             string[] phraseCandidates = phrases.SelectMany(phrase => PhraseVariants(phrase, lemmasByWord))
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(AutomaticDetectionCandidateLimit).ToArray();
             var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-                phraseCandidates, sourceLanguage, "und");
+                phraseCandidates, sourceLanguage, "und", cancellationToken, installBundled: false);
             var phraseKeys = matches.Where(IsMultiwordExpression)
                 .Select(match => JsonlDictionaryImporter.Normalize(match.QueryText))
                 .ToHashSet(StringComparer.Ordinal);
@@ -57,12 +63,17 @@ internal partial class ScannerViewModel
                 }
             }
 
-            int separableVerbCount = await DetectSeparatedVerbsAsync(sourceLanguage, occupied);
+            int separableVerbCount = await DetectSeparatedVerbsAsync(sourceLanguage, occupied, detectionWords,
+                cancellationToken);
             int found = SelectionBasket.Count(item => item.CardType == CardType.Phrase) + separableVerbCount;
             if (found > 0) ProviderStatus = $"{found} {UiLanguage.Get("Expressions detected automatically")}";
             else ProviderStatus = UiLanguage.Get("No known expressions found");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            ProviderStatus = UiLanguage.Get("Automatic phrase detection unavailable");
+        }
+        catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
             ProviderStatus = UiLanguage.Get("Automatic phrase detection unavailable");
@@ -71,13 +82,14 @@ internal partial class ScannerViewModel
         RefreshSelectionState();
     }
 
-    private async Task<int> DetectSeparatedVerbsAsync(string sourceLanguage, HashSet<WordToken> occupied)
+    private async Task<int> DetectSeparatedVerbsAsync(string sourceLanguage, HashSet<WordToken> occupied,
+        IReadOnlyList<WordToken> detectionWords, CancellationToken cancellationToken)
     {
         var candidates = new List<(WordToken Verb, WordToken Particle, string Query)>();
-        foreach (WordToken particle in Words.Where(word => SeparableParticles.Contains(word.Text,
+        foreach (WordToken particle in detectionWords.Where(word => SeparableParticles.Contains(word.Text,
                      StringComparer.OrdinalIgnoreCase) && IsClauseFinalParticle(word)))
         {
-            foreach (WordToken verb in Words.Where(word => word.Index < particle.Index &&
+            foreach (WordToken verb in detectionWords.Where(word => word.Index < particle.Index &&
                          particle.Index - word.Index <= 12 && !occupied.Contains(word))
                          .OrderByDescending(word => word.Index))
             {
@@ -88,7 +100,8 @@ internal partial class ScannerViewModel
         if (candidates.Count == 0) return 0;
 
         var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
-            candidates.Select(candidate => candidate.Query), sourceLanguage, "und");
+            candidates.Select(candidate => candidate.Query), sourceLanguage, "und", cancellationToken,
+            installBundled: false);
         var verbsByQuery = matches.Where(match =>
                 match.PartOfSpeech?.Contains("verb", StringComparison.OrdinalIgnoreCase) == true)
             .GroupBy(match => JsonlDictionaryImporter.Normalize(match.QueryText))

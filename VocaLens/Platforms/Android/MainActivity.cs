@@ -11,16 +11,6 @@ namespace VocaLens
         private const int PickImageRequest = 4911;
         private TaskCompletionSource<Android.Net.Uri?>? pendingPhoto;
 
-        private sealed class GalleryPermission : Permissions.BasePlatformPermission
-        {
-            public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
-                OperatingSystem.IsAndroidVersionAtLeast(34)
-                    ? [("android.permission.READ_MEDIA_IMAGES", true), ("android.permission.READ_MEDIA_VISUAL_USER_SELECTED", true)]
-                    : OperatingSystem.IsAndroidVersionAtLeast(33)
-                        ? [("android.permission.READ_MEDIA_IMAGES", true)]
-                        : [("android.permission.READ_EXTERNAL_STORAGE", true)];
-        }
-
         internal async Task<(Stream Content, string Name)?> PickPhoto() // Opens the system image chooser
         {
             if (pendingPhoto != null) return null;
@@ -28,12 +18,8 @@ namespace VocaLens
             pendingPhoto = result;
             try
             {
-                var permission = new GalleryPermission();
-                var limited = OperatingSystem.IsAndroidVersionAtLeast(34) &&
-                    CheckSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == Permission.Granted;
-                if (!limited && await permission.CheckStatusAsync() != PermissionStatus.Granted)
-                    await permission.RequestAsync();
-
+                // ACTION_OPEN_DOCUMENT grants access to the selected URI. Requesting broad media
+                // permissions first is unnecessary and can stall the picker on newer Android versions.
                 using var intent = new Intent(Intent.ActionOpenDocument);
                 intent.AddCategory(Intent.CategoryOpenable);
                 intent.SetType("image/*");

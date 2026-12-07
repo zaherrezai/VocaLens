@@ -45,7 +45,8 @@ internal sealed class SqliteDictionaryService : IDictionaryService
     }
 
     internal async Task<IReadOnlyList<DictionaryLookupMatch>> LookupHeadwordsAsync(IEnumerable<string> texts,
-        string sourceLanguage, string targetLanguage, CancellationToken cancellationToken = default)
+        string sourceLanguage, string targetLanguage, CancellationToken cancellationToken = default,
+        bool installBundled = true)
     {
         string[] candidates = texts.Where(text => !string.IsNullOrWhiteSpace(text))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -54,7 +55,7 @@ internal sealed class SqliteDictionaryService : IDictionaryService
         string root = Path.Combine(FileSystem.AppDataDirectory, "packages", "dictionaries");
         var bundled = LanguageRegistry.Default.Find(sourceLanguage)?.Packages.FirstOrDefault(package =>
             package.Type == ResourcePackageType.Dictionary && package.Bundled && package.TargetLanguage == targetLanguage);
-        if (bundled != null) await EnsureBundledAsync(bundled, cancellationToken);
+        if (bundled != null && installBundled) await EnsureBundledAsync(bundled, cancellationToken);
         if (!Directory.Exists(root)) return [];
         var currentPaths = LanguageRegistry.Default.All.SelectMany(language => language.Packages)
             .Where(package => package.Type == ResourcePackageType.Dictionary)

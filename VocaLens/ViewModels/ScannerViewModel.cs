@@ -390,10 +390,16 @@ internal partial class ScannerViewModel : BaseViewModel
         }
         ExtractedText = scan.Text;
         SelectedImage = ImageSource.FromStream(() => new MemoryStream(scan.Pixels, false));
-        if (string.Equals(language.Code, "de", StringComparison.OrdinalIgnoreCase))
-            await DetectAutomaticExpressionsAsync(language.Code);
         OnPropertyChanged(nameof(HasScan));
         RefreshSelectionState();
+        if (string.Equals(language.Code, "de", StringComparison.OrdinalIgnoreCase))
+        {
+            // Render the recognized image before optional dictionary work. Keep automatic
+            // matching bounded so a full-page photo cannot freeze or terminate the app.
+            await Task.Yield();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+            await DetectAutomaticExpressionsAsync(language.Code, timeout.Token);
+        }
     }
 
     public int ScanWidth { get; private set; }
