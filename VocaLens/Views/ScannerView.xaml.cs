@@ -109,7 +109,8 @@ public partial class ScannerView : ContentPage
         if (next != wide) Panel.IsVisible = next;
         wide = next;
         FrameGrid.Padding = OperatingSystem.IsWindows() ? new Thickness(22, 12, 22, 0) : new Thickness(10, 8, 10, 0);
-        Workspace.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        // The photo is the main work area; the selection list only needs a narrower side column.
+        Workspace.ColumnDefinitions[0].Width = new GridLength(wide && Panel.IsVisible ? 2 : 1, GridUnitType.Star);
         Workspace.ColumnDefinitions[1].Width = wide && Panel.IsVisible
             ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         Grid.SetColumn(Panel, wide ? 1 : 0);

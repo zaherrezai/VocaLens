@@ -29,6 +29,7 @@ public partial class SettingsView : ContentPage
         OnlineProviders.ItemsSource = model.Providers.ToArray();
         OnlineProviders.SelectedIndex = Array.IndexOf(OnlineProviders.ItemsSource, model.SelectedProvider);
         if (OperatingSystem.IsWindows()) SetUpDesktopMenu();
+        else AppearancePaneTitle.IsVisible = LanguagesPaneTitle.IsVisible = SupportPaneTitle.IsVisible = false; // The phone header shows it
         InterfaceLanguage.ItemsSource = UiLanguage.Codes.Select(code => LanguageRegistry.Default.Find(code)?.Name ?? code).ToArray();
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
         SetThemes();
@@ -57,10 +58,10 @@ public partial class SettingsView : ContentPage
         var menu = PageHeader.CreateMenu(desktop: true);
         foreach (var (category, icon, key) in new[]
         {
-            ("Appearance", "edit", "UiSettingsAppearance"),
-            ("Languages", "language", "UiSettingsLanguages"),
-            ("Translation", "text", "UiCardTranslation"),
-            ("Support", "settings", "UiSettingsSupport")
+            ("Appearance", "palette", "UiSettingsAppearance"),
+            ("Languages", "language", "UiSettingsLanguagesTranslation"),
+            ("Support", "support", "UiSettingsSupport"),
+            ("About", "info", "UiSettingsAbout")
         })
         {
             var item = PageHeader.CreateMenuItem(icon, key, desktop: true);
@@ -118,8 +119,8 @@ public partial class SettingsView : ContentPage
     {
         AppearanceDetails.IsVisible = activeCategory == "Appearance";
         LanguagesDetails.IsVisible = activeCategory == "Languages";
-        TranslationDetails.IsVisible = activeCategory == "Translation";
         SupportDetails.IsVisible = activeCategory == "Support";
+        AboutDetails.IsVisible = activeCategory == "About";
         foreach (var (name, item) in categoryItems) item.Select(activeCategory == name);
         SettingsScroll.IsVisible = activeCategory != null;
         if (!OperatingSystem.IsWindows())
@@ -128,7 +129,7 @@ public partial class SettingsView : ContentPage
             MobileSectionHeader.IsVisible = activeCategory != null;
             if (activeCategory is { } section)
                 MobileSectionTitle.SetDynamicResource(Label.TextProperty,
-                    section == "Translation" ? "UiCardTranslation" : $"UiSettings{section}");
+                    section == "Languages" ? "UiSettingsLanguagesTranslation" : $"UiSettings{section}");
         }
         if (AppearanceDetails.IsVisible && AppearanceCard.Content == null) LoadAppearancePreview();
     }
@@ -136,8 +137,9 @@ public partial class SettingsView : ContentPage
     private void UpdateSectionTitles()
     {
         AppearanceSummary.Text = $"{UiLanguage.Get(VocaTheme.Names[VocaTheme.Selection])} · {UiLanguage.Get(VocaTheme.CardNames[VocaTheme.CardSelection])}";
-        LanguagesSummary.Text = $"{InterfaceLanguage.SelectedItem} · {Source.SelectedItem} → {Target.SelectedItem}";
-        TranslationSummary.Text = model.SelectedProvider;
+        LanguagesSummary.Text = $"{InterfaceLanguage.SelectedItem} · {Source.SelectedItem} → {Target.SelectedItem} · {model.SelectedProvider}";
+        AboutSummary.Text = $"{UiLanguage.Get("Version")} {AppInfo.Current.VersionString}";
+        AboutVersion.Text = AboutSummary.Text;
         OfflineHeading.Text = UiLanguage.Get("Offline models");
         OcrHeading.Text = UiLanguage.Get("Scan language");
         DictionaryHeading.Text = UiLanguage.Get("Offline dictionary");
