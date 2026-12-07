@@ -33,6 +33,7 @@ internal static class UiLanguage
         ["AI could not complete this card"] = ("UiAiCardFailed", "KI konnte diese Karte nicht vervollständigen", "هوش مصنوعی نتوانست این کارت را کامل کند", "ШІ не вдалося завершити картку", "Yapay zekâ bu kartı tamamlayamadı"),
         ["AI finished"] = ("UiAiFinished", "KI hat die Karte ergänzt", "تکمیل کارت با هوش مصنوعی تمام شد", "ШІ завершив картку", "Yapay zekâ kartı tamamladı"),
         ["Card is incomplete; edit or retry"] = ("UiIncompleteEditRetry", "Karte unvollständig – bearbeiten oder erneut versuchen", "کارت ناقص است؛ ویرایش یا تلاش دوباره", "Картка неповна — відредагуйте або повторіть", "Kart eksik; düzenleyin veya yeniden deneyin"),
+        ["Waiting for AI"] = ("UiWaitingForAi", "Wartet auf KI", "در انتظار هوش مصنوعی", "Очікує на ШІ", "Yapay zekâ bekleniyor"),
         ["Card is complete"] = ("UiCardComplete", "Karte vollständig", "کارت کامل شد", "Картку завершено", "Kart tamamlandı"),
         ["Retry with AI"] = ("UiRetryWithAi", "Mit KI erneut versuchen", "تلاش دوباره با هوش مصنوعی", "Повторити за допомогою ШІ", "Yapay zekâyla yeniden dene"),
         ["Edited manually"] = ("UiEditedManually", "Manuell bearbeitet", "دستی ویرایش شد", "Відредаговано вручну", "Elle düzenlendi"),

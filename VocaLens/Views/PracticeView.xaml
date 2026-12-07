@@ -1,56 +1,138 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="{DynamicResource UiPracticesettings}" BackgroundColor="{DynamicResource ThemeCanvas}">
  <ContentPage.Resources>
-  <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/><Setter Property="Stroke" Value="{DynamicResource ThemeLine}"/><Setter Property="StrokeShape" Value="RoundRectangle 7"/><Setter Property="Padding" Value="14,10"/></Style>
-  <Style TargetType="Button"><Setter Property="CornerRadius" Value="7"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/><Setter Property="TextColor" Value="{DynamicResource ThemeText}"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="9,4"/></Style>
+  <!-- Same look as Settings: grouped cards with one option per row, the control on the end side. -->
+  <Style TargetType="Border" x:Key="Section">
+   <Setter Property="Stroke" Value="{DynamicResource ThemeLine}"/>
+   <Setter Property="StrokeShape" Value="RoundRectangle 12"/>
+   <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/>
+   <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style TargetType="Label" x:Key="Caption">
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="FontAttributes" Value="Bold"/>
+   <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
+   <Setter Property="Margin" Value="4,8,4,0"/>
+  </Style>
+  <Style TargetType="Grid" x:Key="Row">
+   <Setter Property="ColumnDefinitions" Value="*,Auto"/>
+   <Setter Property="ColumnSpacing" Value="16"/>
+   <Setter Property="Padding" Value="{OnPlatform WinUI='18,12', Default='14,10'}"/>
+   <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=60, Default=56}"/>
+  </Style>
+  <Style TargetType="Label" x:Key="RowTitle">
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="VerticalOptions" Value="Center"/>
+  </Style>
+  <Style TargetType="Label" x:Key="RowHint">
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
+  </Style>
+  <Style TargetType="BoxView" x:Key="Divider">
+   <Setter Property="HeightRequest" Value="1"/>
+   <Setter Property="Color" Value="{DynamicResource ThemeBorder}"/>
+  </Style>
+  <Style TargetType="Picker" x:Key="RowPicker">
+   <Setter Property="WidthRequest" Value="{OnPlatform WinUI=220, Default=170}"/>
+   <Setter Property="VerticalOptions" Value="Center"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="CornerRadius" Value="8"/>
+   <Setter Property="MinimumHeightRequest" Value="40"/>
+   <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
+   <Setter Property="TextColor" Value="{DynamicResource ThemeText}"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="Padding" Value="16,6"/>
+  </Style>
  </ContentPage.Resources>
- <Grid Padding="{OnPlatform WinUI='24,8,24,16', Default='12,6,12,10'}" RowSpacing="10" MaximumWidthRequest="950" RowDefinitions="*,Auto">
+ <Grid RowDefinitions="*,Auto">
+  <ScrollView>
+   <VerticalStackLayout x:Name="PracticeLayout" Spacing="8" MaximumWidthRequest="860"
+                        Padding="{OnPlatform WinUI='24,4,24,16', Default='12,4,12,12'}">
 
- <ScrollView><Grid x:Name="PracticeLayout" SizeChanged="ResizePractice" ColumnDefinitions="*" ColumnSpacing="16">
- <VerticalStackLayout x:Name="PracticePrimary" Spacing="9">
- <Border x:Name="LimitPanel"><VerticalStackLayout Spacing="4">
-  <Label Text="{DynamicResource UiNumberofcards}" FontAttributes="Bold"/>
-  <HorizontalStackLayout Spacing="12">
-   <Stepper x:Name="Count" Minimum="1" Maximum="500" Value="20" ValueChanged="StepCount"/>
-   <Entry x:Name="CountInput" Text="20" Keyboard="Numeric" WidthRequest="86" HorizontalTextAlignment="Center"
-          SemanticProperties.Description="{DynamicResource UiNumberofcards}" TextChanged="TypedCount"/>
-  </HorizontalStackLayout>
-  <Label x:Name="CountHint" IsVisible="False" FontSize="13"
-         TextColor="{AppThemeBinding Light=#A2263C, Dark=#FF9BAA}" Text="{DynamicResource UiPracticeCountRange}"/>
- </VerticalStackLayout></Border>
- <Border><VerticalStackLayout Spacing="4">
-  <Label Text="{DynamicResource UiFolders}" FontAttributes="Bold"/>
-  <Label Text="{DynamicResource UiNoselectionincludesallfolders}" FontSize="12"/>
-  <VerticalStackLayout x:Name="FolderChoices"/>
- </VerticalStackLayout></Border>
- <Border><VerticalStackLayout Spacing="4">
-  <Label Text="{DynamicResource UiDateadded}" FontAttributes="Bold"/>
-    <Picker x:Name="Period" SelectedIndexChanged="FilterChanged"/>
-    <Grid x:Name="Dates" IsVisible="False" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10">
-     <Label Text="{DynamicResource UiFrom}"/><Label Grid.Column="1" Text="{DynamicResource UiThrough}"/>
-     <DatePicker Grid.Row="1" x:Name="From" DateSelected="FilterChanged"/>
-     <DatePicker Grid.Row="1" Grid.Column="1" x:Name="Through" DateSelected="FilterChanged"/>
-    </Grid>
-    <Picker x:Name="Weekday" Title="{DynamicResource UiDayoftheweek}" SelectedIndexChanged="FilterChanged"/>
- </VerticalStackLayout></Border>
- <Border x:Name="PracticeTypes"><VerticalStackLayout Spacing="6">
-  <Label Text="{DynamicResource UiWordtypesandtags}" FontAttributes="Bold"/>
-  <Label Text="{DynamicResource UiTaptoincludetapagaintoexcludethentaptoclear}" FontSize="12"/>
-  <FlexLayout x:Name="Types" Wrap="Wrap"/>
- </VerticalStackLayout></Border>
- <Border x:Name="PracticeRatings"><VerticalStackLayout Spacing="6">
-  <Label Text="{DynamicResource UiDifficulty}" FontAttributes="Bold"/>
-  <Picker x:Name="Level" SelectedIndexChanged="FilterChanged"/>
-  <HorizontalStackLayout><CheckBox x:Name="Urgent" CheckedChanged="FilterChanged"/><Label Text="{DynamicResource UiUrgentonly}" VerticalOptions="Center"/></HorizontalStackLayout>
-  <HorizontalStackLayout><CheckBox x:Name="Favorites" CheckedChanged="FilterChanged"/><Label Text="{DynamicResource UiFavoritesonly}" VerticalOptions="Center"/></HorizontalStackLayout>
- </VerticalStackLayout></Border>
- </VerticalStackLayout>
- <VerticalStackLayout x:Name="PracticeSecondary" Grid.Column="1" Spacing="9" IsVisible="False"/>
- </Grid></ScrollView>
- <VerticalStackLayout Grid.Row="1" Spacing="4">
-  <Label x:Name="Reason" HorizontalTextAlignment="Center" FontSize="13"/>
-  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-   <Button Text="{DynamicResource UiReset}" Clicked="Reset"/>
-   <Button Grid.Column="1" BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" x:Name="Start" Clicked="Begin" Text="{DynamicResource UiStartpractice}"/>
-  </Grid>
- </VerticalStackLayout></Grid>
+    <Border Style="{StaticResource Section}">
+     <VerticalStackLayout>
+      <VerticalStackLayout x:Name="LimitPanel">
+       <Grid Style="{StaticResource Row}">
+        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+         <Label Text="{DynamicResource UiNumberofcards}" Style="{StaticResource RowTitle}"/>
+         <Label x:Name="CountHint" IsVisible="False" FontSize="12.5"
+                TextColor="{AppThemeBinding Light=#A2263C, Dark=#FF9BAA}" Text="{DynamicResource UiPracticeCountRange}"/>
+        </VerticalStackLayout>
+        <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+         <Entry x:Name="CountInput" Text="20" Keyboard="Numeric" WidthRequest="72" HorizontalTextAlignment="Center"
+                SemanticProperties.Description="{DynamicResource UiNumberofcards}" TextChanged="TypedCount"/>
+         <Stepper x:Name="Count" Minimum="1" Maximum="500" Value="20" ValueChanged="StepCount" VerticalOptions="Center"/>
+        </HorizontalStackLayout>
+       </Grid>
+       <BoxView Style="{StaticResource Divider}"/>
+      </VerticalStackLayout>
+      <Grid Style="{StaticResource Row}">
+       <Label Text="{DynamicResource UiDifficulty}" Style="{StaticResource RowTitle}"/>
+       <Picker Grid.Column="1" x:Name="Level" Style="{StaticResource RowPicker}" SelectedIndexChanged="FilterChanged"
+               SemanticProperties.Description="{DynamicResource UiDifficulty}"/>
+      </Grid>
+      <BoxView Style="{StaticResource Divider}"/>
+      <Grid Style="{StaticResource Row}">
+       <Label Text="{DynamicResource UiDateadded}" Style="{StaticResource RowTitle}"/>
+       <Picker Grid.Column="1" x:Name="Period" Style="{StaticResource RowPicker}" SelectedIndexChanged="FilterChanged"
+               SemanticProperties.Description="{DynamicResource UiDateadded}"/>
+      </Grid>
+      <Grid x:Name="Dates" IsVisible="False" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12"
+            Padding="{OnPlatform WinUI='18,0,18,12', Default='14,0,14,10'}">
+       <Label Text="{DynamicResource UiFrom}" Style="{StaticResource RowHint}"/>
+       <Label Grid.Column="1" Text="{DynamicResource UiThrough}" Style="{StaticResource RowHint}"/>
+       <DatePicker Grid.Row="1" x:Name="From" DateSelected="FilterChanged"/>
+       <DatePicker Grid.Row="1" Grid.Column="1" x:Name="Through" DateSelected="FilterChanged"/>
+      </Grid>
+      <BoxView Style="{StaticResource Divider}"/>
+      <Grid Style="{StaticResource Row}">
+       <Label Text="{DynamicResource UiDayoftheweek}" Style="{StaticResource RowTitle}"/>
+       <Picker Grid.Column="1" x:Name="Weekday" Style="{StaticResource RowPicker}" SelectedIndexChanged="FilterChanged"
+               SemanticProperties.Description="{DynamicResource UiDayoftheweek}"/>
+      </Grid>
+      <BoxView Style="{StaticResource Divider}"/>
+      <Grid Style="{StaticResource Row}">
+       <Label Text="{DynamicResource UiUrgentonly}" Style="{StaticResource RowTitle}"/>
+       <CheckBox Grid.Column="1" x:Name="Urgent" Color="{DynamicResource ThemeAccent}" CheckedChanged="FilterChanged" VerticalOptions="Center"
+                 SemanticProperties.Description="{DynamicResource UiUrgentonly}"/>
+      </Grid>
+      <BoxView Style="{StaticResource Divider}"/>
+      <Grid Style="{StaticResource Row}">
+       <Label Text="{DynamicResource UiFavoritesonly}" Style="{StaticResource RowTitle}"/>
+       <CheckBox Grid.Column="1" x:Name="Favorites" Color="{DynamicResource ThemeAccent}" CheckedChanged="FilterChanged" VerticalOptions="Center"
+                 SemanticProperties.Description="{DynamicResource UiFavoritesonly}"/>
+      </Grid>
+     </VerticalStackLayout>
+    </Border>
+
+    <Label Text="{DynamicResource UiWordtypesandtags}" Style="{StaticResource Caption}"/>
+    <Border x:Name="PracticeTypes" Style="{StaticResource Section}" Padding="{OnPlatform WinUI='18,14', Default='14,12'}">
+     <VerticalStackLayout Spacing="10">
+      <Label Text="{DynamicResource UiTaptoincludetapagaintoexcludethentaptoclear}" Style="{StaticResource RowHint}"/>
+      <FlexLayout x:Name="Types" Wrap="Wrap"/>
+     </VerticalStackLayout>
+    </Border>
+
+    <Label Text="{DynamicResource UiFolders}" Style="{StaticResource Caption}"/>
+    <Border Style="{StaticResource Section}">
+     <VerticalStackLayout>
+      <Label Text="{DynamicResource UiNoselectionincludesallfolders}" Style="{StaticResource RowHint}"
+             Padding="{OnPlatform WinUI='18,12,18,4', Default='14,10,14,4'}"/>
+      <VerticalStackLayout x:Name="FolderChoices"/>
+     </VerticalStackLayout>
+    </Border>
+   </VerticalStackLayout>
+  </ScrollView>
+
+  <!-- Action bar: same width as the options above, buttons on the end side. -->
+  <Border Grid.Row="1" StrokeThickness="0" BackgroundColor="{DynamicResource ThemeSurface}" Padding="0">
+   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MaximumWidthRequest="860"
+         Padding="{OnPlatform WinUI='24,10', Default='12,8'}">
+    <Label x:Name="Reason" FontSize="13" VerticalOptions="Center" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="WordWrap"/>
+    <Button Grid.Column="1" Text="{DynamicResource UiReset}" Clicked="Reset" VerticalOptions="Center"/>
+    <Button Grid.Column="2" BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" x:Name="Start" Clicked="Begin"
+            Text="{DynamicResource UiStartpractice}" VerticalOptions="Center" MinimumWidthRequest="{OnPlatform WinUI=180, Default=120}"/>
+   </Grid>
+  </Border>
+ </Grid>
 </ContentPage>

@@ -81,7 +81,8 @@ public partial class CardsView : ContentPage
         Counter.Text = card == null ? "0 cards" : $"{index + 1} / {cards.Count}";
         VariantLanguage.IsVisible = folderVariants?.ElementAtOrDefault(index) is { Length: > 1 };
         CardActions.IsVisible = card != null;
-        RetryAI.IsVisible = card != null && !preview && !practice && card.NeedsEnrichment && model.Library.Contains(card);
+        RetryAI.IsVisible = card != null && !preview && !practice && card.NeedsEnrichment && model.Library.Contains(card) &&
+            !model.IsWaitingForAi(card);
         RetryAI.IsEnabled = !model.IsEnriching;
         Heart.IsEnabled = Priority.IsEnabled = card != null;
         Edit.IsVisible = card != null && (preview || model.Library.Contains(card));
@@ -448,8 +449,23 @@ public partial class CardsView : ContentPage
 
     private CancellationTokenSource? speech;
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (preview) return;
+        model.CardUpdated -= RedrawUpdatedCard;
+        model.CardUpdated += RedrawUpdatedCard;
+        Render(); // A card may have been completed in the background while another page was open
+    }
+
+    private void RedrawUpdatedCard(CardDraft card)
+    {
+        if (editor == null && cards.ElementAtOrDefault(index) == card) Render();
+    }
+
     protected override void OnDisappearing() // Stops pronunciation
     {
+        model.CardUpdated -= RedrawUpdatedCard;
         Surface.CancelAnimations();
         speech?.Cancel();
         base.OnDisappearing();

@@ -10,25 +10,6 @@ public partial class PracticeView : ContentPage
     private List<CardDraft> cards = [];
     private readonly string? destination;
     private bool ready;
-    private bool widePractice;
-
-    private void ResizePractice(object? sender, EventArgs e)
-    {
-        if (PracticeRatings == null || PracticeSecondary == null) return;
-        bool wide = OperatingSystem.IsWindows() && PracticeLayout.Width >= 805;
-        if (wide == widePractice) return;
-        widePractice = wide;
-        if (wide) PracticeLayout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        var oldPanel = wide ? PracticePrimary : PracticeSecondary;
-        var newPanel = wide ? PracticeSecondary : PracticePrimary;
-        foreach (var panel in new[] { PracticeTypes, PracticeRatings })
-        {
-            oldPanel.Remove(panel);
-            newPanel.Add(panel);
-        }
-        PracticeSecondary.IsVisible = wide;
-        if (!wide) PracticeLayout.ColumnDefinitions.RemoveAt(1);
-    }
     private bool syncingCount;
     private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> include = [];
@@ -47,6 +28,7 @@ public partial class PracticeView : ContentPage
         foreach (var name in names)
         {
             var check = new CheckBox { IsChecked = StringComparer.OrdinalIgnoreCase.Equals(initialFolder, name) };
+            check.SetDynamicResource(CheckBox.ColorProperty, "ThemeAccent");
             SemanticProperties.SetDescription(check, name);
             if (check.IsChecked) folders.Add(name);
             check.CheckedChanged += (_, e) =>
@@ -54,9 +36,27 @@ public partial class PracticeView : ContentPage
                 if (e.Value) folders.Add(name); else folders.Remove(name);
                 Refresh();
             };
-            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+            int count = source.Count(card => FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase));
+            var row = new Grid
+            {
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+                ColumnSpacing = 10, Padding = new Thickness(OperatingSystem.IsWindows() ? 12 : 8, 0, OperatingSystem.IsWindows() ? 18 : 14, 0),
+                MinimumHeightRequest = 44
+            };
             row.Add(check);
-            row.Add(new Label { Text = $"{name} ({source.Count(card => FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase))})", VerticalOptions = LayoutOptions.Center }, 1);
+            row.Add(new Label { Text = name, FontSize = 14.5, VerticalOptions = LayoutOptions.Center }, 1);
+            var countLabel = new Label { Text = count.ToString(System.Globalization.CultureInfo.CurrentCulture), FontSize = 13, VerticalOptions = LayoutOptions.Center };
+            countLabel.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
+            row.Add(countLabel, 2);
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += (_, _) => check.IsChecked = !check.IsChecked;
+            row.GestureRecognizers.Add(tap);
+            if (FolderChoices.Count > 0)
+            {
+                var divider = new BoxView { HeightRequest = 1 };
+                divider.SetDynamicResource(BoxView.ColorProperty, "ThemeBorder");
+                FolderChoices.Add(divider);
+            }
             FolderChoices.Add(row);
         }
         Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" }.Select(UiLanguage.Get).ToArray();
@@ -66,7 +66,9 @@ public partial class PracticeView : ContentPage
             .Where(term => !string.IsNullOrWhiteSpace(term)).DistinctBy(Normalize);
         foreach (var label in labels)
         {
-            var button = new Button { Text = UiLanguage.Get(label), CommandParameter = label, Margin = new Thickness(0,0,6,4) };
+            var button = new Button { Text = UiLanguage.Get(label), CommandParameter = label, Margin = new Thickness(0, 0, 8, 8),
+                CornerRadius = 16, MinimumHeightRequest = 34, Padding = new Thickness(14, 4), FontSize = 13.5, BorderWidth = 1 };
+            PaintTerm(button, null);
             button.Clicked += ToggleTerm;
             Types.Children.Add(button);
         }
@@ -103,8 +105,30 @@ public partial class PracticeView : ContentPage
         if (include.Remove(key)) exclude.Add(key);
         else if (!exclude.Remove(key)) include.Add(key);
         button.Text = include.Contains(key) ? $"+ {UiLanguage.Get(label)}" : exclude.Contains(key) ? $"− {UiLanguage.Get(label)}" : UiLanguage.Get(label);
-        button.BackgroundColor = Color.FromArgb(include.Contains(key) ? "#DCCEFF" : exclude.Contains(key) ? "#F7D5DE" : "#EEE8FA");
+        PaintTerm(button, include.Contains(key) ? true : exclude.Contains(key) ? false : null);
         Refresh();
+    }
+
+    // Neutral chip, included (accent tint) or excluded (red tint); theme colors so it fits light and dark palettes.
+    private static void PaintTerm(Button button, bool? included)
+    {
+        button.RemoveDynamicResource(BackgroundColorProperty);
+        button.RemoveDynamicResource(Button.BorderColorProperty);
+        switch (included)
+        {
+            case true:
+                button.SetDynamicResource(BackgroundColorProperty, "ThemeSoft");
+                button.SetDynamicResource(Button.BorderColorProperty, "ThemeAccent");
+                break;
+            case false:
+                button.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#FCE8E6"), Color.FromArgb("#3A2024"));
+                button.SetAppThemeColor(Button.BorderColorProperty, Color.FromArgb("#C62828"), Color.FromArgb("#FFB4AB"));
+                break;
+            default:
+                button.SetDynamicResource(BackgroundColorProperty, "ThemeRaised");
+                button.SetDynamicResource(Button.BorderColorProperty, "ThemeLine");
+                break;
+        }
     }
 
     private void Reset(object? sender, EventArgs e) // Clears practice filters
@@ -116,7 +140,7 @@ public partial class PracticeView : ContentPage
         foreach (var button in Types.Children.OfType<Button>())
         {
             button.Text = UiLanguage.Get((string)button.CommandParameter);
-            button.BackgroundColor = Color.FromArgb("#EEE8FA");
+            PaintTerm(button, null);
         }
         Period.SelectedIndex = Weekday.SelectedIndex = Level.SelectedIndex = 0;
         Favorites.IsChecked = Urgent.IsChecked = false;

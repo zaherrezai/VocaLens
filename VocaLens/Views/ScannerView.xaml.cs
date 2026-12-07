@@ -156,9 +156,17 @@ public partial class ScannerView : ContentPage
             await Navigation.PushAsync(new CardsView(model, cards, folder: folder));
     }
 
-    protected override void OnAppearing()
+    private bool redCardsChecked;
+
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!redCardsChecked)
+        {
+            redCardsChecked = true;
+            await Task.Delay(TimeSpan.FromSeconds(6)); // Let the app settle; then fill red cards if AI is available
+            model.RetryRedCards();
+        }
         isOnScreen = true;
         UpdateTargetButton();
         WordLayer.Invalidate(); // Picks up a theme change made in Settings

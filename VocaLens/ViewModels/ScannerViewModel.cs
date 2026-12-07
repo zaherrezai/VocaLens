@@ -718,7 +718,11 @@ internal partial class ScannerViewModel : BaseViewModel
             PrepareCardDrafts(pair, items, fromScan);
             var batch = CardDrafts.ToArray();
             if (batch.Length > 0)
-                await CompleteCardsAsync(batch, pair, fromScan ? ExtractedText : "", cancellation.Token);
+            {
+                // Only the local dictionary is checked before the cards open; AI fills the rest in the background.
+                await CheckDictionaryAsync(batch, pair, cancellation.Token);
+                QueueForAi(batch.Where(card => card.NeedsEnrichment), fromScan ? ExtractedText : "");
+            }
             else
                 ProviderStatus = UiLanguage.Get("Selected cards already have translations");
             var missingDictionary = items.Select(item => item.Draft).OfType<CardDraft>()
@@ -788,6 +792,12 @@ internal partial class ScannerViewModel : BaseViewModel
 
     private async Task CompleteCardsAsync(CardDraft[] batch, LanguagePair pair, string context, CancellationToken token)
     {
+        await CheckDictionaryAsync(batch, pair, token);
+        await CompleteWithAiAsync(batch, pair, context, token);
+    }
+
+    private async Task CheckDictionaryAsync(CardDraft[] batch, LanguagePair pair, CancellationToken token)
+    {
         int cardNumber = 0;
         foreach (var card in batch)
         {
@@ -819,7 +829,11 @@ internal partial class ScannerViewModel : BaseViewModel
                 card.GenerationStatus = $"{UiLanguage.Get("Not found in dictionary; sending to AI")} · {card.CardTitle}";
             }
         }
+    }
 
+    private async Task CompleteWithAiAsync(CardDraft[] batch, LanguagePair pair, string context, CancellationToken token)
+    {
+        int cardNumber;
         var translator = OfflineTranslation.ForCards(pair);
         bool useOllama = translator?.Id == "ollama" && translator.Supports(pair);
         var onlineCards = batch.Where(card => !useOllama && (card.NeedsOnlineFields || card.DictionaryEntryMissing)).ToArray();

@@ -87,16 +87,17 @@ internal sealed class CardDraft : INotifyPropertyChanged
         Antonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
         !string.IsNullOrWhiteSpace(GrammarNotes);
     [JsonIgnore]
-    internal bool NeedsEnrichment => NeedsOnlineFields || DictionaryEntryMissing ||
+    internal bool NeedsEnrichment => NeedsOnlineFields ||
         (!string.IsNullOrWhiteSpace(Definition) && string.IsNullOrWhiteSpace(DefinitionTranslation) &&
             (DefinitionLanguage ?? SourceLanguage) != TranslationLanguage) ||
         DictionaryExamples.Take(3).Any(example =>
             (!example.GeneratedLocally && (example.Language ?? SourceLanguage) != "en" && string.IsNullOrWhiteSpace(example.EnglishTranslation)) ||
             example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation));
     [JsonIgnore]
-    // Red cards are only for words the dictionary could not find (often an OCR misread the reader should fix).
-    // Missing extras such as translations or examples are filled later and must not mark the card as broken.
-    internal bool NeedsAttention => DictionaryEntryMissing;
+    // Red cards are words the dictionary could not find (often an OCR misread) that no AI has filled in yet.
+    // Once local or online AI adds a translation and a meaning, the card is usable and stops being red.
+    internal bool NeedsAttention => DictionaryEntryMissing &&
+        (string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition));
     [JsonIgnore]
     internal bool NeedsOnlineFields => string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition) || NeedsExamples;
     [JsonIgnore]

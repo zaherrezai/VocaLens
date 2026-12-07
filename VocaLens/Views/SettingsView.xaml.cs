@@ -90,6 +90,12 @@ public partial class SettingsView : ContentPage
         await RefreshOfflineAsync();
     }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        model.RetryRedCards(); // Ollama or an API key may have been set up here
+    }
+
     private void SetUpDesktopMenu()
     {
         activeCategory = "Appearance";
