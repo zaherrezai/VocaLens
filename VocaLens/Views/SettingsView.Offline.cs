@@ -52,7 +52,7 @@ public partial class SettingsView
         var pair = OfflinePair;
         offlineSuggestions = OfflineTranslation.Providers.Where(provider => provider.Supports(pair)).ToArray();
         OfflineProviders.ItemsSource = offlineSuggestions.Select(provider => $"{provider.Name} · {UiLanguage.Get(provider.Profile)}").ToArray();
-        OfflineProviderLabel.IsVisible = OfflineProviders.IsVisible = offlineSuggestions.Length > 0;
+        OfflineProviderLabel.IsVisible = OfflineProviders.IsVisible = offlineSuggestions.Length > 1; // One choice needs no list
         var preferred = OfflineTranslation.Preferred(pair);
         OfflineProviders.SelectedIndex = preferred != null ? Array.IndexOf(offlineSuggestions, preferred)
             : offlineSuggestions.Length == 0 ? -1 : 0;
@@ -92,7 +92,7 @@ public partial class SettingsView
     {
         if (offlineBusy) return;
         int revision = ++offlineRevision;
-        OfflineProviders.IsVisible = OfflineTestRow.IsVisible = false;
+        OfflineProviders.IsVisible = OfflineTestRow.IsVisible = GetOllama.IsVisible = false;
         OfflineRefresh.IsEnabled = false;
         OfflineStatus.Text = UiLanguage.Get("Checking offline models…");
         try
@@ -102,6 +102,7 @@ public partial class SettingsView
             if (models.Length == 0)
             {
                 OfflineStatus.Text = UiLanguage.Get("Ollama has no local models.");
+                GetOllama.IsVisible = true;
                 return;
             }
             updatingOffline = true;
@@ -121,7 +122,11 @@ public partial class SettingsView
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
-            if (revision == offlineRevision) OfflineStatus.Text = UiLanguage.Get("Start Ollama and refresh the model list.");
+            if (revision == offlineRevision)
+            {
+                OfflineStatus.Text = UiLanguage.Get("Runs on this computer. Install Ollama, download a model in it, then refresh.");
+                GetOllama.IsVisible = true;
+            }
         }
         finally
         {
@@ -148,8 +153,8 @@ public partial class SettingsView
             if (provider != null)
             {
                 OfflineStatus.Text = installed ? $"{provider.Name} · {UiLanguage.Get("Ready offline")}"
-                    : $"{provider.Name} · {string.Join(", ", provider.RequiredModels(pair).Select(provider.ModelName))}";
-                DownloadOffline.Text = UiLanguage.Get("Download offline models");
+                    : $"{string.Join(", ", provider.RequiredModels(pair).Select(provider.ModelName))} · {UiLanguage.Get("About 30 MB per language. Works without internet.")}";
+                DownloadOffline.Text = UiLanguage.Get("Download");
                 DownloadOffline.IsVisible = !installed;
                 updatingOffline = true;
                 UseOffline.IsToggled = OfflineTranslation.Preferred(pair) == provider;
@@ -176,27 +181,15 @@ public partial class SettingsView
                 provider.RequiredModels(new(source.Code, target.Code))))).Distinct(StringComparer.Ordinal);
             foreach (string model in models)
             {
-                bool installed = await provider.IsInstalledAsync(model);
-                if (!installed && !required.Contains(model)) continue;
-                string label = $"{provider.ModelName(model)} · {provider.Name}";
-                var button = new Button { Text = UiLanguage.Get(installed ? "Remove" : "Download") };
-                SemanticProperties.SetDescription(button, $"{button.Text} · {label}");
-                button.Clicked += async (_, _) =>
-                {
-                    if (installed) await RemoveOfflineModelAsync(provider, model);
-                    else await DownloadOfflineModelAsync(provider, model);
-                };
-                var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
-                    ColumnSpacing = 8 };
-                row.Add(new Label { Text = $"{label}\n{UiLanguage.Get(installed ? "Installed" : "Not downloaded")}",
-                    VerticalOptions = LayoutOptions.Center });
-                row.Add(button, 1);
-                rows.Add(row);
+                if (!await provider.IsInstalledAsync(model)) continue; // Downloads are offered above; this list only manages space
+                rows.Add(StorageRow(provider.ModelName(model), $"{UiLanguage.Get("Offline translation")} · {provider.Name}",
+                    async () => await RemoveOfflineModelAsync(provider, model)));
             }
         }
         if (revision != offlineRevision) return;
         OfflinePackages.Clear();
         foreach (var row in rows) OfflinePackages.Add(row);
+        UpdateStorageSection();
     }
 
     private void UseOfflineChanged(object? sender, ToggledEventArgs e)

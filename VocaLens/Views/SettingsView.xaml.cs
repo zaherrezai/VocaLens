@@ -27,9 +27,9 @@ public partial class SettingsView : ContentPage
         PageHeader.Attach(this, model, showHeader: false);
         BindingContext = model;
         OnlineProviders.ItemsSource = model.Providers.ToArray();
-        OnlineProviders.SelectedIndex = Array.IndexOf(OnlineProviders.ItemsSource, model.SelectedProvider);
+        OnlineProviders.SelectedIndex = model.Providers.ToList().IndexOf(model.SelectedProvider);
         if (OperatingSystem.IsWindows()) SetUpDesktopMenu();
-        else AppearancePaneTitle.IsVisible = LanguagesPaneTitle.IsVisible = SupportPaneTitle.IsVisible = false; // The phone header shows it
+        else AppearancePaneTitle.IsVisible = LanguagesPaneTitle.IsVisible = SupportPaneTitle.IsVisible = AboutPaneTitle.IsVisible = false; // The phone header shows it
         InterfaceLanguage.ItemsSource = UiLanguage.Codes.Select(code => LanguageRegistry.Default.Find(code)?.Name ?? code).ToArray();
         InterfaceLanguage.SelectedIndex = Array.IndexOf(UiLanguage.Codes, UiLanguage.Current);
         SetThemes();
@@ -43,6 +43,44 @@ public partial class SettingsView : ContentPage
         UpdateScanChoice();
         UpdateDictionaryChoice();
         InitializeOfflineTranslation();
+        SettingsScroll.SizeChanged += (_, _) => ArrangeRows();
+        _ = RefreshKeyStatusAsync();
+    }
+
+    private bool? rowsWide;
+
+    // Windows 11 style rows: the control sits beside its title when there is room, under it when there is not.
+    // The content keeps one width on every page so pages no longer jump between narrow and wide.
+    private void ArrangeRows()
+    {
+        double available = SettingsScroll.Width;
+        if (available <= 0) return;
+        if (OperatingSystem.IsWindows()) SettingsContent.WidthRequest = Math.Min(860, available);
+        bool wide = Math.Min(860, available) >= 600;
+        if (rowsWide == wide) return;
+        rowsWide = wide;
+        var rowStyle = (Style)Resources["SettingRow"];
+        foreach (var row in Descendants(SettingsContent).OfType<Grid>().Where(grid => grid.Style == rowStyle))
+        foreach (var control in row.Children.OfType<View>().Where(child =>
+                     child is not Switch && Grid.GetRow(child) < 2 && (Grid.GetColumn(child) == 1 || Grid.GetRow(child) == 1)))
+        {
+            Grid.SetRow(control, wide ? 0 : 1);
+            Grid.SetColumn(control, wide ? 1 : 0);
+            Grid.SetColumnSpan(control, wide ? 1 : 2);
+            control.Margin = wide ? 0 : new Thickness(0, 8, 0, 0);
+            bool field = control is Picker or Entry;
+            control.WidthRequest = wide && field ? 260 : -1;
+            control.HorizontalOptions = field && !wide ? LayoutOptions.Fill : wide ? LayoutOptions.End : LayoutOptions.Start;
+        }
+    }
+
+    private static IEnumerable<Element> Descendants(Element root)
+    {
+        foreach (var child in ((IElementController)root).LogicalChildren)
+        {
+            yield return child;
+            foreach (var inner in Descendants(child)) yield return inner;
+        }
     }
 
     protected override async void OnAppearing()
@@ -132,6 +170,7 @@ public partial class SettingsView : ContentPage
                     section == "Languages" ? "UiSettingsLanguagesTranslation" : $"UiSettings{section}");
         }
         if (AppearanceDetails.IsVisible && AppearanceCard.Content == null) LoadAppearancePreview();
+        ArrangeRows();
     }
 
     private void UpdateSectionTitles()
@@ -140,16 +179,15 @@ public partial class SettingsView : ContentPage
         LanguagesSummary.Text = $"{InterfaceLanguage.SelectedItem} · {Source.SelectedItem} → {Target.SelectedItem} · {model.SelectedProvider}";
         AboutSummary.Text = $"{UiLanguage.Get("Version")} {AppInfo.Current.VersionString}";
         AboutVersion.Text = AboutSummary.Text;
-        OfflineHeading.Text = UiLanguage.Get("Offline models");
+        OfflineHeading.Text = UiLanguage.Get(OperatingSystem.IsWindows() ? "Local AI (Ollama)" : "Offline translation");
         OcrHeading.Text = UiLanguage.Get("Scan language");
         DictionaryHeading.Text = UiLanguage.Get("Offline dictionary");
     }
 
     private async Task RefreshPackagesAsync()
     {
-        PackageHeading.Text = UiLanguage.Get("Downloaded packages");
+        PackageHeading.Text = UiLanguage.Get("Downloaded on this device");
         PackageList.Clear();
-        OcrPackages.Clear();
         foreach (var language in LanguageRegistry.Default.All)
         foreach (var package in language.Packages.Where(item => !item.Bundled && item.Url != null)
             .SelectMany(PackageVersions))
@@ -159,20 +197,35 @@ public partial class SettingsView : ContentPage
 #endif
             var state = await ResourcePackageManager.Default.GetStateAsync(package);
             if (state.Status == PackageStatus.NotInstalled) continue;
-            var remove = new Button { Text = UiLanguage.Get("Remove"), IsEnabled = !managingPackage };
-            remove.Clicked += async (_, _) => await RemovePackageAsync(package, language.Name);
-            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
             string label = package.Type == ResourcePackageType.Dictionary ? DictionaryPair(package) : language.Name;
-            string packageName = package.Type == ResourcePackageType.Dictionary && package.Id == "dictionary-de-uk"
-                ? $"{label} · v{package.Version}" : $"{label} · {package.FileName}";
-            row.Add(new Label { Text = $"{packageName} · {FormatBytes(state.Bytes)}",
-                VerticalOptions = LayoutOptions.Center });
-            row.Add(remove, 1);
-            (package.Type == ResourcePackageType.Ocr ? OcrPackages : PackageList).Add(row);
+            string kind = UiLanguage.Get(package.Type == ResourcePackageType.Ocr ? "Scan language" : "Offline dictionary");
+            PackageList.Add(StorageRow(label, $"{kind} · v{package.Version} · {FormatBytes(state.Bytes)}",
+                async () => await RemovePackageAsync(package, label)));
         }
-        PackageHeading.IsVisible = PackageList.Count > 0;
+        UpdateStorageSection();
         UpdateScanChoice();
     }
+
+    // One row of the "Downloaded on this device" list: what it is, its size, and a Remove button.
+    private View StorageRow(string title, string detail, Func<Task> remove)
+    {
+        var button = new Button { Text = UiLanguage.Get("Remove"), IsEnabled = !managingPackage && !offlineBusy,
+            Style = (Style)Resources["SettingsSupportButton"], HorizontalOptions = LayoutOptions.End,
+            VerticalOptions = LayoutOptions.Center, Padding = new Thickness(14, 6) };
+        SemanticProperties.SetDescription(button, $"{button.Text} · {title}");
+        button.Clicked += async (_, _) => await remove();
+        var text = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
+        text.Add(new Label { Text = title, Style = (Style)Resources["RowTitle"] });
+        text.Add(new Label { Text = detail, Style = (Style)Resources["RowHint"] });
+        var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 12, Padding = new Thickness(18, 10) };
+        row.Add(text);
+        row.Add(button, 1);
+        return row;
+    }
+
+    private void UpdateStorageSection() =>
+        StorageSection.IsVisible = PackageList.Count > 0 || OfflinePackages.Count > 0;
 
     private static IEnumerable<ResourcePackageDefinition> PackageVersions(ResourcePackageDefinition package)
     {
@@ -332,12 +385,11 @@ public partial class SettingsView : ContentPage
 
     private void UpdateDictionaryChoice()
     {
-        AiAvailability.Text = UiLanguage.Get("Online AI providers");
         var package = SelectedDictionary();
         bool installed = package != null && (package.Bundled || DictionaryPackageInstaller.IsInstalled(package));
         InstallDictionary.IsVisible = package is { Bundled: false } && !installed;
-        InstallDictionary.Text = package == null ? "" :
-            $"{UiLanguage.Get(installed ? "Remove dictionary" : "Download dictionary")} · {DictionaryPair(package)}";
+        InstallDictionary.Text = package?.SizeBytes is long size and > 0
+            ? $"{UiLanguage.Get("Download")} · {FormatBytes(size)}" : UiLanguage.Get("Download");
         string pairStatus = package == null ? UiLanguage.Get("No bilingual dictionary for this language pair")
             : installed ? $"{DictionaryPair(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
             : DictionaryPair(package);
@@ -363,7 +415,7 @@ public partial class SettingsView : ContentPage
         var dictionary = SelectedDictionary();
         if (dictionary == null || dictionary.Bundled) return;
         managingPackage = true;
-        Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = false;
+        Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = InstallDictionary.IsEnabled = false;
         try
         {
             string label = DictionaryPair(dictionary);
@@ -398,7 +450,7 @@ public partial class SettingsView : ContentPage
         finally
         {
             managingPackage = false;
-            Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = PackageList.IsEnabled = InstallDictionary.IsEnabled = true;
+            Target.IsEnabled = Source.IsEnabled = Install.IsEnabled = StorageSection.IsEnabled = InstallDictionary.IsEnabled = true;
             DictionaryProgress.IsVisible = false;
             UpdateDictionaryChoice();
             await RefreshPackagesAsync();
@@ -412,11 +464,11 @@ public partial class SettingsView : ContentPage
 #if ANDROID
         OcrHeading.IsVisible = language == null;
 #else
-        OcrHeading.IsVisible = language == null || !language.Package.Bundled || OcrPackages.Count > 0;
+        OcrHeading.IsVisible = language == null || !language.Package.Bundled;
 #endif
         bool installed = language != null && ScanLanguages.Available(language);
         Install.IsVisible = language != null && !installed;
-        Install.Text = UiLanguage.Get("Download OCR package");
+        Install.Text = UiLanguage.Get("Download");
         if (language == null)
         {
             LanguageStatus.Text = UiLanguage.Get("Image recognition is unavailable for this source language");
@@ -425,7 +477,7 @@ public partial class SettingsView : ContentPage
 #if ANDROID
         LanguageStatus.Text = UiLanguage.Get("Built-in Latin text recognition") + " · " + UiLanguage.Get("Included in app");
 #else
-        LanguageStatus.Text = installed ? UiLanguage.Get("Ready offline") : "";
+        LanguageStatus.Text = UiLanguage.Get(installed ? "Ready offline" : "Needed to read text from photos in this language.");
 #endif
     }
 
@@ -469,10 +521,39 @@ public partial class SettingsView : ContentPage
     private void ProviderChanged(object? sender, EventArgs e) // Clears key entry on provider change
     {
         if (!ready) return;
-        if (OnlineProviders.SelectedItem is { } provider) model.SelectedProvider = provider;
-        Key.Text = KeyStatus.Text = string.Empty;
+        if (OnlineProviders.SelectedItem is string provider) model.SelectedProvider = provider;
+        Key.Text = string.Empty;
         UpdateSectionTitles();
+        _ = RefreshKeyStatusAsync();
     }
+
+    // Shows whether a key is already saved, so the key field never looks empty and unexplained.
+    private async Task RefreshKeyStatusAsync()
+    {
+        string provider = model.SelectedProvider;
+        bool saved;
+        try { saved = !string.IsNullOrEmpty(await SecureStorage.Default.GetAsync("provider.key." + provider)); }
+        catch (Exception) { KeyStatus.Text = UiLanguage.Get("Secure storage unavailable"); return; }
+        if (provider != model.SelectedProvider) return;
+        KeyStatus.Text = saved ? $"{provider} · {UiLanguage.Get("Key saved")}" : UiLanguage.Get("No key saved yet.");
+        ForgetKeyButton.IsVisible = saved;
+        GetKey.IsVisible = KeySite(provider) != null;
+    }
+
+    private static string? KeySite(string provider) => provider switch
+    {
+        "Google Gemini" => "https://aistudio.google.com/apikey",
+        "OpenAI" => "https://platform.openai.com/api-keys",
+        _ => null
+    };
+
+    private async void OpenKeySite(object? sender, EventArgs e)
+    {
+        if (KeySite(model.SelectedProvider) is { } site) await Launcher.Default.OpenAsync(site);
+    }
+
+    private async void OpenOllamaSite(object? sender, EventArgs e) =>
+        await Launcher.Default.OpenAsync("https://ollama.com/download");
 
     private async void SaveKey(object? sender, EventArgs e) // Stores a provider credential
     {
@@ -482,7 +563,7 @@ public partial class SettingsView : ContentPage
         {
             await SecureStorage.Default.SetAsync("provider.key." + provider, Key.Text.Trim());
             Key.Text = string.Empty;
-            KeyStatus.Text = $"{provider} · {UiLanguage.Get("Key saved")}";
+            await RefreshKeyStatusAsync();
         }
         catch (Exception) { KeyStatus.Text = UiLanguage.Get("Secure storage unavailable"); }
     }
@@ -493,7 +574,7 @@ public partial class SettingsView : ContentPage
         {
             SecureStorage.Default.Remove("provider.key." + model.SelectedProvider);
             Key.Text = string.Empty;
-            KeyStatus.Text = UiLanguage.Get("Saved key removed");
+            _ = RefreshKeyStatusAsync();
         }
         catch (Exception) { KeyStatus.Text = UiLanguage.Get("Secure storage unavailable"); }
     }

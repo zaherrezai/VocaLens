@@ -27,6 +27,32 @@
    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSoft}"/>
    <Setter Property="VerticalOptions" Value="Center"/>
   </Style>
+  <!-- One setting per row: title and hint on the start side, the control on the end side (Windows 11 style). -->
+  <Style TargetType="Grid" x:Key="SettingRow">
+   <Setter Property="ColumnDefinitions" Value="*,Auto"/>
+   <Setter Property="RowDefinitions" Value="Auto,Auto,Auto"/>
+   <Setter Property="ColumnSpacing" Value="16"/>
+   <Setter Property="RowSpacing" Value="0"/>
+   <Setter Property="Padding" Value="18,14"/>
+   <Setter Property="MinimumHeightRequest" Value="64"/>
+  </Style>
+  <Style TargetType="Label" x:Key="RowTitle">
+   <Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style TargetType="Label" x:Key="RowHint">
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
+  </Style>
+  <Style TargetType="BoxView" x:Key="RowDivider">
+   <Setter Property="HeightRequest" Value="1"/>
+   <Setter Property="Color" Value="{DynamicResource ThemeBorder}"/>
+  </Style>
+  <Style TargetType="Button" x:Key="RowButton">
+   <Setter Property="CornerRadius" Value="8"/>
+   <Setter Property="MinimumWidthRequest" Value="120"/>
+   <Setter Property="Padding" Value="16,6"/>
+   <Setter Property="VerticalOptions" Value="Center"/>
+  </Style>
   <Style TargetType="Button" x:Key="SettingsSupportButton">
    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
    <Setter Property="TextColor" Value="{DynamicResource ThemeText}"/>
@@ -89,113 +115,179 @@
           VerticalOptions="Center" LineBreakMode="TailTruncation"/>
   </Grid>
   <ScrollView x:Name="SettingsScroll" Grid.Row="1" IsVisible="False">
-   <Grid Padding="{OnPlatform WinUI='28,20,28,28', Default='16,10,16,22'}"
-         MaximumWidthRequest="{OnPlatform WinUI=860, Default=620}" HorizontalOptions="{OnPlatform WinUI=Start, Default=Fill}">
+   <Grid x:Name="SettingsContent" Padding="{OnPlatform WinUI='32,24,32,32', Default='16,10,16,22'}"
+         HorizontalOptions="{OnPlatform WinUI=Start, Default=Fill}">
 
   <!-- Appearance -->
   <VerticalStackLayout x:Name="AppearanceDetails" Spacing="10" IsVisible="False">
-   <Label x:Name="AppearancePaneTitle" Text="{DynamicResource UiSettingsAppearance}" FontSize="26" FontFamily="{DynamicResource ThemeDisplayFont}" Margin="4,0,4,6"/>
-   <Border Style="{StaticResource SettingsSection}">
-    <Grid ColumnDefinitions="*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
-     <Label Text="{DynamicResource UiTheme}" Style="{StaticResource SettingsFieldLabel}"/>
-     <Picker Grid.Row="1" x:Name="Themes" SelectedIndexChanged="ChangePalette" SemanticProperties.Description="{DynamicResource UiTheme}"/>
-     <Label Grid.Row="2" Text="{DynamicResource UiInterfaceFont}" Style="{StaticResource SettingsFieldLabel}" Margin="0,6,0,0"/>
-     <Picker Grid.Row="3" x:Name="InterfaceFont" SelectedIndexChanged="ChangeInterfaceFont" SemanticProperties.Description="{DynamicResource UiInterfaceFont}"/>
-     <Label Grid.Row="4" Text="{DynamicResource UiCardColor}" Style="{StaticResource SettingsFieldLabel}" Margin="0,6,0,0"/>
-     <Picker Grid.Row="5" x:Name="CardColor" SelectedIndexChanged="ChangeCardColor" SemanticProperties.Description="{DynamicResource UiCardColor}"/>
-    </Grid>
+   <Label x:Name="AppearancePaneTitle" Text="{DynamicResource UiSettingsAppearance}" FontSize="28" FontFamily="{DynamicResource ThemeDisplayFont}" Margin="4,0,4,8"/>
+   <Border Style="{StaticResource SettingsSection}" Padding="0">
+    <VerticalStackLayout>
+     <Grid Style="{StaticResource SettingRow}">
+      <Label Text="{DynamicResource UiTheme}" Style="{StaticResource RowTitle}" VerticalOptions="Center"/>
+      <Picker Grid.Column="1" x:Name="Themes" SelectedIndexChanged="ChangePalette" SemanticProperties.Description="{DynamicResource UiTheme}"/>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <Label Text="{DynamicResource UiInterfaceFont}" Style="{StaticResource RowTitle}" VerticalOptions="Center"/>
+      <Picker Grid.Column="1" x:Name="InterfaceFont" SelectedIndexChanged="ChangeInterfaceFont" SemanticProperties.Description="{DynamicResource UiInterfaceFont}"/>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <Label Text="{DynamicResource UiCardColor}" Style="{StaticResource RowTitle}" VerticalOptions="Center"/>
+      <Picker Grid.Column="1" x:Name="CardColor" SelectedIndexChanged="ChangeCardColor" SemanticProperties.Description="{DynamicResource UiCardColor}"/>
+     </Grid>
+    </VerticalStackLayout>
    </Border>
    <Label Text="{DynamicResource UiThemePreview}" Style="{StaticResource SettingsCaption}"/>
    <ContentView x:Name="AppearanceCard" HeightRequest="{OnPlatform WinUI=495, Default=440}"
                 MaximumWidthRequest="650" HorizontalOptions="Fill"/>
   </VerticalStackLayout>
 
-  <!-- Languages & translation: choose the languages and get their downloads in one place -->
+  <!-- Languages & translation: choose the languages, then get what they need, all on one page -->
   <VerticalStackLayout x:Name="LanguagesDetails" Spacing="10" IsVisible="False">
-   <Label x:Name="LanguagesPaneTitle" Text="{DynamicResource UiSettingsLanguagesTranslation}" FontSize="26" FontFamily="{DynamicResource ThemeDisplayFont}" Margin="4,0,4,6"/>
+   <Label x:Name="LanguagesPaneTitle" Text="{DynamicResource UiSettingsLanguagesTranslation}" FontSize="28" FontFamily="{DynamicResource ThemeDisplayFont}" Margin="4,0,4,8"/>
+
    <Label Text="{DynamicResource UiSettingsLanguages}" Style="{StaticResource SettingsCaption}"/>
-   <Border Style="{StaticResource SettingsSection}">
-    <VerticalStackLayout Spacing="8">
-     <Label Text="{DynamicResource UiApplanguage}" Style="{StaticResource SettingsFieldLabel}"/>
-     <Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
-     <BoxView HeightRequest="1" Color="{DynamicResource ThemeBorder}" Margin="0,8"/>
-     <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
-      <VerticalStackLayout Spacing="6"><Label Text="{DynamicResource UiOfflineSource}" Style="{StaticResource SettingsFieldLabel}"/><Picker x:Name="Source" SelectedIndexChanged="ChangeSource"/></VerticalStackLayout>
-      <Label Grid.Column="1" Text="→" FlowDirection="LeftToRight" VerticalOptions="End" Margin="0,0,0,12" TextColor="{DynamicResource ThemeMuted}"/>
-      <VerticalStackLayout Grid.Column="2" Spacing="6"><Label Text="{DynamicResource UiOfflineTarget}" Style="{StaticResource SettingsFieldLabel}"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/></VerticalStackLayout>
+   <Border Style="{StaticResource SettingsSection}" Padding="0">
+    <VerticalStackLayout>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiApplanguage}" Style="{StaticResource RowTitle}"/>
+       <Label Text="{DynamicResource UiRowAppHint}" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Picker Grid.Column="1" x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface" SemanticProperties.Description="{DynamicResource UiApplanguage}"/>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiRowSource}" Style="{StaticResource RowTitle}"/>
+       <Label Text="{DynamicResource UiRowSourceHint}" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Picker Grid.Column="1" x:Name="Source" SelectedIndexChanged="ChangeSource" SemanticProperties.Description="{DynamicResource UiRowSource}"/>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiRowTarget}" Style="{StaticResource RowTitle}"/>
+       <Label Text="{DynamicResource UiRowTargetHint}" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Picker Grid.Column="1" x:Name="Target" SelectedIndexChanged="ChangeTarget" SemanticProperties.Description="{DynamicResource UiRowTarget}"/>
      </Grid>
     </VerticalStackLayout>
    </Border>
 
    <Label Text="{DynamicResource UiSectionDownloads}" Style="{StaticResource SettingsCaption}"/>
-   <Border Style="{StaticResource SettingsSection}">
-    <VerticalStackLayout Spacing="8">
-     <Label x:Name="DictionaryHeading" Style="{StaticResource SettingsFieldLabel}"/>
-     <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
-     <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
-     <Label x:Name="DictionaryStatus" TextColor="{DynamicResource ThemeMuted}"/>
-    </VerticalStackLayout>
-   </Border>
-   <Border Style="{StaticResource SettingsSection}" IsVisible="{Binding Source={x:Reference OcrHeading}, Path=IsVisible}">
-    <VerticalStackLayout Spacing="8">
-     <Label x:Name="OcrHeading" Style="{StaticResource SettingsFieldLabel}"/>
-     <Button x:Name="Install" Clicked="InstallLanguage"/>
-     <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
-     <Label x:Name="LanguageStatus" TextColor="{DynamicResource ThemeMuted}"/>
-     <VerticalStackLayout x:Name="OcrPackages" Spacing="8"/>
-    </VerticalStackLayout>
-   </Border>
-   <Border Style="{StaticResource SettingsSection}">
-    <VerticalStackLayout Spacing="8">
-     <Label x:Name="OfflineHeading" Style="{StaticResource SettingsFieldLabel}"/>
-     <VerticalStackLayout x:Name="OfflineControls" Spacing="8">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-       <Label x:Name="OfflineProviderLabel" FontAttributes="Bold" VerticalOptions="Center"/>
-       <ImageButton x:Name="OfflineRefresh" Grid.Column="1" Source="{DynamicResource V9Icon_refresh}"
-                    Style="{StaticResource ToolbarIconButton}" Clicked="DownloadOfflineModels" IsVisible="False"/>
+   <Border Style="{StaticResource SettingsSection}" Padding="0">
+    <VerticalStackLayout>
+     <!-- Dictionary for the chosen pair -->
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label x:Name="DictionaryHeading" Style="{StaticResource RowTitle}"/>
+       <Label x:Name="DictionaryStatus" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Button Grid.Column="1" x:Name="InstallDictionary" Style="{StaticResource RowButton}" Clicked="InstallSelectedDictionary" IsVisible="False"/>
+      <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
+     </Grid>
+     <!-- Text recognition (scan) -->
+     <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference OcrRow}, Path=IsVisible}"/>
+     <Grid x:Name="OcrRow" Style="{StaticResource SettingRow}" IsVisible="{Binding Source={x:Reference OcrHeading}, Path=IsVisible}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label x:Name="OcrHeading" Style="{StaticResource RowTitle}"/>
+       <Label x:Name="LanguageStatus" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Button Grid.Column="1" x:Name="Install" Style="{StaticResource RowButton}" Clicked="InstallLanguage"/>
+      <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
+     </Grid>
+     <!-- Offline translation (phone) or local AI with Ollama (computer) -->
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <VerticalStackLayout x:Name="OfflineControls">
+      <Grid Style="{StaticResource SettingRow}">
+       <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+        <Label x:Name="OfflineHeading" Style="{StaticResource RowTitle}"/>
+        <Label x:Name="OfflineStatus" Style="{StaticResource RowHint}"/>
+       </VerticalStackLayout>
+       <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+        <ActivityIndicator x:Name="OfflineProgress" IsVisible="False" WidthRequest="24" HeightRequest="24"/>
+        <Button x:Name="GetOllama" Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiGetOllama}"
+                MinimumWidthRequest="0" Padding="14,6" Clicked="OpenOllamaSite" IsVisible="False"/>
+        <Button x:Name="DownloadOffline" Style="{StaticResource RowButton}" Clicked="DownloadOfflineModels" IsVisible="False"/>
+        <ImageButton x:Name="OfflineRefresh" Source="{DynamicResource V9Icon_refresh}"
+                     Style="{StaticResource ToolbarIconButton}" Clicked="DownloadOfflineModels" IsVisible="False"/>
+       </HorizontalStackLayout>
       </Grid>
-      <views:ModelOptions x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-       <Label x:Name="OfflineStatus" VerticalOptions="Center" TextColor="{DynamicResource ThemeMuted}"/>
-       <Button x:Name="DownloadOffline" Grid.Column="1" Clicked="DownloadOfflineModels" IsVisible="False"/>
+      <VerticalStackLayout Padding="18,0,18,10" IsVisible="{Binding Source={x:Reference OfflineProviders}, Path=IsVisible}">
+       <Label x:Name="OfflineProviderLabel" Style="{StaticResource RowHint}"/>
+       <views:ModelOptions x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
+      </VerticalStackLayout>
+      <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference UseOffline}, Path=IsVisible}"/>
+      <Grid Style="{StaticResource SettingRow}" IsVisible="{Binding Source={x:Reference UseOffline}, Path=IsVisible}">
+       <Label x:Name="UseOfflineLabel" Style="{StaticResource RowTitle}" VerticalOptions="Center"/>
+       <Switch x:Name="UseOffline" Grid.Column="1" Toggled="UseOfflineChanged" IsVisible="False" VerticalOptions="Center"/>
       </Grid>
-      <ActivityIndicator x:Name="OfflineProgress" IsVisible="False"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-       <Label x:Name="UseOfflineLabel" IsVisible="False" VerticalOptions="Center"/>
-       <Switch x:Name="UseOffline" Grid.Column="1" Toggled="UseOfflineChanged" IsVisible="False"/>
-      </Grid>
-      <Grid x:Name="OfflineTestRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
-       <Entry x:Name="OfflineText" MaxLength="2000" ReturnType="Send" Completed="TranslateOfflineText"/>
-       <ImageButton x:Name="TryOffline" Grid.Column="1" Source="{DynamicResource V9Icon_send}"
-                    Style="{StaticResource ToolbarIconButton}" Clicked="TranslateOfflineText"/>
-      </Grid>
-      <Label x:Name="OfflineResult"/>
-      <VerticalStackLayout x:Name="OfflinePackages" Spacing="6"/>
+      <BoxView Style="{StaticResource RowDivider}" IsVisible="{Binding Source={x:Reference OfflineTestRow}, Path=IsVisible}"/>
+      <VerticalStackLayout x:Name="OfflineTestRow" Padding="18,12" Spacing="6" IsVisible="False">
+       <Label Text="{DynamicResource UiTryIt}" Style="{StaticResource RowHint}"/>
+       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <Entry x:Name="OfflineText" MaxLength="2000" ReturnType="Send" Completed="TranslateOfflineText"/>
+        <ImageButton x:Name="TryOffline" Grid.Column="1" Source="{DynamicResource V9Icon_send}"
+                     Style="{StaticResource ToolbarIconButton}" Clicked="TranslateOfflineText"/>
+       </Grid>
+       <Label x:Name="OfflineResult"/>
+      </VerticalStackLayout>
      </VerticalStackLayout>
     </VerticalStackLayout>
    </Border>
-   <Border Style="{StaticResource SettingsSection}" IsVisible="{Binding Source={x:Reference PackageHeading}, Path=IsVisible}">
-    <VerticalStackLayout Spacing="8">
-     <Label x:Name="PackageHeading" Style="{StaticResource SettingsFieldLabel}"/>
-     <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
-    </VerticalStackLayout>
-   </Border>
+
+   <!-- Everything downloaded, in one list, with one way to remove it -->
+   <VerticalStackLayout x:Name="StorageSection" Spacing="10" IsVisible="False">
+    <Label x:Name="PackageHeading" Style="{StaticResource SettingsCaption}"/>
+    <Border Style="{StaticResource SettingsSection}" Padding="0">
+     <VerticalStackLayout>
+      <Label Text="{DynamicResource UiStorageHint}" Style="{StaticResource RowHint}" Margin="18,12,18,0"/>
+      <VerticalStackLayout x:Name="PackageList"/>
+      <VerticalStackLayout x:Name="OfflinePackages"/>
+     </VerticalStackLayout>
+    </Border>
+   </VerticalStackLayout>
 
    <Label Text="{DynamicResource UiSectionOnlineAi}" Style="{StaticResource SettingsCaption}"/>
-   <Border Style="{StaticResource SettingsSection}">
-    <VerticalStackLayout Spacing="8">
-     <Label Text="{DynamicResource UiAiprovider}" Style="{StaticResource SettingsFieldLabel}"/>
-     <Label x:Name="AiAvailability" TextColor="{DynamicResource ThemeMuted}"/>
-     <views:ModelOptions x:Name="OnlineProviders" SelectedIndexChanged="ProviderChanged" IsEnabled="{Binding CanEnrich}"/>
-     <Label Text="{DynamicResource UiModel}" Style="{StaticResource SettingsFieldLabel}" Margin="0,6,0,0"/>
-     <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
-     <Label Text="{DynamicResource UiApikey}" Style="{StaticResource SettingsFieldLabel}" Margin="0,6,0,0"/>
-     <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"/>
-     <FlexLayout Wrap="Wrap">
-      <Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey" Margin="0,0,8,6"/>
-      <Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey" Style="{StaticResource SettingsSupportButton}" HorizontalOptions="Start" Margin="0,0,0,6"/>
-     </FlexLayout>
-     <Label x:Name="KeyStatus"/>
+   <Border Style="{StaticResource SettingsSection}" Padding="0">
+    <VerticalStackLayout>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiAiprovider}" Style="{StaticResource RowTitle}"/>
+       <Label Text="{DynamicResource UiAiHint}" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Picker Grid.Column="1" x:Name="OnlineProviders" SelectedIndexChanged="ProviderChanged" IsEnabled="{Binding CanEnrich}"
+              SemanticProperties.Description="{DynamicResource UiAiprovider}"/>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiApikey}" Style="{StaticResource RowTitle}"/>
+       <Label x:Name="KeyStatus" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+       <Button x:Name="GetKey" Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiGetKey}"
+               Padding="14,6" Clicked="OpenKeySite"/>
+       <Button x:Name="ForgetKeyButton" Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiRemovesavedkey}"
+               Padding="14,6" Clicked="ForgetKey" IsVisible="False"/>
+      </HorizontalStackLayout>
+      <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+       <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"
+              Placeholder="{DynamicResource UiKeyPlaceholder}" Completed="SaveKey"/>
+       <Button Grid.Column="1" Text="{DynamicResource UiSavekey}" Style="{StaticResource RowButton}" Clicked="SaveKey"/>
+      </Grid>
+     </Grid>
+     <BoxView Style="{StaticResource RowDivider}"/>
+     <Grid Style="{StaticResource SettingRow}">
+      <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+       <Label Text="{DynamicResource UiModel}" Style="{StaticResource RowTitle}"/>
+       <Label Text="{DynamicResource UiModelHint}" Style="{StaticResource RowHint}"/>
+      </VerticalStackLayout>
+      <Entry Grid.Column="1" Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
+     </Grid>
     </VerticalStackLayout>
    </Border>
   </VerticalStackLayout>
@@ -219,6 +311,7 @@
 
   <!-- About -->
   <VerticalStackLayout x:Name="AboutDetails" Spacing="10" IsVisible="False">
+   <Label x:Name="AboutPaneTitle" Text="{DynamicResource UiSettingsAbout}" FontSize="28" FontFamily="{DynamicResource ThemeDisplayFont}" Margin="4,0,4,8"/>
    <Border Style="{StaticResource SettingsSection}" Padding="22,22">
     <VerticalStackLayout Spacing="14">
      <HorizontalStackLayout Spacing="14">

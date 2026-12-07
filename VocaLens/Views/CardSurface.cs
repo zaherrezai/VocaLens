@@ -174,7 +174,10 @@ internal sealed class CardSurfaceHandler : LayoutHandler
         {
             using var rect = new Android.Graphics.Rect();
             if (!view.IsShown || !view.GetGlobalVisibleRect(rect) || !rect.Contains((int)x, (int)y)) return false;
-            if (view is Android.Widget.Button or Android.Widget.ImageButton or Android.Widget.Spinner) return true;
+            // MAUI's ImageButton is a clickable ImageView (ShapeableImageView), not an Android ImageButton,
+            // so check for any clickable image too; otherwise the speaker icon turns the card.
+            if (view is Android.Widget.Button or Android.Widget.ImageButton or Android.Widget.Spinner
+                or Android.Widget.ImageView { Clickable: true }) return true;
             if (view is ViewGroup group)
                 for (int i = group.ChildCount - 1; i >= 0; i--)
                     if (group.GetChildAt(i) is { } child && HitsControl(child, x, y)) return true;
