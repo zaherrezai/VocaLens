@@ -21,22 +21,20 @@ jobs:
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-          
-      - name: Select Xcode 26.0
-        run: sudo xcode-select --switch /Applications/Xcode_26.0.1.app/Contents/Developer
-      
-      - name: Install iOS Simulator Runtime
-        run: xcodebuild -downloadPlatform iOS
+          dotnet-version: '10.0.302'
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+
+      - name: Install MAUI workload
+        run: dotnet workload install maui --version 10.0.302.0
 
       - name: Check environment
         run: |
-          dotnet --info
+          dotnet --version
+          dotnet workload list
           xcodebuild -version
-          ls /Applications | grep Xcode
-
-      - name: Install MAUI workload
-        run: dotnet workload install maui
+          xcrun simctl list runtimes
 
       - name: Build iOS application
         run: |
