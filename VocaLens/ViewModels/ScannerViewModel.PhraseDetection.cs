@@ -44,7 +44,7 @@ internal partial class ScannerViewModel
             int separableVerbCount = await DetectSeparatedVerbsAsync(sourceLanguage, occupied, detectionWords,
                 cancellationToken);
             if (!IsCurrentScan(detectionWords)) return;
-            int found = SelectionBasket.Count(item => item.CardType == CardType.Phrase) + separableVerbCount;
+            int found = CurrentImageItems().Count(item => item.CardType == CardType.Phrase) + separableVerbCount;
             if (found > 0) ProviderStatus = $"{found} {UiLanguage.Get("Expressions detected automatically")}";
             else ProviderStatus = UiLanguage.Get("No known expressions found");
         }

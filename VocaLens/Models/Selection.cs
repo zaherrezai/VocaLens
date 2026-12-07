@@ -93,6 +93,16 @@ internal sealed class WordToken : INotifyPropertyChanged
     }
 }
 
+/// <summary>
+/// One scanned image. Its folder is created only when the first card from the image is saved,
+/// so looking at images without making cards leaves no empty folders behind.
+/// </summary>
+internal sealed class ScanSource(string title)
+{
+    public string Title { get; } = title;
+    public string? Folder { get; set; }
+}
+
 internal sealed class SelectedPhrase
 {
     public SelectedPhrase(IEnumerable<WordToken> words) // Stores a word group
@@ -113,6 +123,8 @@ internal sealed class SelectionItem : INotifyPropertyChanged
     private readonly WordToken[] _sourceWords;
     public bool CreatedHere { get; set; }
     public CardDraft? Draft { get; set; }
+    /// <summary>The image this item was picked from; its cards go to that image's folder.</summary>
+    public ScanSource? Scan { get; set; }
 
     private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase,
         IEnumerable<WordToken>? sourceWords = null) // Stores one basket item

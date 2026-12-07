@@ -87,7 +87,7 @@ internal static class VocaTheme
 
     private static void ApplyCommandIcons(ResourceDictionary resources, bool dark)
     {
-        foreach (string name in new[] { "add", "addselection", "addword", "back", "basket", "camera", "cards", "copy", "delete", "edit", "export", "folder", "globe", "heart", "image", "language", "paste", "phrase", "practice", "select", "selectall", "settings", "star", "text", "unselect", "volume", "word", "home", "progress", "cut", "sort", "organize", "close", "refresh", "send", "chevron", "info", "support", "palette" })
+        foreach (string name in new[] { "add", "addselection", "addword", "back", "basket", "camera", "cards", "copy", "delete", "edit", "export", "folder", "globe", "heart", "image", "language", "paste", "phrase", "practice", "select", "selectall", "settings", "star", "text", "unselect", "volume", "word", "home", "progress", "cut", "sort", "organize", "close", "refresh", "send", "chevron", "info", "lock", "unlock", "support", "palette" })
         {
             resources[$"V9Icon_{name}"] = ImageSource.FromFile($"v9_{name}_{(dark ? "dark" : "normal")}.png");
             if (name is "home" or "cards" or "progress" or "settings" or "heart" or "star" or "word" or "phrase" or "select" or "selectall" or "unselect" or "addselection")

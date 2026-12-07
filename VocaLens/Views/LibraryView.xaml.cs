@@ -13,6 +13,8 @@ public partial class LibraryView : ContentPage
     private List<CardDraft> visible = [];
     private CardRow[] rows = [];
     private bool selectingCards;
+    private bool deleteUnlocked; // Only used in All Cards; locked again whenever the folder is opened
+    private bool IsAllCards => folder == ScannerViewModel.AllCardsFolder;
     private bool selectingFolders;
     private readonly HashSet<string> selectedFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Button> folderButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -56,7 +58,7 @@ public partial class LibraryView : ContentPage
         this.folder = folder;
         this.matches = matches ?? (_ => true);
         InitializeComponent();
-        if (folder != null) Title = folder;
+        if (folder != null) Title = IsAllCards ? UiLanguage.Get("All cards") : folder;
         PageHeader.Attach(this, model, showBack: folder != null);
         sortOptions = new[] { "Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first" }.Select(UiLanguage.Get).ToArray();
     }
@@ -66,6 +68,7 @@ public partial class LibraryView : ContentPage
     protected override void OnAppearing() // Reloads the folder contents
     {
         base.OnAppearing();
+        deleteUnlocked = false;
         Reload();
     }
 
@@ -82,6 +85,9 @@ public partial class LibraryView : ContentPage
         }).ToList();
         NewCard.IsVisible = SelectCards.IsVisible = DeleteCards.IsVisible = CopyCards.IsVisible =
             PasteCards.IsVisible = CutCards.IsVisible = SortCards.IsVisible = folder != null;
+        // All Cards shows every card without owning any: nothing is added, moved or pasted into it.
+        if (IsAllCards) NewCard.IsVisible = PasteCards.IsVisible = CutCards.IsVisible = false;
+        UnlockDelete.IsVisible = IsAllCards;
         transferTitle = UiLanguage.Get(folder == null ? "Import folder" : "Export folder");
         TransferFolder.UpdateCaption(transferTitle);
         PasteCards.UpdateCaption(UiLanguage.Get("Paste here"));
@@ -94,6 +100,7 @@ public partial class LibraryView : ContentPage
         Folders.Clear();
         folderButtons.Clear();
         if (folder != null) return;
+        AddAllCardsFolder();
         var names = model.FolderNames.Concat(visible.SelectMany(PracticeView.FoldersOf)).Prepend("Earlier cards")
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => !name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase))
@@ -109,7 +116,7 @@ public partial class LibraryView : ContentPage
     {
         var name = (await DisplayPromptAsync(UiLanguage.Get("New folder"), UiLanguage.Get("Folder name"), maxLength: 80))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
-        if (name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase) ||
+        if (ScannerViewModel.IsReservedFolderName(name) ||
             model.Library.Any(card => card.Categories.Contains(name, StringComparer.OrdinalIgnoreCase)) || !model.AddFolder(name))
             await DisplayAlertAsync(UiLanguage.Get("Folders"), UiLanguage.Get("This folder already exists."), "OK");
         Reload();
@@ -186,6 +193,66 @@ public partial class LibraryView : ContentPage
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 } };
         Folders.Add(surface);
         ApplyFolderSelectionColor(name, button);
+    }
+
+    // The protected "All cards" row: opens every card, shows a lock, and has no rename, delete or selection.
+    private void AddAllCardsFolder()
+    {
+        string title = UiLanguage.Get("All cards");
+        int count = visible.Select(CardIdentity.Word).Distinct().Count();
+        var button = new Button
+        {
+            Text = title, Padding = new Thickness(11, 0), FontSize = 14, CornerRadius = 6, BorderWidth = 0,
+            FontAttributes = FontAttributes.Bold, BackgroundColor = Colors.Transparent,
+            MinimumHeightRequest = 44, ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 9)
+        };
+        button.SetDynamicResource(Button.ImageSourceProperty, "V9Icon_cards");
+        button.SetDynamicResource(Button.TextColorProperty, "ThemeText");
+        SemanticProperties.SetDescription(button, $"{title} ({count})");
+        SemanticProperties.SetHint(button, UiLanguage.Get("Protected folder with every card"));
+        button.HandlerChanged += (_, _) =>
+        {
+#if WINDOWS
+            if (button.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button native)
+                native.HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left;
+#elif ANDROID
+            if (button.Handler?.PlatformView is global::Android.Widget.Button native)
+                native.Gravity = global::Android.Views.GravityFlags.Start | global::Android.Views.GravityFlags.CenterVertical;
+#endif
+        };
+        button.Clicked += async (_, _) =>
+        {
+            if (!selectingFolders) await Navigation.PushAsync(new LibraryView(model, ScannerViewModel.AllCardsFolder, _ => true));
+        };
+        var total = new Label { Text = count.ToString(), VerticalOptions = LayoutOptions.Center, FontSize = 13,
+            Margin = new Thickness(0, 0, 7, 0) };
+        total.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
+        var locked = new Image { WidthRequest = 20, HeightRequest = 20, VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Center };
+        locked.SetDynamicResource(Image.SourceProperty, "V9Icon_lock");
+        SemanticProperties.SetDescription(locked, UiLanguage.Get("Protected folder with every card"));
+        ToolTipProperties.SetText(locked, UiLanguage.Get("Protected folder with every card"));
+        var row = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star),
+            new ColumnDefinition(GridLength.Auto), new ColumnDefinition(44), new ColumnDefinition(44) } };
+        row.Add(button);
+        row.Add(total, 1);
+        row.Add(locked, 3);
+        var surface = new Border { Content = row, StrokeThickness = 1, Padding = new Thickness(3),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 } };
+        surface.SetDynamicResource(BackgroundColorProperty, "ThemeSurface");
+        surface.SetDynamicResource(Border.StrokeProperty, "ThemeLine");
+        Folders.Add(surface);
+    }
+
+    // Deleting from All Cards removes a card everywhere, so it stays locked until the user unlocks it on purpose.
+    private async void ToggleDeleteLock(object? sender, EventArgs e)
+    {
+        if (!IsAllCards) return;
+        if (!deleteUnlocked && !await DisplayAlertAsync(UiLanguage.Get("All cards"),
+                UiLanguage.Get("Cards deleted here are removed from every folder and cannot be restored. Unlock deleting?"),
+                UiLanguage.Get("Unlock"), UiLanguage.Get("Cancel"))) return;
+        deleteUnlocked = !deleteUnlocked;
+        UpdateCardActions();
     }
 
     private static Style ToolbarStyle => (Style)Application.Current!.Resources["ToolbarIconButton"];
@@ -286,7 +353,7 @@ public partial class LibraryView : ContentPage
                 Directory.CreateDirectory(directory);
                 string path = Path.Combine(directory, "VocaLens-folder.json");
                 await using (var stream = File.Create(path))
-                    await JsonSerializer.SerializeAsync(stream, new FolderFile(1, folder, visible));
+                    await JsonSerializer.SerializeAsync(stream, new FolderFile(1, IsAllCards ? "VocaLens" : folder, visible));
                 await Share.Default.RequestAsync(new ShareFileRequest(transferTitle,
                     new ShareFile(path, "application/json")));
                 return;
@@ -304,6 +371,7 @@ public partial class LibraryView : ContentPage
                 throw new InvalidDataException();
 
             string name = data.Name.Trim();
+            if (ScannerViewModel.IsReservedFolderName(name)) name += " (2)"; // System folder names stay reserved
             if (name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase)) name = "Earlier cards (imported)";
             var merged = model.Library.GroupBy(card => card.Id).ToDictionary(group => group.Key, group => group.First());
             var added = new List<CardDraft>();
@@ -401,6 +469,12 @@ public partial class LibraryView : ContentPage
             count == rows.Length && count > 0 ? "unselect_active" : "selectall_active");
         SelectCards.UpdateCaption(UiLanguage.Get(selectAction));
         DeleteCards.IsEnabled = CutCards.IsEnabled = CopyCards.IsEnabled = count > 0;
+        if (IsAllCards)
+        {
+            DeleteCards.IsEnabled = count > 0 && deleteUnlocked;
+            UnlockDelete.UpdateIcon(deleteUnlocked ? "unlock" : "lock");
+            UnlockDelete.UpdateCaption(UiLanguage.Get(deleteUnlocked ? "Lock deleting" : "Unlock deleting"));
+        }
         PasteCards.IsEnabled = clipboard is { Cards.Length: > 0 } saved &&
             !(saved.Cut && saved.SourceFolder.Equals(folder, StringComparison.OrdinalIgnoreCase));
     }
@@ -409,11 +483,13 @@ public partial class LibraryView : ContentPage
     {
         var cards = SelectedCards();
         int count = rows.Count(row => row.Selected);
+        if (IsAllCards && !deleteUnlocked) return;
         if (cards.Length == 0 || !await DisplayAlertAsync(UiLanguage.Get("Delete cards"),
             $"{UiLanguage.Get("Delete selected cards permanently?")} ({count})", UiLanguage.Get("Delete"), UiLanguage.Get("Cancel"))) return;
         foreach (var card in cards) model.Library.Remove(card);
         model.SaveLibrary();
         selectingCards = false;
+        deleteUnlocked = false; // One confirmed delete per unlock
         Reload();
     }
 
@@ -462,7 +538,7 @@ public partial class LibraryView : ContentPage
         var deck = rows.Select(item => item.Members
             .GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase)
             .Select(CardIdentity.Best).ToArray()).ToArray();
-        await Navigation.PushAsync(new CardsView(model, deck, start, folder));
+        await Navigation.PushAsync(new CardsView(model, deck, start, IsAllCards ? null : folder));
     }
 
     private async void Practice(object? sender, EventArgs e) // Configures practice for this folder

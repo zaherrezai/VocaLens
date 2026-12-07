@@ -37,7 +37,14 @@ internal partial class ScannerViewModel : BaseViewModel
         CancelSelectionEditCommand = new RelayCommand(CancelSelectionEdit);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
+        // Remember which image each basket item came from, so its card lands in that image's folder.
+        SelectionBasket.CollectionChanged += (_, change) =>
+        {
+            foreach (var item in change.NewItems?.OfType<SelectionItem>() ?? [])
+                if (item.SourceWords.Count > 0) item.Scan ??= currentScan;
+        };
         RestoreLibrary();
+        RemoveEmptyAutomaticFolders();
         AiSettings settings = ReadSettings();
         var provider = Preferences.Default.Get("ai.provider", settings.Provider);
         if (Providers.Contains(provider)) _selectedProvider = provider;
@@ -74,15 +81,60 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
-    private string? currentScanFolder;
-    internal string? CurrentScanFolder => currentScanFolder;
+    private ScanSource? currentScan;
+    internal string? CurrentScanFolder => currentScan?.Folder;
+    private const string AutoFoldersKey = "library.autofolders";
+
+    private IEnumerable<ScanSource> ScanSources() =>
+        SelectionBasket.Select(item => item.Scan).Append(currentScan).OfType<ScanSource>().Distinct();
+
+    // Creates the folder of a scanned image the first time one of its cards is saved.
+    private string? EnsureScanFolder(ScanSource? scan)
+    {
+        if (scan == null) return null;
+        if (scan.Folder != null) return scan.Folder;
+        string name = scan.Title;
+        int suffix = 2;
+        while (!AddFolder(name)) name = $"{scan.Title} ({suffix++})";
+        var automatic = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get(AutoFoldersKey, "[]")) ?? [];
+        automatic.Add(name);
+        Preferences.Default.Set(AutoFoldersKey, JsonSerializer.Serialize(automatic));
+        return scan.Folder = name;
+    }
+
+    /// <summary>
+    /// Removes folders the app created by itself that hold no cards. Folders the user made are never touched:
+    /// only names recorded as automatic, plus older numbered copies such as "Title (3)" of an existing folder.
+    /// </summary>
+    internal int RemoveEmptyAutomaticFolders()
+    {
+        var used = Library.SelectMany(card => card.ScanFolders.Concat(card.Categories))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var automatic = (JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get(AutoFoldersKey, "[]")) ?? [])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = FolderNames.Concat(used).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var pending = ScanSources().Select(scan => scan.Folder).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var empty = FolderNames.Where(name => !used.Contains(name) && !pending.Contains(name) &&
+            (automatic.Contains(name) || (Regex.Match(name, @"^(.+) \((\d+)\)$") is { Success: true } copy &&
+                known.Contains(copy.Groups[1].Value)))).ToArray();
+        automatic.RemoveWhere(name => !FolderNames.Contains(name, StringComparer.OrdinalIgnoreCase) || empty.Contains(name));
+        Preferences.Default.Set(AutoFoldersKey, JsonSerializer.Serialize(automatic));
+        if (empty.Length == 0) return 0;
+        // Keep the removed names, so a folder can be brought back if this ever guesses wrong.
+        var removed = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.autofolders.removed", "[]")) ?? [];
+        Preferences.Default.Set("library.autofolders.removed", JsonSerializer.Serialize(removed.Concat(empty).TakeLast(200)));
+        FolderNames.RemoveAll(empty.Contains);
+        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
+        return empty.Length;
+    }
     internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
 
     internal void ForgetFolder(string name) // Saves folder removal
     {
         SaveLibrary();
         FolderNames.RemoveAll(folder => folder.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (string.Equals(currentScanFolder, name, StringComparison.OrdinalIgnoreCase)) currentScanFolder = null;
+        foreach (var scan in ScanSources().Where(scan => string.Equals(scan.Folder, name, StringComparison.OrdinalIgnoreCase)))
+            scan.Folder = null;
         Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
     }
 
@@ -90,13 +142,26 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         var removed = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
         FolderNames.RemoveAll(removed.Contains);
-        if (currentScanFolder != null && removed.Contains(currentScanFolder)) currentScanFolder = null;
+        foreach (var scan in ScanSources().Where(scan => scan.Folder != null && removed.Contains(scan.Folder)))
+            scan.Folder = null;
         Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
         SaveLibrary();
     }
 
+    /// <summary>
+    /// The protected system folder that shows every card. It is only a view of the library: cards are never
+    /// copied into it and it is not stored as a folder name, so it cannot be renamed, deleted or duplicated.
+    /// </summary>
+    internal const string AllCardsFolder = "All Cards";
+
+    internal static bool IsReservedFolderName(string name) =>
+        name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals(AllCardsFolder, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals(UiLanguage.Get("All cards"), StringComparison.CurrentCultureIgnoreCase);
+
     internal bool AddFolder(string name) // Saves an empty or populated folder
     {
+        if (IsReservedFolderName(name) && !name.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase)) return false;
         if (FolderNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;
         FolderNames.Add(name);
         Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
@@ -105,7 +170,7 @@ internal partial class ScannerViewModel : BaseViewModel
 
     internal bool RenameFolder(string current, string replacement)
     {
-        if (replacement.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase)) return false;
+        if (IsReservedFolderName(replacement) || IsReservedFolderName(current)) return false;
         var known = FolderNames.Concat(Library.SelectMany(card => card.ScanFolders.Concat(card.Categories)));
         if (!current.Equals(replacement, StringComparison.OrdinalIgnoreCase) &&
             known.Contains(replacement, StringComparer.OrdinalIgnoreCase)) return false;
@@ -117,8 +182,8 @@ internal partial class ScannerViewModel : BaseViewModel
             ReplaceFolderName(card.ScanFolders, current, replacement);
             ReplaceFolderName(card.Categories, current, replacement);
         }
-        if (string.Equals(currentScanFolder, current, StringComparison.OrdinalIgnoreCase))
-            currentScanFolder = replacement;
+        foreach (var scan in ScanSources().Where(scan => string.Equals(scan.Folder, current, StringComparison.OrdinalIgnoreCase)))
+            scan.Folder = replacement;
         Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
         SaveLibrary();
         return true;
@@ -262,8 +327,40 @@ internal partial class ScannerViewModel : BaseViewModel
     public bool CanAddSelection => !IsEnriching && SelectionAddState == "Pending";
     public bool ShowSelectAllWords => IsWordMode && HasScan && Words.Count > 0;
     public bool CanSelectAllWords => ShowSelectAllWords && !IsEnriching && UnselectedWords().Any();
-    public bool CanDeselectAllWords => HasScan && !IsEnriching && (SelectionBasket.Count > 0 ||
+    public bool CanDeselectAllWords => HasScan && !IsEnriching && (CurrentImageItems().Any() ||
         Words.Any(word => word.IsWordSelected || word.IsPhraseSelected));
+
+    private IEnumerable<SelectionItem> CurrentImageItems()
+    {
+        var current = Words.ToHashSet();
+        return SelectionBasket.Where(item => item.SourceWords.Any(current.Contains));
+    }
+
+    // Marks the words of the open image that are in the basket, including the same word collected from another image.
+    private void RefreshBasketMarks()
+    {
+        var keys = WordBasketKeys();
+        var wordSources = SelectionBasket.Where(item => item.CardType == CardType.Word)
+            .SelectMany(item => item.SourceWords).ToHashSet();
+        var phraseSources = SelectionBasket.Where(item => item.Phrase != null)
+            .SelectMany(item => item.Phrase!.Words).ToHashSet();
+        foreach (var word in Words)
+        {
+            word.IsInWordBasket = wordSources.Contains(word) || keys.Contains(CardIdentity.Normalize(word.Text));
+            word.IsInPhraseBasket = phraseSources.Contains(word);
+        }
+    }
+
+    // A basket item leaves by itself once its card is saved with a translation; pending and failed ones stay for a retry.
+    private void RemoveSavedFromBasket()
+    {
+        var done = SelectionBasket.Where(item => item.Draft is { } card && Library.Contains(card) &&
+            !string.IsNullOrWhiteSpace(card.Translation)).ToArray();
+        if (done.Length == 0) return;
+        foreach (var item in done) SelectionBasket.Remove(item);
+        RefreshBasketMarks();
+        RefreshSelectionState();
+    }
 
     private void RefreshSelectionState()
     {
@@ -281,7 +378,7 @@ internal partial class ScannerViewModel : BaseViewModel
     private IEnumerable<WordToken> UnselectedWords()
     {
         var existing = WordBasketKeys();
-        return Words.Where(word => !word.IsWordSelected && !word.IsAdded &&
+        return Words.Where(word => !word.IsWordSelected && !word.IsInWordBasket &&
             !existing.Contains(CardIdentity.Normalize(word.Text)));
     }
 
@@ -297,17 +394,19 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         if (!CanDeselectAllWords) return;
 
-        foreach (var draft in SelectionBasket.Select(item => item.Draft).OfType<CardDraft>().Distinct())
-            CardDrafts.Remove(draft);
-        SelectionBasket.Clear();
+        // Only this image is cleared; words and phrases collected from other images stay in the basket.
+        foreach (var item in CurrentImageItems().ToArray())
+        {
+            SelectionBasket.Remove(item);
+            if (item.Draft is { } draft && SelectionBasket.All(entry => entry.Draft != draft)) CardDrafts.Remove(draft);
+        }
 
         foreach (var word in Words)
         {
             word.IsWordSelected = false;
             word.IsPhraseSelected = false;
-            word.IsInWordBasket = false;
-            word.IsInPhraseBasket = false;
         }
+        RefreshBasketMarks();
 
         OnPropertyChanged(nameof(CardsJson));
         RefreshSelectionState();
@@ -381,9 +480,7 @@ internal partial class ScannerViewModel : BaseViewModel
         string name = string.IsNullOrWhiteSpace(title)
             ? $"{UiLanguage.Get("Image scan")} · {DateTime.Now:d}"
             : title.Length > 60 ? title[..60].TrimEnd() : title;
-        currentScanFolder = name;
-        int suffix = 2;
-        while (!AddFolder(currentScanFolder)) currentScanFolder = $"{name} ({suffix++})";
+        currentScan = new ScanSource(name);
         LoadWords(string.Empty);
         ScanWidth = scan.Width;
         ScanHeight = scan.Height;
@@ -392,6 +489,7 @@ internal partial class ScannerViewModel : BaseViewModel
             word.IsPhraseMode = IsPhraseMode;
             Words.Add(word);
         }
+        RefreshBasketMarks();
         ExtractedText = scan.Text;
         SelectedImage = ImageSource.FromStream(() => new MemoryStream(scan.Pixels, false));
         OnPropertyChanged(nameof(HasScan));
@@ -412,8 +510,7 @@ internal partial class ScannerViewModel : BaseViewModel
 
     internal void LoadWords(string text) // Creates words in text order
     {
-        Words.Clear();
-        SelectionBasket.Clear();
+        Words.Clear(); // The basket is kept: it can collect words and phrases from several images
         RefreshSelectionState();
         CardDrafts.Clear();
         GeminiResultJson = string.Empty;
@@ -463,7 +560,8 @@ internal partial class ScannerViewModel : BaseViewModel
         bool changed = false;
         foreach (var word in words)
         {
-            if (word.IsSelected == selected || word.IsAdded) continue;
+            // A word already in the basket can still become part of a phrase, and the other way round.
+            if (word.IsSelected == selected || (!_isPhraseMode && word.IsInWordBasket)) continue;
             if (_isPhraseMode) word.IsPhraseSelected = selected;
             else word.IsWordSelected = selected;
             changed = true;
@@ -544,9 +642,7 @@ internal partial class ScannerViewModel : BaseViewModel
             word.IsWordSelected = false;
         }
         foreach (WordToken word in selected) word.IsWordSelected = false;
-        foreach (var word in Words)
-            word.IsInWordBasket = SelectionBasket.Any(item => item.CardType == CardType.Word &&
-                item.SourceWords.Contains(word));
+        RefreshBasketMarks();
         ProviderStatus = SelectionBasket.Count > 0
             ? $"{UiLanguage.Get("Added to selection")}: {string.Join(", ", selected.Select(word => word.Text))}"
             : UiLanguage.Get("Select at least one word");
@@ -636,19 +732,7 @@ internal partial class ScannerViewModel : BaseViewModel
                 OnPropertyChanged(nameof(CardsJson));
             }
         }
-        if (item.CardType == CardType.Word)
-        {
-            foreach (WordToken sourceWord in item.SourceWords)
-                sourceWord.IsInWordBasket = SelectionBasket.Any(entry => entry.SourceWords.Contains(sourceWord));
-        }
-
-        if (item.Phrase != null)
-        {
-            foreach (WordToken word in item.Phrase.Words)
-            {
-                word.IsInPhraseBasket = SelectionBasket.Any(entry => entry.Phrase?.Words.Contains(word) == true);
-            }
-        }
+        RefreshBasketMarks();
         RefreshSelectionState();
     }
 
@@ -735,6 +819,7 @@ internal partial class ScannerViewModel : BaseViewModel
             }
 
             foreach (var item in items) item.CreatedHere = false;
+            if (fromScan) RemoveSavedFromBasket();
         }
         catch (OperationCanceledException)
         {
@@ -780,8 +865,8 @@ internal partial class ScannerViewModel : BaseViewModel
                 Library.Add(card);
                 item.CreatedHere = true;
             }
-            if (fromScan && currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
-                card.ScanFolders.Add(currentScanFolder);
+            if (fromScan && EnsureScanFolder(item.Scan ?? currentScan) is { } folder && !card.ScanFolders.Contains(folder))
+                card.ScanFolders.Add(folder);
             item.Draft = card;
             if (card.NeedsEnrichment)
             {

@@ -21,7 +21,7 @@ internal partial class ScannerViewModel
         IsEnriching = true;
         try
         {
-            if (!string.IsNullOrWhiteSpace(folder) && folder != "Earlier cards")
+            if (!string.IsNullOrWhiteSpace(folder) && folder != "Earlier cards" && folder != AllCardsFolder)
             {
                 var membership = parent.ScanFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)
                     ? related.ScanFolders : related.Categories;

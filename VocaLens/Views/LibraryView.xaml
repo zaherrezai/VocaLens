@@ -11,6 +11,7 @@
      <views:ToolbarCommand x:Name="SelectFolders" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleFolderSelection"/>
      <views:ToolbarCommand x:Name="SelectCards" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleCardSelection"/>
      <views:ToolbarCommand x:Name="DeleteFolders" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedFolders"/>
+     <views:ToolbarCommand x:Name="UnlockDelete" ImageSource="{DynamicResource V9Icon_lock}" CaptionResource="UiUnlockDeleting" Clicked="ToggleDeleteLock" IsVisible="False"/>
      <views:ToolbarCommand x:Name="DeleteCards" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedCards"/>
      <views:ToolbarCommand x:Name="TransferFolder" ImageSource="{DynamicResource V9Icon_export}" Clicked="Transfer"/>
      <views:ToolbarCommand x:Name="CopyCards" ImageSource="{DynamicResource V9Icon_copy}" CaptionResource="UiCopy" Clicked="CopySelectedCards"/>

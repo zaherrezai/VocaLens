@@ -91,6 +91,7 @@ internal partial class ScannerViewModel
                 {
                     aiQueue.RemoveAt(0);
                     SaveLibrary();
+                    RemoveSavedFromBasket();
                     CardUpdated?.Invoke(card);
                 }
             }
