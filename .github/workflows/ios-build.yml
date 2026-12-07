@@ -22,8 +22,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+          
       - name: Select Xcode 26.0
         run: sudo xcode-select --switch /Applications/Xcode_26.0.1.app/Contents/Developer
+      
+      - name: Install iOS Simulator Runtime
+        run: xcodebuild -downloadPlatform iOS
+
       - name: Check environment
         run: |
           dotnet --info
