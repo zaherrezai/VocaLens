@@ -99,9 +99,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <MauiXaml Update="Views\ScannerView.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </MauiXaml>
+      <MauiXaml Update="Views\ScannerView.xaml">
+        <Generator>MSBuild:Compile</Generator>
+        <Inflator Condition="'$(TargetFramework)' == 'net10.0-ios'">Default</Inflator>
+  	  </MauiXaml>
 	</ItemGroup>
 
 </Project>
