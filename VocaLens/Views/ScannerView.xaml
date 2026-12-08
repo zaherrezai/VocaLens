@@ -91,13 +91,6 @@
                          </HorizontalStackLayout>
                          <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="7" Clicked="OpenGallery"
                                  SemanticProperties.Description="{DynamicResource UiOpenimage}" ToolTipProperties.Text="{DynamicResource UiOpenimage}">
-                          <VisualStateManager.VisualStateGroups>
-                           <VisualStateGroup Name="CommonStates">
-                            <VisualState Name="Normal"/>
-                            <VisualState Name="PointerOver"><VisualState.Setters><Setter Property="BackgroundColor" Value="{DynamicResource ThemeNavigationHover}"/></VisualState.Setters></VisualState>
-                            <VisualState Name="Pressed"><VisualState.Setters><Setter Property="BackgroundColor" Value="{DynamicResource ThemeNavigationPressed}"/></VisualState.Setters></VisualState>
-                           </VisualStateGroup>
-                          </VisualStateManager.VisualStateGroups>
                          </Button>
                         </Grid>
                     </VerticalStackLayout>
