@@ -190,6 +190,9 @@ internal sealed class IosOfflineTranslator : IOfflineModelProvider
         {
             translator.TranslateText(request.Text, (result, error) =>
             {
+                Console.WriteLine("MLKIT_CALLBACK_RECEIVED");
+                Console.WriteLine($"MLKIT_RESULT: {result}");
+                Console.WriteLine($"MLKIT_TRANSLATE_ERROR: {error}");
                 if (error != null)
                     completion.TrySetException(
                         new InvalidOperationException(
@@ -203,7 +206,8 @@ internal sealed class IosOfflineTranslator : IOfflineModelProvider
             });
         });
 
-        string translated = await completion.Task;
+        string translated = await completion.Task.WaitAsync(
+            TimeSpan.FromSeconds(30), cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
 
