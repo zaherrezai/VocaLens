@@ -155,6 +155,31 @@ internal sealed class IosOfflineTranslator : IOfflineModelProvider
 
         using var translator =
             MLKTranslator.TranslatorWithOptions(options);
+        var preparation = new TaskCompletionSource<bool>(
+    TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            translator.DownloadModelIfNeededWithCompletion(error =>
+            {
+                if (error != null)
+                {
+                    Console.WriteLine($"MLKIT_ERROR: {error}");
+
+                    preparation.TrySetException(
+                        new InvalidOperationException(
+                            error.LocalizedDescription));
+                }
+                else
+                {
+                    Console.WriteLine("MLKIT_READY");
+                    preparation.TrySetResult(true);
+                }
+            });
+        });
+
+        await preparation.Task.WaitAsync(
+            TimeSpan.FromMinutes(3), cancellationToken);
 
         var completion = new TaskCompletionSource<string>(
             TaskCreationOptions.RunContinuationsAsynchronously);
