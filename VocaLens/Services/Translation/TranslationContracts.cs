@@ -49,11 +49,15 @@ internal static class OfflineTranslation
         return Preferred(pair);
     }
 
-    internal static IReadOnlyList<IOfflineModelProvider> Providers { get; } =
+internal static IReadOnlyList<IOfflineModelProvider> Providers { get; } =
 #if ANDROID
-        OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];
+    OperatingSystem.IsAndroidVersionAtLeast(23)
+        ? [AndroidOfflineTranslator.Instance] : [];
+#elif IOS
+    OperatingSystem.IsIOSVersionAtLeast(18)
+        ? [IosOfflineTranslator.Instance] : [];
 #else
-        [];
+    [];
 #endif
 
     internal static IOfflineModelProvider? Preferred(LanguagePair pair)

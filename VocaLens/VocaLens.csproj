@@ -80,16 +80,16 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
-		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
-		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.TextRecognition" Version="116.0.1.1" />
-		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.Translate" Version="117.0.3.4" />
-		<PackageReference Condition="!$(TargetFramework.Contains('ios'))" Include="Tesseract" Version="5.2.0" />
-	</ItemGroup>
-
+<ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.TextRecognition" Version="116.0.1.1" />
+    <PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.Translate" Version="117.0.3.4" />
+    <PackageReference Condition="$(TargetFramework.Contains('ios'))" Include="EngageSolutionsGroup.Apple.MLKitTranslate" Version="8.1.0" />
+    <PackageReference Condition="!$(TargetFramework.Contains('ios'))" Include="Tesseract" Version="5.2.0" />
+</ItemGroup>
 	<ItemGroup>
 	  <Folder Include="Models\" />
 	  <Folder Include="Services\" />
