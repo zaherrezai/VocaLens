@@ -22,9 +22,11 @@
   <Label Text="{DynamicResource UiNoselectionincludesallfolders}" FontSize="12"/>
   <VerticalStackLayout BindableLayout.ItemsSource="{Binding Folders}">
    <BindableLayout.ItemTemplate><DataTemplate>
-    <Grid Margin="{Binding Indent}" ColumnDefinitions="Auto,*">
-     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" SemanticProperties.Description="{Binding Text}"/>
-     <Label Grid.Column="1" Text="{Binding Text}" VerticalOptions="Center"/>
+    <Grid Margin="{Binding Indent}" ColumnDefinitions="28,Auto,*" IsVisible="{Binding IsShown}">
+     <Button Text="{Binding ExpandText}" IsVisible="{Binding HasChildren}" CommandParameter="{Binding .}" Clicked="ToggleFolder"
+             Padding="0" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" BackgroundColor="Transparent"/>
+     <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected, Mode=TwoWay}" SemanticProperties.Description="{Binding Text}"/>
+     <Label Grid.Column="2" Text="{Binding Text}" VerticalOptions="Center"/>
     </Grid>
    </DataTemplate></BindableLayout.ItemTemplate>
   </VerticalStackLayout>

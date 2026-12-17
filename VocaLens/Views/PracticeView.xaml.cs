@@ -48,6 +48,12 @@ public partial class PracticeView : ContentPage
         if (sender is Button { CommandParameter: LabelChoice label }) model.CycleLabel(label);
     }
 
+    /// <summary>Opens or closes the subfolders of a folder row.</summary>
+    private void ToggleFolder(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: FolderChoice folder }) model.ToggleExpanded(folder);
+    }
+
     /// <summary>Clears practice filters.</summary>
     private void Reset(object? sender, EventArgs e) => model.Reset();
 

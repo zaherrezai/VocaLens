@@ -80,7 +80,10 @@ public partial class ScannerView : ContentPage
         };
 	}
 
-    /// <summary>Adapts the basket.</summary>
+    // The basket takes about a third of the width (between 280 and 420), the scan gets the rest.
+    private const double BasketShare = 0.32, MinBasketWidth = 280, MaxBasketWidth = 420;
+
+    /// <summary>Puts the basket beside the scan on wide windows, or below it on phones.</summary>
     private void ResizeWorkspace(object? sender, EventArgs e)
     {
         if (Panel == null) return;
@@ -90,8 +93,10 @@ public partial class ScannerView : ContentPage
         wide = next;
         FrameGrid.Padding = OperatingSystem.IsWindows() ? new Thickness(22, 12, 22, 0) : new Thickness(10, 8, 10, 0);
         Workspace.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        double available = Workspace.Width > 0 ? Workspace.Width : Width;
+        double basketWidth = Math.Clamp(available * BasketShare, MinBasketWidth, MaxBasketWidth);
         Workspace.ColumnDefinitions[1].Width = wide && Panel.IsVisible
-            ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            ? new GridLength(basketWidth) : new GridLength(0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);

@@ -5,19 +5,49 @@ using VocaLens.Services.Storage;
 
 namespace VocaLens.ViewModels;
 
-/// <summary>One folder in the practice folder list, indented by its depth in the tree.</summary>
-internal sealed class FolderChoice(Guid id, string name, int cardCount, int depth, bool isSelected, Action changed) : BaseViewModel
+/// <summary>
+/// One folder in the practice folder list, indented by its depth in the tree.
+/// Subfolders are folded until the user opens their parent, so long trees stay short.
+/// </summary>
+internal sealed class FolderChoice(Guid id, string name, int cardCount, int depth, FolderChoice? parent,
+    bool isSelected, Action changed) : BaseViewModel
 {
     private bool isSelected = isSelected;
+    private bool isExpanded;
 
     /// <summary>The folder id.</summary>
     internal Guid Id { get; } = id;
+
+    /// <summary>The folder that contains this one, or null for a top folder.</summary>
+    internal FolderChoice? Parent { get; } = parent;
 
     /// <summary>Folder name with the number of cards, for example "Lektion 01 (12)".</summary>
     public string Text { get; } = $"{name} ({cardCount})";
 
     /// <summary>Left indent: subfolders are moved to the right.</summary>
     public Thickness Indent { get; } = new(depth * 18, 0, 0, 0);
+
+    /// <summary>True when the folder has subfolders (then it shows an open/close arrow).</summary>
+    public bool HasChildren { get; internal set; }
+
+    /// <summary>True when the subfolders are shown.</summary>
+    public bool IsExpanded
+    {
+        get => isExpanded;
+        set
+        {
+            if (isExpanded == value) return;
+            isExpanded = value;
+            OnPropertyChanged(nameof(IsExpanded));
+            OnPropertyChanged(nameof(ExpandText));
+        }
+    }
+
+    /// <summary>Arrow of the open/close button.</summary>
+    public string ExpandText => HasChildren ? (IsExpanded ? "▾" : "▸") : "";
+
+    /// <summary>True when every parent folder is open, so this row is visible.</summary>
+    public bool IsShown => Parent == null || Parent.IsExpanded && Parent.IsShown;
 
     /// <summary>True when the folder is part of the practice.</summary>
     public bool IsSelected
@@ -31,6 +61,9 @@ internal sealed class FolderChoice(Guid id, string name, int cardCount, int dept
             changed();
         }
     }
+
+    /// <summary>Tells the row that it may have been shown or hidden.</summary>
+    internal void RefreshShown() => OnPropertyChanged(nameof(IsShown));
 }
 
 /// <summary>One word type or tag button. A tap cycles: any, must have (+), must not have (−).</summary>
@@ -89,13 +122,26 @@ internal sealed class PracticeViewModel : BaseViewModel
         this.library = library;
         this.addToFolderId = addToFolderId;
         filter = new PracticeFilter(library, addToFolderId);
-        Folders = library.Descendants(CardFolder.RootId).Select(item => new FolderChoice(item.Folder.Id, item.Folder.Name,
-            library.CardsIn(item.Folder.Id, includeSubfolders: true).Count, item.Depth,
-            item.Folder.Id == initialFolder, FolderSelectionChanged)).ToList();
+        var folders = new List<FolderChoice>();
+        var byId = new Dictionary<Guid, FolderChoice>();
+        foreach (var (folder, depth) in library.Descendants(CardFolder.RootId))
+        {
+            var parent = folder.ParentId is { } parentId ? byId.GetValueOrDefault(parentId) : null;
+            var choice = new FolderChoice(folder.Id, folder.Name, library.CardsIn(folder.Id, includeSubfolders: true).Count,
+                depth, parent, folder.Id == initialFolder, FolderSelectionChanged);
+            if (parent != null) parent.HasChildren = true;
+            byId[folder.Id] = choice;
+            folders.Add(choice);
+        }
+        Folders = folders;
+        // Open the parents of the starting folder so it can be seen.
+        for (var open = Folders.FirstOrDefault(folder => folder.IsSelected)?.Parent; open != null; open = open.Parent)
+            open.IsExpanded = true;
         foreach (var folder in Folders.Where(folder => folder.IsSelected)) filter.Folders.Add(folder.Id);
+        // Folder paths saved as tags (for example "Lektion 4 › B – …") are left out: folders are chosen in the folder list.
         Labels = new[] { "Word", "Phrase", "Noun", "Verb", "Adjective" }
             .Concat(filter.AllCards.SelectMany(card => card.Tags.Append(card.PartOfSpeech ?? "")))
-            .Where(term => !string.IsNullOrWhiteSpace(term)).DistinctBy(PracticeFilter.NormalizeLabel)
+            .Where(term => !string.IsNullOrWhiteSpace(term) && !IsFolderPath(term)).DistinctBy(PracticeFilter.NormalizeLabel)
             .Select(label => new LabelChoice(label, filter, Refresh)).ToList();
         refreshing = false;
         Refresh();
@@ -195,6 +241,17 @@ internal sealed class PracticeViewModel : BaseViewModel
 
     /// <summary>The folder cards are added to in "add words" mode, otherwise null.</summary>
     internal Guid? AddToFolderId => addToFolderId;
+
+    /// <summary>Opens or closes the subfolders of a folder row.</summary>
+    internal void ToggleExpanded(FolderChoice folder)
+    {
+        if (!folder.HasChildren) return;
+        folder.IsExpanded = !folder.IsExpanded;
+        foreach (var row in Folders) row.RefreshShown();
+    }
+
+    // Tags like "Lektion 4 › B – Charaktereigenschaften" or "C1/Verben" are folder paths, not word types.
+    private static bool IsFolderPath(string tag) => tag.Contains('›') || tag.Contains('/') || tag.Contains('>');
 
     /// <summary>Changes a label button to its next state.</summary>
     internal void CycleLabel(LabelChoice label) => label.Cycle();
