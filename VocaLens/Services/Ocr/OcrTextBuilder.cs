@@ -1,10 +1,11 @@
+using VocaLens.Models;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Maui.Graphics;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services.Ocr;
 
+/// <summary>Turns OCR output into words with positions and readable text in reading order.</summary>
 internal sealed class OcrTextBuilder(bool rightToLeft = false)
 {
     private static readonly Regex WordPattern = new(@"\p{L}[\p{L}\p{M}]*(?:(?:[|¦]|[---'’])\p{L}[\p{L}\p{M}]*)*");
@@ -14,8 +15,10 @@ internal sealed class OcrTextBuilder(bool rightToLeft = false)
     internal string Text => text.ToString();
 
     // Screenshots of full pages often have small characters even when the text looks sharp on screen.
+    /// <summary>True when the image is small enough that enlarging it helps OCR.</summary>
     internal static bool ShouldEnlarge(int width, int height) => Math.Max(width, height) <= 1600;
 
+    /// <summary>Adds one recognized word with its position.</summary>
     internal void Append(string raw, Rect bounds)
     {
         if (text.Length > 0) text.Append(' ');

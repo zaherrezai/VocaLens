@@ -1,5 +1,6 @@
 namespace VocaLens.Views;
 
+/// <summary>A simple list of options that works the same on Windows and Android.</summary>
 public sealed class ModelOptions : VerticalStackLayout
 {
     private readonly string group = $"model-{Guid.NewGuid():N}";

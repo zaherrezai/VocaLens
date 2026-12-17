@@ -5,86 +5,66 @@ using VocaLens.Services.Dictionaries;
 
 namespace VocaLens.Views;
 
+/// <summary>Card viewer page: shows one card at a time with front and back. State is in CardsViewModel.</summary>
 public partial class CardsView : ContentPage
 {
-    private readonly ScannerViewModel model;
-    private readonly List<CardDraft> cards;
-    private readonly CardDraft[][]? folderVariants;
-    private int index;
-    private bool flipped;
+    private readonly IPageFactory pages;
+    private readonly CardsViewModel viewModel;
     private bool cardAnimating;
     private CardEditPage? editor;
-    private readonly bool practice;
-    private readonly bool preview;
+    // The settings page that hosts a preview; dialogs are shown there.
     private ContentPage? previewOwner;
-    private readonly string? folder;
-    private readonly HashSet<Guid> reviewed = [];
 
-    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice = false, string? folder = null)
-        : this(model, deck, practice, folder, 0, null)
+    internal CardsView(IPageFactory pages, CardsViewModel viewModel)
     {
-    }
-
-    internal CardsView(ScannerViewModel model, CardDraft[][] deck, int startIndex, string? folder)
-        : this(model, deck.Select(CardIdentity.Best), false, folder, startIndex, deck)
-    {
-    }
-
-    private CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice, string? folder,
-        int startIndex, CardDraft[][]? folderVariants, bool preview = false)
-    {
-        this.model = model;
-        this.practice = practice;
-        this.preview = preview;
-        flipped = preview;
-        this.folder = folder;
-        this.folderVariants = folderVariants;
-        cards = deck.ToList();
-        index = startIndex;
+        this.pages = pages;
+        this.viewModel = viewModel;
         InitializeComponent();
         Surface.Gesture += AnimateCard;
         LexicalHeader.SpeechRequested += Speak;
-        if (preview) CardActions.InputTransparent = true;
-        else PageHeader.Attach(this, model);
-        OperationStatus.Text = model.ProviderStatus;
-        OperationStatus.IsVisible = !string.IsNullOrWhiteSpace(model.ProviderStatus);
-        model.PropertyChanged += (_, change) =>
+        if (viewModel.IsPreview) CardActions.InputTransparent = true;
+        else PageHeader.Attach(this, pages);
+        ShowStatus();
+        viewModel.Status.PropertyChanged += (_, change) =>
         {
-            if (change.PropertyName == nameof(model.ProviderStatus))
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    OperationStatus.Text = model.ProviderStatus;
-                    OperationStatus.IsVisible = !string.IsNullOrWhiteSpace(model.ProviderStatus);
-                });
+            if (change.PropertyName == nameof(IAppStatus.Message)) MainThread.BeginInvokeOnMainThread(ShowStatus);
         };
         Render();
     }
 
-    internal static View CreateAppearancePreview(ContentPage owner, ScannerViewModel model, IEnumerable<CardDraft> deck)
+    /// <summary>Builds the card surface only, for the appearance preview in settings.</summary>
+    internal static View CreateAppearancePreview(IPageFactory pages, ContentPage owner, CardsViewModel preview)
     {
-        var cardPage = new CardsView(model, deck, false, null, 0, null, preview: true) { previewOwner = owner };
+        var cardPage = new CardsView(pages, preview) { previewOwner = owner };
         View content = cardPage.Content;
         cardPage.Content = null;
         content.SetDynamicResource(FlowDirectionProperty, "UiFlow");
         return content;
     }
 
-    private void Render() // Displays the current face
+    private void ShowStatus()
+    {
+        OperationStatus.Text = viewModel.Status.Message;
+        OperationStatus.IsVisible = !string.IsNullOrWhiteSpace(viewModel.Status.Message);
+    }
+
+    /// <summary>Displays the current face.</summary>
+    private void Render()
     {
         speech?.Cancel();
-        var card = cards.ElementAtOrDefault(index);
-        if (!preview) BindingContext = card;
+        var card = viewModel.CurrentCard;
+        if (!viewModel.IsPreview) BindingContext = card;
         Sound.Text = card?.Pronunciation;
         Empty.IsVisible = card == null;
-        Front.IsVisible = card != null && !flipped;
-        Back.IsVisible = card != null && flipped;
-        Counter.Text = card == null ? "0 cards" : $"{index + 1} / {cards.Count}";
-        VariantLanguage.IsVisible = folderVariants?.ElementAtOrDefault(index) is { Length: > 1 };
+        Front.IsVisible = card != null && !viewModel.IsFlipped;
+        Back.IsVisible = card != null && viewModel.IsFlipped;
+        Counter.Text = card == null ? "0 cards" : $"{viewModel.Index + 1} / {viewModel.Count}";
+        VariantLanguage.IsVisible = viewModel.CurrentVariants.Length > 1;
         CardActions.IsVisible = card != null;
-        RetryAI.IsVisible = card != null && !preview && !practice && card.NeedsEnrichment && model.Library.Contains(card);
-        RetryAI.IsEnabled = !model.IsEnriching;
+        RetryAI.IsVisible = card != null && viewModel.CanRetry(card);
+        RetryAI.IsEnabled = !viewModel.Status.IsBusy;
         Heart.IsEnabled = Priority.IsEnabled = card != null;
-        Edit.IsVisible = card != null && (preview || model.Library.Contains(card));
+        Edit.IsVisible = card != null && (viewModel.IsPreview || viewModel.IsSaved(card));
         if (card == null) return;
         if (card.NeedsAttention)
         {
@@ -103,7 +83,7 @@ public partial class CardsView : ContentPage
         CardStatus.SetAppThemeColor(Label.TextColorProperty,
             card.NeedsAttention ? Color.FromArgb("#B42318") : Color.FromArgb("#64748B"),
             card.NeedsAttention ? Color.FromArgb("#FFB4AB") : Color.FromArgb("#B7C3D0"));
-        Difficulty.IsVisible = preview || model.Library.Contains(card);
+        Difficulty.IsVisible = viewModel.IsPreview || viewModel.IsSaved(card);
         Difficulty.Rating = card.ReviewDifficulty ?? 0;
         if (VariantLanguage.IsVisible)
             VariantLanguage.Text = TranslationLanguageName(card);
@@ -125,7 +105,7 @@ public partial class CardsView : ContentPage
         Kind.Text = string.Join(" · ", new[] { PartOfSpeech(card), card.LanguageLevel }.Where(s => !string.IsNullOrWhiteSpace(s)));
         LexicalHeader.Show(card, PartOfSpeech(card));
         Details.Clear();
-        if (!flipped) return;
+        if (!viewModel.IsFlipped) return;
         if (!string.Equals(card.Lemma, card.CardTitle, StringComparison.OrdinalIgnoreCase))
             AddDetail("Lemma", card.Lemma);
 
@@ -195,7 +175,7 @@ public partial class CardsView : ContentPage
         AddDetail("Difficulty", card.DifficultyDisplay);
         AddExpandable("Dictionary source", string.Join("\n", new[] { card.DictionarySourceUrl }.Concat(
             card.DictionaryExamples.Select(example => example.Reference)).Where(line => !string.IsNullOrWhiteSpace(line)).Distinct()));
-        AddDetail("Categories and tags", string.Join(", ", card.Categories.Concat(card.Tags)));
+        AddDetail("Categories and tags", viewModel.FoldersAndTags(card));
     }
 
     private void AddLexicalText(string title, string? text, string? language)
@@ -207,7 +187,8 @@ public partial class CardsView : ContentPage
         Details.Add(value);
     }
 
-    private void AddDetail(string title, string? value) // Shows a filled detail
+    /// <summary>Shows a filled detail.</summary>
+    private void AddDetail(string title, string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return;
         AddHeading(title);
@@ -217,10 +198,10 @@ public partial class CardsView : ContentPage
     private static string Terms(string title, IReadOnlyCollection<string> words) =>
         words.Count == 0 ? "" : $"{UiLanguage.Get(title)} · {string.Join(", ", words)}";
 
-    private static string PartOfSpeech(CardDraft card) =>
+    private static string PartOfSpeech(Card card) =>
         UiLanguage.Get(CardGrammar.Label(card.PartOfSpeech) ?? card.CardType.ToString());
 
-    private void AddRelatedGroup(VerticalStackLayout layout, string title, IReadOnlyCollection<string> words, CardDraft? card)
+    private void AddRelatedGroup(VerticalStackLayout layout, string title, IReadOnlyCollection<string> words, Card? card)
     {
         var filled = words.Where(word => !string.IsNullOrWhiteSpace(word)).Distinct().ToArray();
         if (filled.Length == 0) return;
@@ -238,17 +219,16 @@ public partial class CardsView : ContentPage
             chip.SetDynamicResource(Border.StrokeProperty, "ThemeCardLine");
             chip.SetDynamicResource(BackgroundColorProperty, "ThemeCardRaised");
             terms.Children.Add(chip);
-            if (!preview && card != null) _ = EnableRelatedCardAsync(chip, card, word);
+            if (!viewModel.IsPreview && card != null) _ = EnableRelatedCardAsync(chip, card, word);
         }
         layout.Add(terms);
     }
 
-    private async Task EnableRelatedCardAsync(Border chip, CardDraft card, string word)
+    private async Task EnableRelatedCardAsync(Border chip, Card card, string word)
     {
         try
         {
-            var matches = await SqliteDictionaryService.Default.LookupAsync(new(word, card.SourceLanguage, "und", 1));
-            var entry = matches.FirstOrDefault();
+            var entry = await viewModel.FindRelatedEntryAsync(card, word);
             if (entry == null) return;
             var button = new Button
             {
@@ -269,25 +249,25 @@ public partial class CardsView : ContentPage
         chip.SetAppTheme<Brush>(Border.StrokeProperty, new SolidColorBrush(Color.FromArgb(light)),
             new SolidColorBrush(Color.FromArgb(dark)));
 
-    private async Task OpenRelatedCardAsync(Button button, CardDraft parent, string word, DictionaryEntry entry)
+    private async Task OpenRelatedCardAsync(Button button, Card parent, string word, DictionaryEntry entry)
     {
         button.IsEnabled = false;
         try
         {
-            string? destination = folder ?? parent.ScanFolders.FirstOrDefault() ?? parent.Categories.FirstOrDefault();
+            Guid destination = viewModel.RelatedCardFolder(parent);
             var sense = entry.Senses.FirstOrDefault();
-            string message = string.Join("\n", new[] { sense?.Definition, destination,
+            string message = string.Join("\n", new[] { sense?.Definition, viewModel.FolderPath(destination),
                 UiLanguage.Get("Create or open this related card in the same folder?") }
                 .Where(text => !string.IsNullOrWhiteSpace(text)));
             if (!await DisplayAlertAsync(entry.Headword, message, UiLanguage.Get("Add card"), UiLanguage.Get("Cancel")))
                 return;
-            var related = await model.CreateRelatedCardAsync(parent, word, destination);
-            if (related != null) await Navigation.PushAsync(new CardsView(model, new[] { related }, folder: destination));
+            var related = await viewModel.CreateRelatedCardAsync(parent, word, destination);
+            if (related != null) await Navigation.PushAsync(pages.CreateCardPage([related], destination));
         }
         finally { button.IsEnabled = true; }
     }
 
-    private static View? BuildInflectionView(CardDraft card)
+    private static View? BuildInflectionView(Card card)
     {
         var forms = card.DictionaryForms.Where(form => !string.IsNullOrWhiteSpace(form.Text) &&
             CardGrammar.IsDisplayForm(form) && CardGrammar.Allows(card.PartOfSpeech, CardGrammar.FormKind(form))).ToArray();
@@ -436,7 +416,8 @@ public partial class CardsView : ContentPage
         return new VerticalStackLayout { Spacing = 8, Children = { button, content } };
     }
 
-    private void AddHeading(string title) // Labels a card section
+    /// <summary>Labels a card section.</summary>
+    private void AddHeading(string title)
     {
         var divider = new BoxView { HeightRequest = 1 };
         divider.SetDynamicResource(BoxView.ColorProperty, "ThemeBorder");
@@ -448,14 +429,16 @@ public partial class CardsView : ContentPage
 
     private CancellationTokenSource? speech;
 
-    protected override void OnDisappearing() // Stops pronunciation
+    /// <summary>Stops pronunciation.</summary>
+    protected override void OnDisappearing()
     {
         Surface.CancelAnimations();
         speech?.Cancel();
         base.OnDisappearing();
     }
 
-    private async void Speak(object? sender, EventArgs e) // Pronounces German text
+    /// <summary>Pronounces German text.</summary>
+    private async void Speak(object? sender, EventArgs e)
     {
         var text = sender switch { ImageButton icon => icon.CommandParameter as string, Button chip => chip.CommandParameter as string, _ => null };
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -466,7 +449,7 @@ public partial class CardsView : ContentPage
         {
             var locales = await TextToSpeech.Default.GetLocalesAsync();
             request.Token.ThrowIfCancellationRequested();
-            var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals(cards[index].SourceLanguage, StringComparison.OrdinalIgnoreCase));
+            var german = locales.FirstOrDefault(locale => locale.Language.Split('-', '_')[0].Equals(viewModel.CurrentCard?.SourceLanguage, StringComparison.OrdinalIgnoreCase));
             if (german == null)
             {
                 await (previewOwner ?? this).DisplayAlertAsync("Pronunciation", "Install a speech voice for this card language in your device settings.", "OK");
@@ -488,7 +471,7 @@ public partial class CardsView : ContentPage
 
     private async void AnimateCard(int offset)
     {
-        if (cardAnimating || editor != null || cards.ElementAtOrDefault(index + offset) == null) return;
+        if (cardAnimating || editor != null || !viewModel.CanMove(offset)) return;
         cardAnimating = true;
         try
         {
@@ -517,52 +500,41 @@ public partial class CardsView : ContentPage
 
     private void Move(int offset)
     {
-        int destination = index + offset;
-        if (destination < 0 || destination >= cards.Count) return;
-        index = destination;
-        flipped = false;
-        Render();
+        if (viewModel.Move(offset)) Render();
     }
 
-    private static string TranslationLanguageName(CardDraft card) =>
+    private static string TranslationLanguageName(Card card) =>
         LanguageRegistry.Default.Find(card.TranslationLanguage)?.Name ?? card.TranslationLanguage;
 
     private async void ChangeVariantLanguage(object? sender, EventArgs e)
     {
-        int position = index;
-        if (folderVariants?.ElementAtOrDefault(position) is not { Length: > 1 } alternatives) return;
+        int position = viewModel.Index;
+        var alternatives = viewModel.CurrentVariants;
+        if (alternatives.Length < 2) return;
         var languages = alternatives.Select(TranslationLanguageName).ToArray();
         string? selected = await DisplayActionSheetAsync(UiLanguage.Get("Target language"),
             UiLanguage.Get("Cancel"), null, languages);
         int choice = Array.IndexOf(languages, selected);
-        if (choice < 0 || index != position || ReferenceEquals(cards[position], alternatives[choice])) return;
-        cards[position] = alternatives[choice];
-        Render();
+        if (choice >= 0 && viewModel.Index == position && viewModel.ShowVariant(alternatives[choice])) Render();
     }
 
-    private void Turn() // Reveals the answer and records practice
+    /// <summary>Turns the card; in practice mode this records a review.</summary>
+    private void Turn()
     {
-        flipped = !flipped;
-        var card = cards[index];
-        if (practice && flipped && reviewed.Add(card.Id))
-        {
-            card.ReviewCount++;
-            card.LastReviewedAt = DateTimeOffset.Now;
-            model.SaveLibrary();
-        }
+        viewModel.Flip();
         Render();
     }
 
     private async void EditCard(object? sender, EventArgs e)
     {
-        if (editor != null || cards.ElementAtOrDefault(index) is not { } card || !model.Library.Contains(card)) return;
-        if (model.IsEnriching)
+        if (editor != null || viewModel.CurrentCard is not { } card || !viewModel.IsSaved(card)) return;
+        if (viewModel.Status.IsBusy)
         {
             await DisplayAlertAsync(UiLanguage.Get("Edit card"), UiLanguage.Get("Another card request is running"), "OK");
             return;
         }
 
-        var editPage = new CardEditPage(card, () => !model.IsEnriching && model.Library.Contains(card) && model.TrySaveLibrary());
+        var editPage = new CardEditPage(card, () => viewModel.SaveEditedCard(card));
         editor = editPage;
         try
         {
@@ -571,64 +543,48 @@ public partial class CardsView : ContentPage
             editor = null;
             if (!saved) return;
             Render();
-            if (card.NeedsEnrichment) await RetryAfterEditAsync(card);
+            if (card.NeedsEnrichment) await RetryAsync(card);
         }
         finally { editor = null; }
     }
 
     private async void RetryWithAI(object? sender, EventArgs e)
     {
-        var card = cards.ElementAtOrDefault(index);
-        if (card == null || !card.NeedsEnrichment || model.IsEnriching || !model.Library.Contains(card)) return;
-
-        await RetryAfterEditAsync(card);
+        if (viewModel.CurrentCard is { } card && viewModel.CanRetry(card)) await RetryAsync(card);
     }
 
-    private async Task RetryAfterEditAsync(CardDraft card)
+    private async Task RetryAsync(Card card)
     {
-        if (!card.NeedsEnrichment || model.IsEnriching || !model.Library.Contains(card)) return;
         RetryAI.IsEnabled = false;
-        card.GenerationStatus = $"{UiLanguage.Get("Checking dictionary")} · {card.CardTitle}";
-        model.ProviderStatus = card.GenerationStatus;
         try
         {
-            await model.CompleteSavedCardAsync(card);
-            Render();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex);
-            card.GenerationStatus = $"{UiLanguage.Get("AI could not complete this card")} · {card.CardTitle}";
-            model.ProviderStatus = card.GenerationStatus;
-            Render();
+            await viewModel.RetryAsync(card);
         }
         finally
         {
             RetryAI.IsEnabled = true;
+            Render();
         }
     }
 
     private async void ChangeDifficulty(object? sender, int rating)
     {
-        var card = cards.ElementAtOrDefault(index);
-        if (card == null || !model.Library.Contains(card)) return;
-        if (model.TrySaveDifficulty(card, rating))
+        if (viewModel.CurrentCard is not { } card || !viewModel.IsSaved(card)) return;
+        if (viewModel.SetDifficulty(rating))
             Render();
         else
             await DisplayAlertAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Could not save cards on this device."), "OK");
     }
 
-    private void Favorite(object? sender, EventArgs e) // Saves favorite status
+    private void Favorite(object? sender, EventArgs e)
     {
-        cards[index].IsFavorite = !cards[index].IsFavorite;
-        model.SaveLibrary();
+        viewModel.ToggleFavorite();
         Render();
     }
 
     private void TogglePriority(object? sender, EventArgs e)
     {
-        cards[index].IsUrgent = !cards[index].IsUrgent;
-        model.SaveLibrary();
+        viewModel.ToggleUrgent();
         Render();
     }
 }

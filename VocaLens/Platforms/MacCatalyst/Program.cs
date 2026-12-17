@@ -3,6 +3,7 @@ using UIKit;
 
 namespace VocaLens
 {
+    /// <summary>Platform entry point from the .NET MAUI template.</summary>
     public class Program
     {
         // This is the main entry point of the application.

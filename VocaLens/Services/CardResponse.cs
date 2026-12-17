@@ -1,11 +1,14 @@
+using VocaLens.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Services;
 
+/// <summary>Builds the AI prompt and JSON schema, and reads and merges the AI answer into cards.</summary>
 internal static class CardResponse
 {
-    internal static string BuildPrompt(object input) // Builds the shared prompt
+    /// <summary>Builds the shared prompt.</summary>
+    internal static string BuildPrompt(object input)
     {
         return "Fill missing linguistic fields for every card. Use existing dictionary fields to identify the intended sense. " +
             "Keep id, originalText, and cardType unchanged. " +
@@ -14,7 +17,8 @@ internal static class CardResponse
             JsonSerializer.Serialize(input, JsonOptions());
     }
 
-    internal static object GeminiSchema(Guid[]? expectedIds = null) // Defines the Gemini output
+    /// <summary>Defines the Gemini output.</summary>
+    internal static object GeminiSchema(Guid[]? expectedIds = null)
     {
         object text = new { type = "string" };
         object optionalText = new { type = new[] { "string", "null" } };
@@ -57,7 +61,8 @@ internal static class CardResponse
         return root;
     }
 
-    internal static string ReadGeminiText(string responseJson) // Reads structured output
+    /// <summary>Reads structured output.</summary>
+    internal static string ReadGeminiText(string responseJson)
     {
         using JsonDocument document = JsonDocument.Parse(responseJson);
         if (document.RootElement.TryGetProperty("status", out var state) && state.GetString() != "completed")
@@ -78,7 +83,8 @@ internal static class CardResponse
         throw new InvalidOperationException("Gemini returned no structured output.");
     }
 
-    internal static string ReadSafeError(string responseText) // Reads a safe provider error
+    /// <summary>Reads a safe provider error.</summary>
+    internal static string ReadSafeError(string responseText)
     {
         try
         {
@@ -93,13 +99,15 @@ internal static class CardResponse
         return "The provider returned no error details.";
     }
 
-    internal static string Limit(string? text) // Limits provider error text
+    /// <summary>Limits provider error text.</summary>
+    internal static string Limit(string? text)
     {
         string value = string.IsNullOrWhiteSpace(text) ? "No error details returned." : text.Trim();
         return value.Length <= 240 ? value : value[..240] + "...";
     }
 
-    internal static string ReadOpenAiText(string responseJson) // Reads an OpenAI response
+    /// <summary>Reads an OpenAI response.</summary>
+    internal static string ReadOpenAiText(string responseJson)
     {
         using JsonDocument document = JsonDocument.Parse(responseJson);
         if (!document.RootElement.TryGetProperty("output", out JsonElement output))
@@ -117,7 +125,8 @@ internal static class CardResponse
         throw new InvalidOperationException("Provider returned no structured output.");
     }
 
-    internal static void MergeCards(string json, IReadOnlyCollection<CardDraft> cards, string provider) // Validates and merges returned cards
+    /// <summary>Validates and merges returned cards.</summary>
+    internal static void MergeCards(string json, IReadOnlyCollection<Card> cards, string provider)
     {
         GeminiCardResponse? result;
         try
@@ -137,7 +146,7 @@ internal static class CardResponse
         if (returned.Count != cards.Count || cards.Any(card => !returned.ContainsKey(card.Id)))
             throw new InvalidOperationException($"{provider} returned {cards.Count(card => returned.ContainsKey(card.Id))} of {cards.Count} matching cards. No cards were changed.");
 
-        foreach (CardDraft card in cards)
+        foreach (Card card in cards)
         {
             GeminiCard value = returned[card.Id];
             if (value.CardType != card.CardType) throw new InvalidOperationException($"{provider} changed a card type.");
@@ -146,13 +155,14 @@ internal static class CardResponse
                 throw new InvalidOperationException($"{provider} returned an empty translation.");
         }
 
-        foreach (CardDraft card in cards)
+        foreach (Card card in cards)
         {
             card.Apply(returned[card.Id]);
         }
     }
 
-    internal static JsonSerializerOptions JsonOptions() // Sets JSON naming
+    /// <summary>Sets JSON naming.</summary>
+    internal static JsonSerializerOptions JsonOptions()
     {
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         options.Converters.Add(new JsonStringEnumConverter());

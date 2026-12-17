@@ -2,6 +2,7 @@ using System.Text.Json;
 
 namespace VocaLens.Services;
 
+/// <summary>Translations of the interface text. Get() returns the text in the chosen app language.</summary>
 internal static class UiLanguage
 {
     private static readonly string[] AdditionalCodes = ["fr", "it", "es", "ro", "pl", "pt", "zh", "ar"];
@@ -137,6 +138,8 @@ internal static class UiLanguage
         ["Off"] = ("UiOllamaOff", "Aus", "خاموش", "Вимкнено", "Kapalı"),
         ["Gender"] = ("UiGrammarGender", "Genus", "جنس دستوری", "Рід", "Cinsiyet"),
         ["Grammar features"] = ("UiGrammarFeatures", "Grammatische Merkmale", "ویژگی‌های دستوری", "Граматичні ознаки", "Dil bilgisi özellikleri"),
+        ["Rename"] = ("UiRename", "Umbenennen", "تغییر نام", "Перейменувати", "Yeniden adlandır"),
+        ["A folder cannot be moved into itself."] = ("UiFolderIntoItself", "Ein Ordner kann nicht in sich selbst verschoben werden.", "پوشه را نمی‌توان به داخل خودش منتقل کرد.", "Папку не можна перемістити саму в себе.", "Bir klasör kendi içine taşınamaz."),
         ["Rename folder"] = ("UiRenameFolder", "Ordner umbenennen", "تغییر نام پوشه", "Перейменувати папку", "Klasörü yeniden adlandır"),
         ["Image scan"] = ("UiImageScan", "Bildscan", "اسکن تصویر", "Сканування зображення", "Görüntü taraması"),
         ["Selection added"] = ("UiSelectionAdded", "Auswahl hinzugefügt", "انتخاب اضافه شد", "Вибір додано", "Seçim eklendi"),
@@ -351,11 +354,13 @@ internal static class UiLanguage
         ["Adjective"] = ("UiAdjective", "Adjektiv", "صفت", "Прикметник", "Sıfat"),
     };
 
+    /// <summary>Difficulty labels 1–5 in the app language.</summary>
     internal static string[] DifficultyChoices() =>
         new[] { "Very easy", "Easy", "Medium", "Hard", "Very hard" }
             .Select((label, index) => $"{index + 1} · {Get(label)}").ToArray();
 
-    internal static string Get(string text) // Translates an interface label
+    /// <summary>Translates an interface label.</summary>
+    internal static string Get(string text)
     {
         if (!Strings.TryGetValue(text, out var value)) return text;
         string language = Current;
@@ -364,7 +369,8 @@ internal static class UiLanguage
         return language switch { "uk" => value.Ukrainian, "tr" => value.Turkish, "fa" => value.Persian, "de" => value.German, _ => text };
     }
 
-    internal static void Apply(Application app) // Updates visible resource bindings
+    /// <summary>Updates visible resource bindings.</summary>
+    internal static void Apply(Application app)
     {
         foreach (var pair in Strings) app.Resources[pair.Value.Key] = Get(pair.Key);
         app.Resources["UiFlow"] = LanguageRegistry.Default.Find(Current)?.RightToLeft == true

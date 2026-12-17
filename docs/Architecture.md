@@ -1,0 +1,70 @@
+# VocaLens architecture
+
+This note describes how the app is split into layers and where data is stored.
+It is meant as a map for reading and changing the code.
+
+## Layers
+
+| Layer | Folder | Responsibility |
+| --- | --- | --- |
+| Models | `Models/` | Plain data: `Card`, `CardFolder`, OCR words and selections. No UI, no file access. |
+| Services | `Services/` | Work that is independent of a screen: OCR, dictionary, translation, storage. |
+| Storage | `Services/Storage/` | Card library persistence and the folder tree (see below). |
+| View models | `ViewModels/` | Screen state and actions. They talk to services through interfaces. |
+| Views | `Views/` | Pages and controls. They show dialogs, navigate, and forward user actions to view models. |
+
+Rules of thumb:
+
+- Models and services never reference `ViewModels` or `Views`.
+- File access for cards goes only through `ICardLibrary`. Views and view models do not read or write card files.
+- New services get an interface and are registered in `MauiProgram.cs`.
+
+## Dependency injection
+
+`MauiProgram.cs` registers the services. The app shell and the scanner page are created by the container:
+
+- `ICardStore` → `FileCardStore` (files on disk)
+- `ICardLibrary` → `CardLibrary` (in-memory cards and folder tree)
+- `IAppStatus` → `AppStatus` (the shared status line, busy flag and Cancel)
+- `IAiProviderSettings` → `AiProviderSettings` (chosen AI provider, model, API keys in secure storage)
+- `ICardCompletionService` → `CardCompletionService` (fills cards: dictionary, then AI, then local translation)
+- `IDictionaryService` → `SqliteDictionaryService`, plus the dictionary installers
+- `IPageFactory` → `PageFactory` (creates every page with its dependencies)
+- `ScannerViewModel` (one instance for the app session), `SettingsViewModel`
+- `ScannerView`, `AppShell`
+
+Pages never create other pages with `new`. They ask `IPageFactory`, so a page only gets the services it needs.
+Each page has its own state: `ScannerViewModel`, `LibraryViewModel`, `CardsViewModel`, `SettingsViewModel`,
+and `PracticeFilter` for the practice setup page.
+
+Some helpers stay static on purpose (UI texts, theme, language lists); see `docs/Refactor-Map.md`.
+
+## Card library storage
+
+```
+<AppData>/library/
+  folders.json        folder tree: id, name, parent id, kind, linked card ids
+  cards/<id>.json     one file per card
+```
+
+- Folders can contain folders and cards at any depth. The root folder (`CardFolder.RootId`) is not shown as a folder; its cards appear at the top of the library.
+- A card is stored once and linked into folders by id. "Copy" adds a link, "Cut" moves the link. Copying a folder copies its tree and links the same cards.
+- A card that is in no folder is kept in the root, so nothing becomes invisible.
+- Deleting a folder deletes its subfolders. A card is deleted only when it is linked nowhere else.
+- Saving rewrites only cards whose content changed, then the folder index.
+- A card file that cannot be read is left on disk untouched and its folder links are kept.
+
+### Migration from the old format
+
+Up to version 1.0.14 all cards were in `<AppData>/cards.json` and each card listed its folder names.
+On the first start of the new version, `LegacyLibraryMigration` converts it:
+
+- every old folder name becomes a top-level folder (scan folders keep the scan kind);
+- cards without a folder, or in "Earlier cards" / "Unfiled", go to the root;
+- duplicate card ids get a new id instead of being dropped;
+- the old file is renamed to `cards.json.backup` and never deleted.
+
+### Folder export and import
+
+Exported folder files use version 2 and include subfolders. Version 1 files from older app versions can still be imported.
+An import always creates a new subfolder in the folder that is open.

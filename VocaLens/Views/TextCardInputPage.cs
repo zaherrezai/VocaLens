@@ -2,6 +2,7 @@ using VocaLens.Services;
 
 namespace VocaLens.Views;
 
+/// <summary>Dialog to type a word or phrase and create a card for it.</summary>
 internal sealed class TextCardInputPage : ContentPage
 {
     private readonly TaskCompletionSource<string?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,6 +42,7 @@ internal sealed class TextCardInputPage : ContentPage
 
     internal Task<string?> Result => completion.Task;
 
+    /// <inheritdoc/>
     protected override void OnDisappearing()
     {
         base.OnDisappearing();

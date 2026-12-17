@@ -1,14 +1,13 @@
 using VocaLens.Models;
 using VocaLens.Services.Translation;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services.Dictionaries;
 
+/// <summary>Copies meaning, definition, forms and examples from the offline dictionary into a card.</summary>
 internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
 {
-    internal static readonly DictionaryCardEnrichment Default = new(SqliteDictionaryService.Default);
-
-    internal async Task<bool> FillAsync(CardDraft card, CancellationToken token)
+    /// <summary>Fills the card from the offline dictionary. Returns true when a matching entry was found.</summary>
+    internal async Task<bool> FillAsync(Card card, CancellationToken token)
     {
         var matches = await LookupAsync(card, card.TranslationLanguage, token);
         var pairMatch = FindSense(matches, card);
@@ -40,7 +39,8 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
         return true;
     }
 
-    internal static async Task TranslateFieldsAsync(CardDraft card, ILocalTranslator? translator, CancellationToken token)
+    /// <summary>Translates the definition and the first examples with the local translator, where missing.</summary>
+    internal static async Task TranslateFieldsAsync(Card card, ILocalTranslator? translator, CancellationToken token)
     {
         card.DefinitionTranslation ??= await TranslateAsync(card.Definition, card.DefinitionLanguage ?? card.SourceLanguage,
             card.TranslationLanguage, translator, token);
@@ -66,7 +66,7 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
         }
     }
 
-    private async Task<IReadOnlyList<DictionaryEntry>> LookupAsync(CardDraft card, string target, CancellationToken token)
+    private async Task<IReadOnlyList<DictionaryEntry>> LookupAsync(Card card, string target, CancellationToken token)
     {
         string lookupText = card.CardTitle;
         var matches = await dictionary.LookupAsync(new(lookupText, card.SourceLanguage, target, 8), token);
@@ -76,7 +76,7 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
     }
 
     private static (DictionaryEntry Entry, DictionarySense Sense)? FindSense(
-        IReadOnlyList<DictionaryEntry> entries, CardDraft card)
+        IReadOnlyList<DictionaryEntry> entries, Card card)
     {
         var options = entries.SelectMany(entry => entry.Senses.Select(sense => (Entry: entry, Sense: sense)))
             .Where(item => !string.IsNullOrWhiteSpace(item.Sense.Definition) ||
@@ -102,7 +102,7 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
         return (" " + normalized.Trim() + " ").Contains(" " + text + " ", StringComparison.Ordinal);
     }
 
-    private static void ApplyDictionaryFields(CardDraft card, DictionaryEntry entry, DictionarySense sense)
+    private static void ApplyDictionaryFields(Card card, DictionaryEntry entry, DictionarySense sense)
     {
         card.DictionarySenseId ??= sense.SourceId;
         card.Lemma ??= entry.Lemma ?? entry.Headword;
@@ -147,7 +147,7 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
         }
     }
 
-    private static string? FindForm(CardDraft card, params string[] tags) =>
+    private static string? FindForm(Card card, params string[] tags) =>
         card.DictionaryForms.FirstOrDefault(form => form.Tags.SequenceEqual(tags))?.Text ??
         card.DictionaryForms.FirstOrDefault(form => tags.All(form.Tags.Contains))?.Text;
 

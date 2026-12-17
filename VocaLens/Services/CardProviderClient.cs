@@ -1,15 +1,17 @@
+using VocaLens.Models;
 using System.Net.Http.Json;
 using System.Text.Json;
-using VocaLens.ViewModels;
-using static VocaLens.ViewModels.CardResponse;
+using static VocaLens.Services.CardResponse;
 
 namespace VocaLens.Services;
 
+/// <summary>Sends a card request to Gemini, OpenAI or a compatible server, with timeout and retries.</summary>
 internal sealed class CardProviderClient(string providerName, string prompt, Guid[] expectedIds, Action<string> report)
 {
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    internal static string CreatePrompt(string context, IEnumerable<CardDraft> cards, string sourceLanguage, string targetLanguage) // Captures the request content
+    /// <summary>Captures the request content.</summary>
+    internal static string CreatePrompt(string context, IEnumerable<Card> cards, string sourceLanguage, string targetLanguage)
     {
         var input = new
         {
@@ -27,7 +29,8 @@ internal sealed class CardProviderClient(string providerName, string prompt, Gui
         return BuildPrompt(input);
     }
 
-    internal async Task<string> SendAsync(ProviderSettings provider, CancellationToken cancellationToken) // Sends with limited retries
+    /// <summary>Sends with limited retries.</summary>
+    internal async Task<string> SendAsync(ProviderSettings provider, CancellationToken cancellationToken)
     {
         bool gemini = providerName == "Google Gemini";
 
@@ -64,22 +67,26 @@ internal sealed class CardProviderClient(string providerName, string prompt, Gui
         throw new TimeoutException("Provider request did not complete.");
     }
 
-    private static int GetTimeoutSeconds(ProviderSettings provider) // Limits request timeout
+    /// <summary>Limits request timeout.</summary>
+    private static int GetTimeoutSeconds(ProviderSettings provider)
     {
         return Math.Clamp(provider.TimeoutSeconds ?? 300, 30, 300);
     }
 
-    private static int GetMaxRetries(ProviderSettings provider) // Limits retry count
+    /// <summary>Limits retry count.</summary>
+    private static int GetMaxRetries(ProviderSettings provider)
     {
         return Math.Clamp(provider.MaxRetries ?? 2, 0, 3);
     }
 
-    private static bool IsRetryable(System.Net.HttpStatusCode statusCode) // Checks transient failures
+    /// <summary>Checks transient failures.</summary>
+    private static bool IsRetryable(System.Net.HttpStatusCode statusCode)
     {
         return statusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.ServiceUnavailable;
     }
 
-    private HttpRequestMessage BuildGeminiRequest(ProviderSettings provider) // Builds one Gemini request
+    /// <summary>Builds one Gemini request.</summary>
+    private HttpRequestMessage BuildGeminiRequest(ProviderSettings provider)
     {
 
         var body = new
@@ -103,14 +110,16 @@ internal sealed class CardProviderClient(string providerName, string prompt, Gui
         return request;
     }
 
-    private static string NormalizeGeminiModel(string? model) // Updates retired Gemini models
+    /// <summary>Updates retired Gemini models.</summary>
+    private static string NormalizeGeminiModel(string? model)
     {
         return string.IsNullOrWhiteSpace(model) || model.Equals("gemini-2.5-flash", StringComparison.OrdinalIgnoreCase)
             ? "gemini-3.8-flash"
             : model.Trim();
     }
 
-    private HttpRequestMessage BuildOpenAiRequest(ProviderSettings provider, bool custom) // Builds an OpenAI request
+    /// <summary>Builds an OpenAI request.</summary>
+    private HttpRequestMessage BuildOpenAiRequest(ProviderSettings provider, bool custom)
     {
 
         var body = new

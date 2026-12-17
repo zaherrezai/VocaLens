@@ -2,6 +2,7 @@ using VocaLens.Services;
 
 namespace VocaLens.Views;
 
+/// <summary>Settings page, part 3: updates, diagnostics and feedback.</summary>
 public partial class SettingsView
 {
     private async void EmailFeedback(object? sender, EventArgs e)

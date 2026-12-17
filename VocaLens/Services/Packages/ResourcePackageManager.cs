@@ -3,6 +3,7 @@ using VocaLens.Models;
 
 namespace VocaLens.Services.Packages;
 
+/// <summary>Whether a package is missing, downloading, installed or broken.</summary>
 internal enum PackageStatus
 {
     NotInstalled,
@@ -10,13 +11,16 @@ internal enum PackageStatus
     Corrupt
 }
 
+/// <summary>Current state of a package on disk.</summary>
 internal sealed record PackageState(PackageStatus Status, string Path, long Bytes);
 
+/// <summary>Download progress of a package.</summary>
 internal sealed record PackageProgress(long BytesReceived, long? TotalBytes)
 {
     internal double? Percentage => TotalBytes > 0 ? BytesReceived * 100d / TotalBytes.Value : null;
 }
 
+/// <summary>Downloads, verifies and removes resource packages (OCR data, dictionaries).</summary>
 internal interface IResourcePackageManager
 {
     Task<PackageState> GetStateAsync(ResourcePackageDefinition package, bool verifyHash = false,
@@ -26,6 +30,7 @@ internal interface IResourcePackageManager
     Task RemoveAsync(ResourcePackageDefinition package);
 }
 
+/// <summary>Stores resource packages under the app data folder and checks their SHA-256.</summary>
 internal sealed class ResourcePackageManager : IResourcePackageManager
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(10) };
@@ -33,6 +38,7 @@ internal sealed class ResourcePackageManager : IResourcePackageManager
 
     internal static string RootPath => Path.Combine(FileSystem.AppDataDirectory, "packages");
 
+    /// <summary>The file path where a package is stored.</summary>
     internal static string GetPackagePath(ResourcePackageDefinition package)
     {
         string type = package.Type switch
@@ -44,6 +50,7 @@ internal sealed class ResourcePackageManager : IResourcePackageManager
         return Path.Combine(RootPath, type, package.Id, package.Version, package.FileName);
     }
 
+    /// <inheritdoc/>
     public async Task<PackageState> GetStateAsync(ResourcePackageDefinition package, bool verifyHash = false,
         CancellationToken cancellationToken = default)
     {
@@ -58,6 +65,7 @@ internal sealed class ResourcePackageManager : IResourcePackageManager
         return new(PackageStatus.Installed, path, info.Length);
     }
 
+    /// <inheritdoc/>
     public async Task<string> EnsureInstalledAsync(ResourcePackageDefinition package,
         IProgress<PackageProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -97,6 +105,7 @@ internal sealed class ResourcePackageManager : IResourcePackageManager
         }
     }
 
+    /// <inheritdoc/>
     public Task RemoveAsync(ResourcePackageDefinition package)
     {
         string path = GetPackagePath(package);

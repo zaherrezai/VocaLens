@@ -5,13 +5,15 @@ using Android.OS;
 
 namespace VocaLens
 {
+    /// <summary>Android entry activity; also opens the photo picker and camera.</summary>
     [Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
     public class MainActivity : MauiAppCompatActivity
     {
         private const int PickImageRequest = 4911;
         private TaskCompletionSource<Android.Net.Uri?>? pendingPhoto;
 
-        internal async Task<(Stream Content, string Name)?> PickPhoto() // Opens the system image chooser
+        /// <summary>Opens the system image chooser.</summary>
+        internal async Task<(Stream Content, string Name)?> PickPhoto()
         {
             if (pendingPhoto != null) return null;
             var result = new TaskCompletionSource<Android.Net.Uri?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,7 +40,8 @@ namespace VocaLens
         private const int CaptureRequest = 4912;
         private TaskCompletionSource<bool>? pendingCapture;
 
-        internal async Task<FileResult?> CaptureImage() // Receives the camera's original photo
+        /// <summary>Receives the camera's original photo.</summary>
+        internal async Task<FileResult?> CaptureImage()
         {
             if (pendingCapture != null) return null;
             var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "camera"));
@@ -67,7 +70,8 @@ namespace VocaLens
             }
         }
 
-        protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data) // Receives the selected photo
+        /// <summary>Receives the selected photo.</summary>
+        protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
         {
             base.OnActivityResult(requestCode, resultCode, data);
             if (requestCode == CaptureRequest) pendingCapture?.TrySetResult(resultCode == Result.Ok);

@@ -4,6 +4,7 @@ using System.Text.Json;
 
 namespace VocaLens.Services.Translation;
 
+/// <summary>Translation and card details from a local Ollama model.</summary>
 internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalCardDetailsProvider
 {
     private const string ModelKey = "translation.ollama.model";
@@ -40,12 +41,15 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         set => Preferences.Default.Set(ModelKey, value);
     }
 
+    /// <inheritdoc/>
     public string Id => "ollama";
 
+    /// <inheritdoc/>
     public bool Supports(LanguagePair pair) => pair.SourceLanguage != pair.TargetLanguage &&
         LanguageRegistry.Default.Find(pair.SourceLanguage) != null &&
         LanguageRegistry.Default.Find(pair.TargetLanguage) != null;
 
+    /// <summary>Lists the models installed in the local Ollama server.</summary>
     internal static async Task<string[]> ListModelsAsync(CancellationToken token = default)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -66,6 +70,7 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         item.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String &&
         !string.IsNullOrWhiteSpace(value.GetString());
 
+    /// <inheritdoc/>
     public async Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default)
     {
         if (!Supports(pair)) return false;
@@ -84,6 +89,7 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         }
     }
 
+    /// <inheritdoc/>
     public async Task<TranslationResult> TranslateAsync(TranslationRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -101,6 +107,7 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         return new(text, Id, true);
     }
 
+    /// <inheritdoc/>
     public async Task<LocalCardDetails?> GenerateDetailsAsync(LocalCardDetailsRequest request, CancellationToken token)
     {
         if (!await IsAvailableAsync(request.Pair, token)) return null;

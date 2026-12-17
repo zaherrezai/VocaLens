@@ -4,12 +4,13 @@ using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
+/// <summary>Form to edit all fields of a card.</summary>
 internal sealed class CardEditPage : ContentPage
 {
     private readonly List<Func<Action?>> changes = [];
     private readonly VerticalStackLayout fields = new() { Spacing = 12 };
     private readonly List<(DictionaryExample? Original, Editor Text, Editor Translation)> exampleFields = [];
-    private readonly CardDraft card;
+    private readonly Card card;
     private readonly Func<bool> saveCard;
     private readonly Button save;
     private readonly Button cancel;
@@ -18,7 +19,7 @@ internal sealed class CardEditPage : ContentPage
     internal bool Saved { get; private set; }
     internal Task<bool> Completion => completion.Task;
 
-    internal CardEditPage(CardDraft card, Func<bool> saveCard)
+    internal CardEditPage(Card card, Func<bool> saveCard)
     {
         this.card = card;
         this.saveCard = saveCard;
@@ -275,13 +276,14 @@ internal sealed class CardEditPage : ContentPage
         await Navigation.PopModalAsync();
     }
 
+    /// <inheritdoc/>
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
         completion.TrySetResult(Saved);
     }
 
-    private static bool UsesLemma(CardDraft card) => card.CardType == CardType.Word &&
+    private static bool UsesLemma(Card card) => card.CardType == CardType.Word &&
         string.Equals(card.PartOfSpeech, "verb", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(card.Lemma);
 

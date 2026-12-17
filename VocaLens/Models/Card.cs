@@ -2,14 +2,16 @@ using System.ComponentModel;
 using System.Text.Json.Serialization;
 using VocaLens.Models;
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Models;
 
-internal sealed class CardDraft : INotifyPropertyChanged
+/// <summary>A saved vocabulary card: the word or phrase, its meaning, grammar, examples and practice data. Stored as JSON, so property names must not change.</summary>
+internal sealed class Card : INotifyPropertyChanged
 {
     private string? generationStatus;
 
+    /// <summary>Creates a new card for the given words of the scanned text.</summary>
     [JsonConstructor]
-    public CardDraft(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes) // Stores a card draft
+    public Card(CardType cardType, string originalText, IReadOnlyList<int> wordIndexes)
     {
         Id = Guid.NewGuid();
         CardType = cardType;
@@ -68,7 +70,9 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public bool IsFavorite { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HasManualEdits { get; set; }
-    public List<string> ScanFolders { get; set; } = [];
+    /// <summary>Folder names from the old flat library. Only read during migration; folders now own their cards.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? ScanFolders { get; set; }
     public string SourceLanguage { get; set; } = "de";
     public string TranslationLanguage { get; set; } = "fa";
     public int ReviewCount { get; set; }
@@ -77,7 +81,9 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public int? Difficulty { get; set; }
     public int? DifficultyRating { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
-    public List<string> Categories { get; set; } = new();
+    /// <summary>Folder names from the old flat library. Only read during migration; folders now own their cards.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Categories { get; set; }
     public List<string> Tags { get; set; } = new();
     public IReadOnlyList<int> WordIndexes { get; }
     [JsonIgnore]
@@ -147,11 +153,10 @@ internal sealed class CardDraft : INotifyPropertyChanged
     internal int? ReviewDifficulty => DifficultyRating is >= 1 and <= 5
         ? DifficultyRating : Difficulty switch { 1 => 1, 2 => 3, 3 => 5, _ => null };
     [JsonIgnore]
-    public string CategoriesDisplay => Show(Categories);
-    [JsonIgnore]
     public string TagsDisplay => Show(Tags);
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>Clears all generated fields so the card can be filled again for a new title. Returns an action that restores the old values.</summary>
     internal Action PrepareForTitleRetry(string title, CardType type)
     {
         var restore = new List<Action>();
@@ -199,17 +204,20 @@ internal sealed class CardDraft : INotifyPropertyChanged
         return () => { foreach (var action in restore.AsEnumerable().Reverse()) action(); };
     }
 
-    public static CardDraft FromWord(WordToken word) // Creates a word draft
+    /// <summary>Creates a word draft.</summary>
+    public static Card FromWord(WordToken word)
     {
-        return new CardDraft(CardType.Word, word.Text, new[] { word.Index });
+        return new Card(CardType.Word, word.Text, new[] { word.Index });
     }
 
-    public static CardDraft FromPhrase(SelectedPhrase phrase) // Creates a phrase draft
+    /// <summary>Creates a phrase draft.</summary>
+    public static Card FromPhrase(SelectedPhrase phrase)
     {
-        return new CardDraft(CardType.Phrase, phrase.Text, phrase.Words.Select(word => word.Index).ToArray());
+        return new Card(CardType.Phrase, phrase.Text, phrase.Words.Select(word => word.Index).ToArray());
     }
 
-    public void Apply(GeminiCard value) // Applies Gemini fields
+    /// <summary>Applies Gemini fields.</summary>
+    public void Apply(GeminiCard value)
     {
         CorrectedText ??= value.CorrectedText;
         Lemma ??= value.Lemma;
@@ -239,18 +247,21 @@ internal sealed class CardDraft : INotifyPropertyChanged
         }
     }
 
-    private static string Show(string? value) // Formats an empty value
+    /// <summary>Formats an empty value.</summary>
+    private static string Show(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? "Not generated" : value;
     }
 
-    private static string Show(IEnumerable<string> values) // Formats an empty list
+    /// <summary>Formats an empty list.</summary>
+    private static string Show(IEnumerable<string> values)
     {
         string text = string.Join(", ", values);
         return string.IsNullOrWhiteSpace(text) ? "Not generated" : text;
     }
 }
 
+/// <summary>Whether a card is for a single word or for a phrase.</summary>
 internal enum CardType
 {
     Word,

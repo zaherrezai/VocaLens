@@ -8,8 +8,8 @@
     Title="VocaLens">
 
     <ShellContent
+        x:Name="HomeContent"
         Title="Home"
-        ContentTemplate="{DataTemplate views:ScannerView}"
         Route="MainPage" />
 
 </Shell>

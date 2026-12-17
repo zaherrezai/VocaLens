@@ -4,22 +4,26 @@ using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Translation;
 using VocaLens.Models;
 using VocaLens.ViewModels;
+/// <summary>Scanner page: shows the photo with selectable words and the selection basket.</summary>
 public partial class ScannerView : ContentPage
 {
-    private readonly ScannerViewModel model = new();
+    private readonly ScannerViewModel model;
+    private readonly IPageFactory pages;
     private double zoom = 1, pinchZoom;
     private bool wide;
     private bool isOnScreen;
     private bool choosingTarget;
-	public ScannerView()
+	internal ScannerView(ScannerViewModel model, IPageFactory pages)
 	{
+		this.model = model;
+		this.pages = pages;
 		InitializeComponent();
 #if WINDOWS
         Canvas.HandlerChanged += AttachMouseSelection;
 #endif
         View body = Content;
         Content = null;
-        Content = PageHeader.WithNavigation(this, body, model);
+        Content = PageHeader.WithNavigation(this, body, pages);
 		BindingContext = model;
         if (OperatingSystem.IsWindows())
         {
@@ -76,7 +80,8 @@ public partial class ScannerView : ContentPage
         };
 	}
 
-    private void ResizeWorkspace(object? sender, EventArgs e) // Adapts the basket
+    /// <summary>Adapts the basket.</summary>
+    private void ResizeWorkspace(object? sender, EventArgs e)
     {
         if (Panel == null) return;
         bool desktop = OperatingSystem.IsWindows();
@@ -93,9 +98,10 @@ public partial class ScannerView : ContentPage
         ClosePanel.IsVisible = !wide;
     }
 
-    private async void ShowStatus(object? sender, EventArgs e) // Shows the full status
+    /// <summary>Shows the full status.</summary>
+    private async void ShowStatus(object? sender, EventArgs e)
     {
-        await DisplayAlertAsync("Request status", model.ProviderStatus, "OK");
+        await DisplayAlertAsync("Request status", model.StatusMessage, "OK");
     }
 
     private void UpdateSelectionMode()
@@ -117,19 +123,20 @@ public partial class ScannerView : ContentPage
         if (string.IsNullOrWhiteSpace(text)) return;
         var card = await model.CreateTextCardAsync(text);
         if (card == null)
-            await DisplayAlertAsync(UiLanguage.Get("Create cards"), model.ProviderStatus, "OK");
+            await DisplayAlertAsync(UiLanguage.Get("Create cards"), model.StatusMessage, "OK");
         else if (isOnScreen)
-            await Navigation.PushAsync(new CardsView(model, new[] { card }));
+            await Navigation.PushAsync(pages.CreateCardPage([card]));
     }
 
     private async void CreateAndShowCards(object? sender, EventArgs e)
     {
-        string? folder = model.CurrentScanFolder;
+        Guid? folder = model.CurrentScanFolderId;
         var cards = await model.CreateSelectionCardsAsync();
         if (cards.Length > 0 && isOnScreen)
-            await Navigation.PushAsync(new CardsView(model, cards, folder: folder));
+            await Navigation.PushAsync(pages.CreateCardPage(cards, folder));
     }
 
+    /// <inheritdoc/>
     protected override void OnAppearing()
     {
         base.OnAppearing();
@@ -137,6 +144,7 @@ public partial class ScannerView : ContentPage
         UpdateTargetButton();
     }
 
+    /// <inheritdoc/>
     protected override void OnDisappearing()
     {
         isOnScreen = false;
@@ -151,7 +159,7 @@ public partial class ScannerView : ContentPage
 
     private async void ChangeTargetLanguage(object? sender, EventArgs e)
     {
-        if (choosingTarget || model.IsEnriching) return;
+        if (choosingTarget || model.IsBusy) return;
         var current = TranslationLanguages.Current;
         var choices = LanguageRegistry.Default.All
             .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
@@ -166,7 +174,7 @@ public partial class ScannerView : ContentPage
                 UiLanguage.Get("Cancel"), null, labels);
             if (selected == settings)
             {
-                await Navigation.PushAsync(new SettingsView(model));
+                await Navigation.PushAsync(pages.CreateSettingsPage());
                 return;
             }
             int choice = Array.IndexOf(labels, selected);
@@ -174,7 +182,7 @@ public partial class ScannerView : ContentPage
             var target = choices[choice];
             TranslationLanguages.SetTarget(target.Code);
             UpdateTargetButton();
-            model.ProviderStatus = $"{target.Name} · {await TargetPackageStatusAsync(TranslationLanguages.Current)}";
+            model.StatusMessage = $"{target.Name} · {await TargetPackageStatusAsync(TranslationLanguages.Current)}";
         }
         finally { choosingTarget = false; }
     }
@@ -220,12 +228,14 @@ public partial class ScannerView : ContentPage
 #endif
     }
 
-    private void ToggleMode(object? sender, EventArgs e) // Switches selection mode
+    /// <summary>Switches selection mode.</summary>
+    private void ToggleMode(object? sender, EventArgs e)
     {
         (model.IsPhraseMode ? model.SelectWordModeCommand : model.SelectPhraseModeCommand).Execute(null);
     }
 
-    private async void Capture(object? sender, EventArgs e) // Opens the camera
+    /// <summary>Opens the camera.</summary>
+    private async void Capture(object? sender, EventArgs e)
     {
         var stage = "Opening camera";
         try
@@ -266,7 +276,8 @@ public partial class ScannerView : ContentPage
         }
     }
 
-    private void TogglePanel(object? sender, EventArgs e) // Opens the basket
+    /// <summary>Opens the basket.</summary>
+    private void TogglePanel(object? sender, EventArgs e)
     {
         if (!OperatingSystem.IsWindows()) Panel.IsVisible = !Panel.IsVisible;
         ResizeWorkspace(sender, e);
@@ -276,19 +287,22 @@ public partial class ScannerView : ContentPage
     private void ZoomIn(object? sender, EventArgs e) => SetZoom(zoom * 1.25); // Enlarges the scan
     private void ZoomOut(object? sender, EventArgs e) => SetZoom(zoom / 1.25); // Shrinks the scan
 
-    private void Pinched(object? sender, PinchGestureUpdatedEventArgs e) // Handles touch zoom
+    /// <summary>Handles touch zoom.</summary>
+    private void Pinched(object? sender, PinchGestureUpdatedEventArgs e)
     {
         if (e.Status == GestureStatus.Started) pinchZoom = zoom;
         if (e.Status == GestureStatus.Running) SetZoom(pinchZoom *= e.Scale);
     }
 
-    private void SetZoom(double value) // Limits zoom
+    /// <summary>Limits zoom.</summary>
+    private void SetZoom(double value)
     {
         zoom = Math.Clamp(value, 1, 5);
         ResizePhoto();
     }
 
-    private void ResizePhoto() // Aligns words with image pixels
+    /// <summary>Aligns words with image pixels.</summary>
+    private void ResizePhoto()
     {
         if (!model.HasScan || Viewport.Width <= 0 || Viewport.Height <= 0) return;
         double scale = zoom * Math.Min(Viewport.Width / model.ScanWidth, Viewport.Height / model.ScanHeight);

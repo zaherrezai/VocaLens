@@ -163,11 +163,11 @@
      <VerticalStackLayout Spacing="8">
     <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
     <Label x:Name="AiAvailability"/>
-    <views:ModelOptions x:Name="OnlineProviders" SelectedIndexChanged="ProviderChanged" IsEnabled="{Binding CanEnrich}"/>
+    <views:ModelOptions x:Name="OnlineProviders" SelectedIndexChanged="ProviderChanged" IsEnabled="{Binding IsIdle}"/>
     <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
-    <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding CanEnrich}"/>
+    <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding IsIdle}"/>
     <Label Text="{DynamicResource UiApikey}" FontAttributes="Bold"/>
-    <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding CanEnrich}"/>
+    <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding IsIdle}"/>
     <FlexLayout Wrap="Wrap">
      <Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey" Margin="0,0,8,6"/>
      <Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey" Style="{StaticResource SettingsSupportButton}" Margin="0,0,0,6"/>
@@ -185,8 +185,8 @@
     <Label x:Name="UpdateStatus" IsVisible="False"/>
     <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiDiagnosticLog}" Clicked="ShowDiagnosticLog"/>
     <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiEmailFeedback}" Clicked="EmailFeedback"/>
-    <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding GeminiResultJson}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="{DynamicResource UiResponsejson}" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
-                      <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding GeminiResultJson}"
+    <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding LastAiResponse}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="{DynamicResource UiResponsejson}" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
+                      <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding LastAiResponse, Mode=OneWay}"
                               IsReadOnly="True"
                               AutoSize="TextChanges"
                               MaximumHeightRequest="240" />

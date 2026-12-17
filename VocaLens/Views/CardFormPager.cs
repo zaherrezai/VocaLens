@@ -2,6 +2,7 @@ using VocaLens.Services;
 
 namespace VocaLens.Views;
 
+/// <summary>Pages through verb or noun forms in small groups.</summary>
 internal sealed class CardFormPager : VerticalStackLayout
 {
     private const int PageSize = 8;
@@ -34,6 +35,7 @@ internal sealed class CardFormPager : VerticalStackLayout
         next.Clicked += (_, _) => { page++; Render(); };
     }
 
+    /// <summary>Shows the given forms, grouped and paged.</summary>
     internal void SetForms(IEnumerable<(int Index, string Group)> forms)
     {
         string? selected = groups.ElementAtOrDefault(section.SelectedIndex).Title;

@@ -6,8 +6,10 @@ using System.Text.Json.Serialization;
 
 namespace VocaLens.Services;
 
+/// <summary>A newer app version found on GitHub releases.</summary>
 internal sealed record AppUpdate(Version Version, Uri Download, long Size, string Sha256);
 
+/// <summary>Checks GitHub releases for a newer version, downloads and verifies it, and opens the installer.</summary>
 internal static class AppUpdates
 {
     private const string Repository = "zaherrezai/VocaLens";
@@ -24,6 +26,7 @@ internal static class AppUpdates
     internal static bool Supported => OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64);
 
+    /// <summary>Looks for a newer release on GitHub. Returns null when the app is up to date or offline.</summary>
     internal static async Task<AppUpdate?> CheckAsync()
     {
         if (!Supported) return null;
@@ -61,6 +64,7 @@ internal static class AppUpdates
         return WithMissingPartsAsZero(left).CompareTo(WithMissingPartsAsZero(right));
     }
 
+    /// <summary>Downloads the update and checks its SHA-256. Returns the file path.</summary>
     internal static async Task<string> DownloadAsync(AppUpdate update, IProgress<double> progress)
     {
         Directory.CreateDirectory(Cache);
@@ -114,6 +118,7 @@ internal static class AppUpdates
     private static bool Matches(byte[] hash, AppUpdate update) =>
         Convert.ToHexString(hash).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Opens the downloaded installer or unpacks the Windows build. Returns false on failure.</summary>
     internal static async Task<bool> OpenInstallAsync(AppUpdate update, string path)
     {
 #if ANDROID
@@ -145,6 +150,7 @@ internal static class AppUpdates
     private static string InstallRoot => Path.Combine(FileSystem.AppDataDirectory, "installed-updates");
     private static string ActiveVersionPath => Path.Combine(InstallRoot, "current-version");
 
+    /// <summary>On Windows, starts a newer installed version if one exists. Returns true when it did.</summary>
     internal static async Task<bool> OpenNewerInstalledVersionAsync()
     {
         try
@@ -212,15 +218,18 @@ internal static class AppUpdates
 #endif
 }
 
+/// <summary>A GitHub release as returned by the GitHub API.</summary>
 internal sealed record UpdateRelease(
     [property: JsonPropertyName("tag_name")] string? Tag,
     [property: JsonPropertyName("assets")] UpdateAsset[]? Assets);
 
+/// <summary>A file attached to a GitHub release.</summary>
 internal sealed record UpdateAsset(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("browser_download_url")] string Url,
     [property: JsonPropertyName("size")] long Size,
     [property: JsonPropertyName("digest")] string? Digest);
 
+/// <summary>Source-generated JSON reader for GitHub release data.</summary>
 [JsonSerializable(typeof(UpdateRelease))]
 internal partial class UpdateJsonContext : JsonSerializerContext;

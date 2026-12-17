@@ -4,6 +4,7 @@ using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
+/// <summary>Top of a card: word, article, part of speech and pronunciation button.</summary>
 public sealed class LexicalCardHeader : ContentView
 {
     private readonly Label kind = new() { FontSize = 12, FontAttributes = FontAttributes.Bold };
@@ -38,7 +39,8 @@ public sealed class LexicalCardHeader : ContentView
 
     internal event EventHandler? SpeechRequested;
 
-    internal void Show(CardDraft card, string partOfSpeech)
+    /// <summary>Shows the word, article and part of speech of a card.</summary>
+    internal void Show(Card card, string partOfSpeech)
     {
         title.Text = card.CardTitle;
         sound.CommandParameter = card.CardTitle;

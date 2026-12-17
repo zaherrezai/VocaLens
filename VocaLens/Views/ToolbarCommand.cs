@@ -2,6 +2,7 @@ using Microsoft.Maui.Controls.Internals;
 
 namespace VocaLens.Views;
 
+/// <summary>Compact toolbar button with an icon, and a caption on Windows.</summary>
 public sealed class ToolbarCommand : Button
 {
     public ToolbarCommand()
@@ -40,6 +41,7 @@ public sealed class ToolbarCommand : Button
         }
     }
 
+    /// <summary>Sets the tooltip, screen-reader text and (on Windows) the caption.</summary>
     internal void UpdateCaption(string text)
     {
         SemanticProperties.SetDescription(this, text);
@@ -47,5 +49,6 @@ public sealed class ToolbarCommand : Button
         if (OperatingSystem.IsWindows()) Text = text;
     }
 
+    /// <summary>Changes the icon to the theme icon with this name.</summary>
     internal void UpdateIcon(string name) => SetDynamicResource(ImageSourceProperty, $"V9Icon_{name}");
 }

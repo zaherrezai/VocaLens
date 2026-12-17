@@ -12,6 +12,7 @@ using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
+/// <summary>Scanner page, part 2: selecting many words by dragging with the mouse (Windows) or a finger (Android).</summary>
 public partial class ScannerView
 {
     private bool scanDragStarted;
@@ -97,7 +98,7 @@ public partial class ScannerView
 
     private void StartMouseSelection(object sender, PointerRoutedEventArgs e)
     {
-        if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || !model.HasScan || model.IsEnriching) return;
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || !model.HasScan || model.IsBusy) return;
         var point = e.GetCurrentPoint((UIElement)sender);
         if (!point.Properties.IsLeftButtonPressed) return;
         BeginScanDrag(new Point(point.Position.X, point.Position.Y));
@@ -132,7 +133,7 @@ public partial class ScannerView
     {
         scanDragStarted = false;
         scanDragging = false;
-        if (!model.HasScan || model.IsEnriching) return;
+        if (!model.HasScan || model.IsBusy) return;
         double scale = Canvas.WidthRequest / model.ScanWidth;
         if (scale <= 0) return;
 

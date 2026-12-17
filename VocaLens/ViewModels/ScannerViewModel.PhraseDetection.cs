@@ -5,6 +5,7 @@ using VocaLens.Services.Dictionaries;
 
 namespace VocaLens.ViewModels;
 
+/// <summary>Phrase detection part of the scanner view model.</summary>
 internal partial class ScannerViewModel
 {
     private const int AutomaticDetectionWordLimit = 160;
@@ -14,7 +15,7 @@ internal partial class ScannerViewModel
     {
         if (Words.Count < 2) return;
 
-        ProviderStatus = UiLanguage.Get("Searching for phrases");
+        StatusMessage = UiLanguage.Get("Searching for phrases");
         WordToken[] detectionWords = Words.Take(AutomaticDetectionWordLimit).ToArray();
         var phrases = new List<(WordToken[] Words, string Text)>();
         for (int length = Math.Min(8, detectionWords.Length); length >= 2; length--)
@@ -30,7 +31,7 @@ internal partial class ScannerViewModel
 
         try
         {
-            var wordMatches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
+            var wordMatches = await dictionary.LookupHeadwordsAsync(
                 detectionWords.Select(word => word.Text), sourceLanguage, "und", cancellationToken,
                 installBundled: false);
             var lemmasByWord = wordMatches
@@ -41,7 +42,7 @@ internal partial class ScannerViewModel
                     StringComparer.Ordinal);
             string[] phraseCandidates = phrases.SelectMany(phrase => PhraseVariants(phrase, lemmasByWord))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Take(AutomaticDetectionCandidateLimit).ToArray();
-            var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
+            var matches = await dictionary.LookupHeadwordsAsync(
                 phraseCandidates, sourceLanguage, "und", cancellationToken, installBundled: false);
             var phraseKeys = matches.Where(IsMultiwordExpression)
                 .Select(match => JsonlDictionaryImporter.Normalize(match.QueryText))
@@ -66,17 +67,17 @@ internal partial class ScannerViewModel
             int separableVerbCount = await DetectSeparatedVerbsAsync(sourceLanguage, occupied, detectionWords,
                 cancellationToken);
             int found = SelectionBasket.Count(item => item.CardType == CardType.Phrase) + separableVerbCount;
-            if (found > 0) ProviderStatus = $"{found} {UiLanguage.Get("Expressions detected automatically")}";
-            else ProviderStatus = UiLanguage.Get("No known expressions found");
+            if (found > 0) StatusMessage = $"{found} {UiLanguage.Get("Expressions detected automatically")}";
+            else StatusMessage = UiLanguage.Get("No known expressions found");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            ProviderStatus = UiLanguage.Get("Automatic phrase detection unavailable");
+            StatusMessage = UiLanguage.Get("Automatic phrase detection unavailable");
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
-            ProviderStatus = UiLanguage.Get("Automatic phrase detection unavailable");
+            StatusMessage = UiLanguage.Get("Automatic phrase detection unavailable");
         }
 
         RefreshSelectionState();
@@ -99,7 +100,7 @@ internal partial class ScannerViewModel
         }
         if (candidates.Count == 0) return 0;
 
-        var matches = await SqliteDictionaryService.Default.LookupHeadwordsAsync(
+        var matches = await dictionary.LookupHeadwordsAsync(
             candidates.Select(candidate => candidate.Query), sourceLanguage, "und", cancellationToken,
             installBundled: false);
         var verbsByQuery = matches.Where(match =>

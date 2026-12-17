@@ -4,24 +4,32 @@ using Xamarin.Google.MLKit.NL.Translate;
 
 namespace VocaLens.Services.Translation;
 
+/// <summary>Offline translation with Google ML Kit models on Android.</summary>
 internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
 {
     internal static readonly AndroidOfflineTranslator Instance = new();
     private static RemoteModelManager Models => RemoteModelManager.Instance!;
+    /// <inheritdoc/>
     public string Id => "mlkit-translate";
+    /// <inheritdoc/>
     public string Name => "Google ML Kit";
+    /// <inheritdoc/>
     public string Profile => "Compact multilingual";
+    /// <inheritdoc/>
     public string ModelName(string model) => LanguageRegistry.Default.Find(model)?.Name ?? model;
 
+    /// <inheritdoc/>
     public bool Supports(LanguagePair pair) =>
         pair.SourceLanguage != pair.TargetLanguage &&
         TranslateLanguage.FromLanguageTag(pair.SourceLanguage) != null &&
         TranslateLanguage.FromLanguageTag(pair.TargetLanguage) != null;
 
+    /// <inheritdoc/>
     public string[] RequiredModels(LanguagePair pair) => Supports(pair)
         ? new[] { pair.SourceLanguage, pair.TargetLanguage }.Where(code => code != "en").ToArray()
         : [];
 
+    /// <inheritdoc/>
     public async Task<bool> IsInstalledAsync(string model)
     {
         using var remote = new TranslateRemoteModel.Builder(model).Build();
@@ -29,6 +37,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
         return ready.BooleanValue();
     }
 
+    /// <inheritdoc/>
     public async Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default)
     {
         if (!Supports(pair)) return false;
@@ -40,6 +49,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
         return true;
     }
 
+    /// <inheritdoc/>
     public async Task DownloadAsync(string model)
     {
         if (await IsInstalledAsync(model)) return;
@@ -48,12 +58,14 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
         await Models.Download(remote, conditions).AsAsync().WaitAsync(TimeSpan.FromMinutes(3));
     }
 
+    /// <inheritdoc/>
     public async Task RemoveAsync(string model)
     {
         using var remote = new TranslateRemoteModel.Builder(model).Build();
         await Models.DeleteDownloadedModel(remote).AsAsync();
     }
 
+    /// <inheritdoc/>
     public async Task<TranslationResult> TranslateAsync(TranslationRequest request, CancellationToken cancellationToken = default)
     {
         if (!await IsAvailableAsync(request.Pair, cancellationToken))

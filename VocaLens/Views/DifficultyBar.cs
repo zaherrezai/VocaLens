@@ -2,6 +2,7 @@ using VocaLens.Services;
 
 namespace VocaLens.Views;
 
+/// <summary>Five small bars to show and set the difficulty of a card.</summary>
 public sealed class DifficultyBar : HorizontalStackLayout
 {
     public static readonly BindableProperty RatingProperty = BindableProperty.Create(
