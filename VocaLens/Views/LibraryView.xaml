@@ -26,8 +26,8 @@
   <VerticalStackLayout Spacing="4">
   <Border Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7"
           BackgroundColor="{DynamicResource ThemeCommandSurface}" Padding="6,3">
-   <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-    <HorizontalStackLayout Spacing="2">
+   <!-- Buttons wrap to a second line on narrow windows instead of being cut off by the border. -->
+   <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center" AlignContent="Start" JustifyContent="Start">
      <views:ToolbarCommand x:Name="NewFolder" ImageSource="{DynamicResource V9Icon_add}" CaptionResource="UiNewFolder" Clicked="CreateFolder"/>
      <views:ToolbarCommand x:Name="NewCard" ImageSource="{DynamicResource V9Icon_addword}" CaptionResource="UiAddWords" Clicked="AddWords"/>
      <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_practice}" CaptionResource="UiPractice" Clicked="Practice"/>
@@ -40,8 +40,7 @@
      <views:ToolbarCommand x:Name="SortCards" ImageSource="{DynamicResource V9Icon_sort}" CaptionResource="UiOrder" Clicked="ChooseSort"/>
      <views:ToolbarCommand x:Name="ExportFolder" ImageSource="{DynamicResource V9Icon_export}" CaptionResource="UiExportFolder" Clicked="Export"/>
      <views:ToolbarCommand x:Name="ImportFolder" ImageSource="{DynamicResource V9Icon_import}" CaptionResource="UiImportFolder" Clicked="Import"/>
-    </HorizontalStackLayout>
-   </ScrollView>
+   </FlexLayout>
   </Border>
   <Label Text="{Binding Location}" FontSize="13" Margin="6,7,6,0" LineBreakMode="HeadTruncation">
    <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding Location}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></Label.Triggers>
