@@ -17,5 +17,8 @@ namespace VocaLens.ViewModels
                 new PropertyChangedEventArgs(propertyName)
             );
         }
+
+        /// <summary>Tells bindings that every property may have changed, for example after the app language changed.</summary>
+        protected void OnAllPropertiesChanged() => OnPropertyChanged(string.Empty);
     }
 }

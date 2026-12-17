@@ -80,7 +80,10 @@ public partial class ScannerView : ContentPage
         };
 	}
 
-    /// <summary>Adapts the basket.</summary>
+    // The basket takes about a third of the width (between 280 and 420), the scan gets the rest.
+    private const double BasketShare = 0.32, MinBasketWidth = 280, MaxBasketWidth = 420;
+
+    /// <summary>Puts the basket beside the scan on wide windows, or below it on phones.</summary>
     private void ResizeWorkspace(object? sender, EventArgs e)
     {
         if (Panel == null) return;
@@ -90,8 +93,10 @@ public partial class ScannerView : ContentPage
         wide = next;
         FrameGrid.Padding = OperatingSystem.IsWindows() ? new Thickness(22, 12, 22, 0) : new Thickness(10, 8, 10, 0);
         Workspace.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        double available = Workspace.Width > 0 ? Workspace.Width : Width;
+        double basketWidth = Math.Clamp(available * BasketShare, MinBasketWidth, MaxBasketWidth);
         Workspace.ColumnDefinitions[1].Width = wide && Panel.IsVisible
-            ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            ? new GridLength(basketWidth) : new GridLength(0);
         Grid.SetColumn(Panel, wide ? 1 : 0);
         Panel.VerticalOptions = wide ? LayoutOptions.Fill : LayoutOptions.End;
         Panel.MaximumHeightRequest = wide ? double.PositiveInfinity : Math.Max(120, Height * .58);
@@ -151,25 +156,20 @@ public partial class ScannerView : ContentPage
         base.OnDisappearing();
     }
 
-    private void UpdateTargetButton()
-    {
-        string language = TranslationLanguages.Current.TargetLanguage.ToUpperInvariant();
-        TargetLanguageButton.Text = OperatingSystem.IsWindows() ? $"{UiLanguage.Get("Target language")} · {language}" : language;
-    }
+    private void UpdateTargetButton() => TargetLanguageButton.Text = model.TargetButtonText;
 
+    // Menu of target languages, with what is installed for the current pair in the title.
     private async void ChangeTargetLanguage(object? sender, EventArgs e)
     {
         if (choosingTarget || model.IsBusy) return;
-        var current = TranslationLanguages.Current;
-        var choices = LanguageRegistry.Default.All
-            .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
+        var choices = model.TargetLanguages;
         string settings = UiLanguage.Get("Manage downloads");
-        var labels = choices.Select(language => language.Code == current.TargetLanguage ? $"✓ {language.Name}" : language.Name)
+        var labels = choices.Select(language => language.Code == model.TargetLanguageCode ? $"✓ {language.Name}" : language.Name)
             .Append(settings).ToArray();
         choosingTarget = true;
         try
         {
-            string status = await TargetPackageStatusAsync(current);
+            string status = await model.DescribeTargetLanguageAsync();
             var selected = await DisplayActionSheetAsync($"{UiLanguage.Get("Target language")}\n{status}",
                 UiLanguage.Get("Cancel"), null, labels);
             if (selected == settings)
@@ -179,53 +179,10 @@ public partial class ScannerView : ContentPage
             }
             int choice = Array.IndexOf(labels, selected);
             if (choice < 0 || choice >= choices.Length) return;
-            var target = choices[choice];
-            TranslationLanguages.SetTarget(target.Code);
+            await model.SetTargetLanguageAsync(choices[choice]);
             UpdateTargetButton();
-            model.StatusMessage = $"{target.Name} · {await TargetPackageStatusAsync(TranslationLanguages.Current)}";
         }
         finally { choosingTarget = false; }
-    }
-
-    private static async Task<string> TargetPackageStatusAsync(LanguagePair pair)
-    {
-        var packages = LanguageRegistry.Default.Find(pair.SourceLanguage)?.Packages ?? [];
-        var dictionary = packages.FirstOrDefault(package => package.Type == ResourcePackageType.Dictionary &&
-            package.TargetLanguage == pair.TargetLanguage);
-        bool hasSource = packages.Any(package => package.Type == ResourcePackageType.Dictionary &&
-            package.TargetLanguage == "und" && package.Bundled);
-        string dictionaryStatus = dictionary is { Bundled: true } ? UiLanguage.Get("Included in app")
-            : dictionary != null ? UiLanguage.Get(DictionaryPackageInstaller.IsInstalled(dictionary) ? "Installed" : "Not downloaded")
-            : hasSource ? "Kaikki · " + UiLanguage.Get("Included in app")
-            : UiLanguage.Get("No bilingual dictionary for this language pair");
-#if WINDOWS
-        if (pair.SourceLanguage == pair.TargetLanguage) return dictionaryStatus;
-        if (OfflineTranslation.ForCards(pair) is not { } translator)
-            return $"{dictionaryStatus}\n{UiLanguage.Get("Select a model to translate cards with Ollama.")}";
-        try
-        {
-            bool available = await translator.IsAvailableAsync(pair);
-            return $"{dictionaryStatus}\nOllama · {UiLanguage.Get(available ? "Ready offline" : "The selected Ollama model is unavailable.")}";
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex);
-            return $"{dictionaryStatus}\n{UiLanguage.Get("Could not check offline models.")}";
-        }
-#else
-        var model = OfflineTranslation.Preferred(pair) ?? OfflineTranslation.Providers.FirstOrDefault(provider => provider.Supports(pair));
-        if (model == null) return $"{dictionaryStatus}\n{UiLanguage.Get("No offline model for this language pair")}";
-        try
-        {
-            bool installed = await model.IsAvailableAsync(pair);
-            return $"{dictionaryStatus}\n{model.Name} · {UiLanguage.Get(installed ? "Ready offline" : "Not downloaded")}";
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex);
-            return $"{dictionaryStatus}\n{UiLanguage.Get("Could not check offline models.")}";
-        }
-#endif
     }
 
     /// <summary>Switches selection mode.</summary>

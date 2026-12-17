@@ -8,6 +8,13 @@
    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/>
    <Setter Property="Padding" Value="16,14"/>
   </Style>
+  <!-- One downloaded package with a Remove button. -->
+  <DataTemplate x:Key="PackageRowTemplate">
+   <Grid ColumnDefinitions="*,Auto">
+    <Label Text="{Binding Text}" VerticalOptions="Center"/>
+    <Button Grid.Column="1" Text="{Binding RemoveText}" Command="{Binding RemoveCommand}"/>
+   </Grid>
+  </DataTemplate>
   <Style TargetType="Button" x:Key="SettingsSupportButton">
    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
    <Setter Property="TextColor" Value="{DynamicResource ThemeText}"/>
@@ -23,7 +30,7 @@
      <Image Source="{DynamicResource V9Icon_edit}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
      <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
       <Label Text="{DynamicResource UiSettingsAppearance}" FontSize="16" FontAttributes="Bold"/>
-      <Label x:Name="AppearanceSummary" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
+      <Label Text="{Binding Appearance.Summary}" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
      </VerticalStackLayout>
      <Image x:Name="AppearanceChevron" Grid.Column="2" Source="{DynamicResource V9Icon_chevron}" WidthRequest="14" HeightRequest="14"/>
      <Button Grid.ColumnSpan="3" Margin="-12,-9" BackgroundColor="Transparent" Clicked="OpenCategory"
@@ -34,7 +41,7 @@
      <Image Source="{DynamicResource V9Icon_language}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
      <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
       <Label Text="{DynamicResource UiSettingsLanguages}" FontSize="16" FontAttributes="Bold"/>
-      <Label x:Name="LanguagesSummary" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
+      <Label Text="{Binding Languages.Summary}" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
      </VerticalStackLayout>
      <Image x:Name="LanguagesChevron" Grid.Column="2" Source="{DynamicResource V9Icon_chevron}" WidthRequest="14" HeightRequest="14"/>
      <Button Grid.ColumnSpan="3" Margin="-12,-9" BackgroundColor="Transparent" Clicked="OpenCategory"
@@ -45,7 +52,7 @@
      <Image Source="{DynamicResource V9Icon_text}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
      <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
       <Label Text="{DynamicResource UiCardTranslation}" FontSize="16" FontAttributes="Bold"/>
-      <Label x:Name="TranslationSummary" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
+      <Label Text="{Binding TranslationSummary}" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
      </VerticalStackLayout>
      <Image x:Name="TranslationChevron" Grid.Column="2" Source="{DynamicResource V9Icon_chevron}" WidthRequest="14" HeightRequest="14"/>
      <Button Grid.ColumnSpan="3" Margin="-12,-9" BackgroundColor="Transparent" Clicked="OpenCategory"
@@ -70,20 +77,20 @@
    <Label x:Name="MobileSectionTitle" Grid.Column="1" FontSize="24" FontFamily="{DynamicResource ThemeDisplayFont}"
           VerticalOptions="Center" LineBreakMode="TailTruncation"/>
   </Grid>
-  <ScrollView x:Name="SettingsScroll" Grid.Row="1" IsVisible="False">
+  <ScrollView x:Name="SettingsScroll" Grid.Row="1" IsVisible="{Binding IsAnySectionOpen}">
    <Grid Padding="{OnPlatform WinUI='20,14,24,24', Default='16,10,16,22'}"
          MaximumWidthRequest="{OnPlatform WinUI=1280, Default=620}" HorizontalOptions="Fill">
   <Border x:Name="AppearancePane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
           IsVisible="{Binding Source={x:Reference AppearanceDetails}, Path=IsVisible}">
-   <VerticalStackLayout x:Name="AppearanceDetails" Spacing="16" IsVisible="False">
+   <VerticalStackLayout x:Name="AppearanceDetails" Spacing="16" IsVisible="{Binding IsAppearanceOpen}">
     <Grid HorizontalOptions="Fill" ColumnDefinitions="*" RowDefinitions="Auto,Auto" ColumnSpacing="24" RowSpacing="16">
      <VerticalStackLayout Spacing="10">
       <Label Text="{DynamicResource UiTheme}" FontAttributes="Bold"/>
-      <Picker x:Name="Themes" SelectedIndexChanged="ChangePalette" SemanticProperties.Description="{DynamicResource UiTheme}"/>
+      <Picker ItemsSource="{Binding Appearance.ThemeNames}" SelectedIndex="{Binding Appearance.ThemeIndex, Mode=TwoWay}" SemanticProperties.Description="{DynamicResource UiTheme}"/>
       <Label Text="{DynamicResource UiInterfaceFont}" FontAttributes="Bold"/>
-      <Picker x:Name="InterfaceFont" SelectedIndexChanged="ChangeInterfaceFont" SemanticProperties.Description="{DynamicResource UiInterfaceFont}"/>
+      <Picker ItemsSource="{Binding Appearance.FontNames}" SelectedIndex="{Binding Appearance.FontIndex, Mode=TwoWay}" SemanticProperties.Description="{DynamicResource UiInterfaceFont}"/>
       <Label Text="{DynamicResource UiCardColor}" FontAttributes="Bold"/>
-      <Picker x:Name="CardColor" SelectedIndexChanged="ChangeCardColor" SemanticProperties.Description="{DynamicResource UiCardColor}"/>
+      <Picker ItemsSource="{Binding Appearance.CardColorNames}" SelectedIndex="{Binding Appearance.CardColorIndex, Mode=TwoWay}" SemanticProperties.Description="{DynamicResource UiCardColor}"/>
      </VerticalStackLayout>
      <VerticalStackLayout Grid.Row="1" Spacing="7">
       <Label Text="{DynamicResource UiThemePreview}" TextColor="{DynamicResource ThemeMuted}" FontSize="13"/>
@@ -95,96 +102,106 @@
   </Border>
   <Border x:Name="LanguagesPane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
           IsVisible="{Binding Source={x:Reference LanguagesDetails}, Path=IsVisible}">
-   <VerticalStackLayout x:Name="LanguagesDetails" Spacing="10" IsVisible="False">
-    <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker x:Name="InterfaceLanguage" SelectedIndexChanged="ChangeInterface"/>
+   <VerticalStackLayout x:Name="LanguagesDetails" Spacing="10" IsVisible="{Binding IsLanguagesOpen}">
+    <Label Text="{DynamicResource UiApplanguage}" FontAttributes="Bold"/><Picker ItemsSource="{Binding Languages.InterfaceLanguageNames}" SelectedIndex="{Binding Languages.InterfaceLanguageIndex, Mode=TwoWay}"/>
     <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-     <VerticalStackLayout><Label Text="{DynamicResource UiOfflineSource}" FontAttributes="Bold"/><Picker x:Name="Source" SelectedIndexChanged="ChangeSource"/></VerticalStackLayout>
+     <VerticalStackLayout><Label Text="{DynamicResource UiOfflineSource}" FontAttributes="Bold"/><Picker ItemsSource="{Binding Languages.SourceNames}" SelectedIndex="{Binding Languages.SourceIndex, Mode=TwoWay}" IsEnabled="{Binding Languages.CanChangePair}"/></VerticalStackLayout>
      <Label Grid.Column="1" Text="→" VerticalOptions="End" Margin="0,0,0,12"/>
-     <VerticalStackLayout Grid.Column="2"><Label Text="{DynamicResource UiOfflineTarget}" FontAttributes="Bold"/><Picker x:Name="Target" SelectedIndexChanged="ChangeTarget"/></VerticalStackLayout>
+     <VerticalStackLayout Grid.Column="2"><Label Text="{DynamicResource UiOfflineTarget}" FontAttributes="Bold"/><Picker ItemsSource="{Binding Languages.TargetNames}" SelectedIndex="{Binding Languages.TargetIndex, Mode=TwoWay}" IsEnabled="{Binding Languages.CanChangePair}"/></VerticalStackLayout>
     </Grid>
    </VerticalStackLayout>
   </Border>
   <Border x:Name="TranslationPane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
           IsVisible="{Binding Source={x:Reference TranslationDetails}, Path=IsVisible}">
-   <VerticalStackLayout x:Name="TranslationDetails" Spacing="10" IsVisible="False">
+   <VerticalStackLayout x:Name="TranslationDetails" Spacing="10" IsVisible="{Binding IsTranslationOpen}">
   <Border Style="{StaticResource SettingsSection}">
    <VerticalStackLayout Spacing="8">
-    <Label x:Name="OfflineHeading" FontAttributes="Bold"/>
-    <VerticalStackLayout x:Name="OfflineControls" Spacing="8">
+    <Label Text="{Binding Offline.Heading}" FontAttributes="Bold"/>
+    <VerticalStackLayout Spacing="8" IsEnabled="{Binding Offline.ControlsEnabled}">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <Label x:Name="OfflineProviderLabel" FontAttributes="Bold" VerticalOptions="Center"/>
-      <ImageButton x:Name="OfflineRefresh" Grid.Column="1" Source="{DynamicResource V9Icon_refresh}"
-                   Style="{StaticResource ToolbarIconButton}" Clicked="DownloadOfflineModels" IsVisible="False"/>
+      <Label Text="{Binding Offline.ProviderLabel}" IsVisible="{Binding Offline.ShowProviders}" FontAttributes="Bold" VerticalOptions="Center"/>
+      <ImageButton Grid.Column="1" Source="{DynamicResource V9Icon_refresh}"
+                   Style="{StaticResource ToolbarIconButton}" Command="{Binding Offline.DownloadCommand}"
+                   IsVisible="{Binding Offline.ShowRefresh}" IsEnabled="{Binding Offline.CanRefresh}"
+                   SemanticProperties.Description="{Binding Offline.RefreshHint}" ToolTipProperties.Text="{Binding Offline.RefreshHint}"/>
      </Grid>
-     <views:ModelOptions x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged"/>
+     <views:ModelOptions x:Name="OfflineProviders" SelectedIndexChanged="OfflineProviderChanged" IsVisible="{Binding Offline.ShowProviders}"/>
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <Label x:Name="OfflineStatus" VerticalOptions="Center" TextColor="{DynamicResource ThemeMuted}"/>
-      <Button x:Name="DownloadOffline" Grid.Column="1" Clicked="DownloadOfflineModels" IsVisible="False"/>
+      <Label Text="{Binding Offline.Status}" VerticalOptions="Center" TextColor="{DynamicResource ThemeMuted}"/>
+      <Button Grid.Column="1" Text="{Binding Offline.DownloadText}" Command="{Binding Offline.DownloadCommand}" IsVisible="{Binding Offline.ShowDownload}"/>
      </Grid>
-     <ActivityIndicator x:Name="OfflineProgress" IsVisible="False"/>
+     <ActivityIndicator IsVisible="{Binding Offline.IsWorking}" IsRunning="{Binding Offline.IsWorking}"/>
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <Label x:Name="UseOfflineLabel" IsVisible="False" VerticalOptions="Center"/>
-      <Switch x:Name="UseOffline" Grid.Column="1" Toggled="UseOfflineChanged" IsVisible="False"/>
+      <Label Text="{Binding Offline.UseOfflineLabel}" IsVisible="{Binding Offline.ShowUseOffline}" VerticalOptions="Center"/>
+      <Switch Grid.Column="1" IsToggled="{Binding Offline.UseOffline, Mode=TwoWay}" IsVisible="{Binding Offline.ShowUseOffline}"/>
      </Grid>
-     <Grid x:Name="OfflineTestRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
-      <Entry x:Name="OfflineText" MaxLength="2000" ReturnType="Send" Completed="TranslateOfflineText"/>
-      <ImageButton x:Name="TryOffline" Grid.Column="1" Source="{DynamicResource V9Icon_send}"
-                   Style="{StaticResource ToolbarIconButton}" Clicked="TranslateOfflineText"/>
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding Offline.ShowTestRow}">
+      <Entry Text="{Binding Offline.TestText, Mode=TwoWay}" Placeholder="{Binding Offline.TestPlaceholder}" MaxLength="2000" ReturnType="Send" ReturnCommand="{Binding Offline.TranslateCommand}"/>
+      <ImageButton Grid.Column="1" Source="{DynamicResource V9Icon_send}"
+                   Style="{StaticResource ToolbarIconButton}" Command="{Binding Offline.TranslateCommand}"
+                   SemanticProperties.Description="{Binding Offline.TranslateHint}" ToolTipProperties.Text="{Binding Offline.TranslateHint}"/>
      </Grid>
-     <Label x:Name="OfflineResult"/>
-     <VerticalStackLayout x:Name="OfflinePackages" Spacing="6"/>
+     <Label Text="{Binding Offline.Result}"/>
+     <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Offline.Models}">
+      <BindableLayout.ItemTemplate><DataTemplate>
+       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Label Text="{Binding Text}" VerticalOptions="Center"/>
+        <Button Grid.Column="1" Text="{Binding ButtonText}" Command="{Binding Command}" SemanticProperties.Description="{Binding Text}"/>
+       </Grid>
+      </DataTemplate></BindableLayout.ItemTemplate>
+     </VerticalStackLayout>
     </VerticalStackLayout>
    </VerticalStackLayout>
   </Border>
-  <Border Style="{StaticResource SettingsSection}" IsVisible="{Binding Source={x:Reference OcrHeading}, Path=IsVisible}">
+  <Border Style="{StaticResource SettingsSection}" IsVisible="{Binding Downloads.ShowScanSection}">
    <VerticalStackLayout Spacing="8">
-    <Label x:Name="OcrHeading" FontAttributes="Bold"/>
+    <Label Text="{Binding Downloads.ScanHeading}" FontAttributes="Bold"/>
     <VerticalStackLayout Spacing="8">
-     <Button x:Name="Install" Clicked="InstallLanguage"/>
-     <ProgressBar x:Name="LanguageProgress" IsVisible="False" Progress="0"/>
-     <Label x:Name="LanguageStatus"/>
-     <VerticalStackLayout x:Name="OcrPackages" Spacing="8"/>
+     <Button Text="{Binding Downloads.ScanDownloadText}" Command="{Binding Downloads.DownloadScanPackageCommand}" IsVisible="{Binding Downloads.ShowScanDownload}" IsEnabled="{Binding Downloads.IsIdle}"/>
+     <ProgressBar IsVisible="{Binding Downloads.ShowScanProgress}" Progress="{Binding Downloads.ScanProgress}"/>
+     <Label Text="{Binding Downloads.ScanStatus}"/>
+     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Downloads.ScanPackages}" BindableLayout.ItemTemplate="{StaticResource PackageRowTemplate}"/>
     </VerticalStackLayout>
    </VerticalStackLayout>
   </Border>
   <Border Style="{StaticResource SettingsSection}">
    <VerticalStackLayout Spacing="8">
-    <Label x:Name="DictionaryHeading" FontAttributes="Bold"/>
+    <Label Text="{Binding Downloads.DictionaryHeading}" FontAttributes="Bold"/>
     <VerticalStackLayout Spacing="8">
-     <Button x:Name="InstallDictionary" Clicked="InstallSelectedDictionary" IsVisible="False"/>
-     <ProgressBar x:Name="DictionaryProgress" IsVisible="False" Progress="0"/>
-     <Label x:Name="DictionaryStatus"/>
-     <Label x:Name="PackageHeading" FontAttributes="Bold"/>
-     <VerticalStackLayout x:Name="PackageList" Spacing="8"/>
+     <Button Text="{Binding Downloads.DictionaryButtonText}" Command="{Binding Downloads.DictionaryCommand}" IsVisible="{Binding Downloads.ShowDictionaryButton}" IsEnabled="{Binding Downloads.IsIdle}"/>
+     <ProgressBar IsVisible="{Binding Downloads.ShowDictionaryProgress}" Progress="{Binding Downloads.DictionaryProgress}"/>
+     <Label Text="{Binding Downloads.DictionaryStatus}"/>
+     <Label Text="{Binding Downloads.PackagesHeading}" IsVisible="{Binding Downloads.ShowPackages}" FontAttributes="Bold"/>
+     <VerticalStackLayout Spacing="8" IsEnabled="{Binding Downloads.IsIdle}" BindableLayout.ItemsSource="{Binding Downloads.Packages}" BindableLayout.ItemTemplate="{StaticResource PackageRowTemplate}"/>
     </VerticalStackLayout>
    </VerticalStackLayout>
   </Border>
     <Border Style="{StaticResource SettingsSection}">
      <VerticalStackLayout Spacing="8">
     <Label Text="{DynamicResource UiAiprovider}" FontAttributes="Bold"/>
-    <Label x:Name="AiAvailability"/>
+    <Label Text="{Binding AiProvidersHeading}"/>
     <views:ModelOptions x:Name="OnlineProviders" SelectedIndexChanged="ProviderChanged" IsEnabled="{Binding IsIdle}"/>
     <Label Text="{DynamicResource UiModel}" FontAttributes="Bold"/>
     <Entry Text="{Binding SelectedModel, Mode=TwoWay}" Placeholder="{DynamicResource UiModelid}" IsEnabled="{Binding IsIdle}"/>
     <Label Text="{DynamicResource UiApikey}" FontAttributes="Bold"/>
-    <Entry x:Name="Key" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding IsIdle}"/>
+    <Entry Text="{Binding KeyText, Mode=TwoWay}" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" IsEnabled="{Binding IsIdle}"/>
     <FlexLayout Wrap="Wrap">
      <Button Text="{DynamicResource UiSavekey}" Clicked="SaveKey" Margin="0,0,8,6"/>
      <Button Text="{DynamicResource UiRemovesavedkey}" Clicked="ForgetKey" Style="{StaticResource SettingsSupportButton}" Margin="0,0,0,6"/>
     </FlexLayout>
-    <Label x:Name="KeyStatus"/>
+    <Label Text="{Binding KeyStatus}"/>
      </VerticalStackLayout>
     </Border>
    </VerticalStackLayout>
   </Border>
   <Border x:Name="SupportPane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
           IsVisible="{Binding Source={x:Reference SupportDetails}, Path=IsVisible}">
-   <VerticalStackLayout x:Name="SupportDetails" Spacing="10" IsVisible="False">
-    <Button x:Name="CheckUpdates" Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiCheckUpdates}" Clicked="CheckForUpdate" IsVisible="False"/>
-    <ProgressBar x:Name="UpdateProgress" IsVisible="False"/>
-    <Label x:Name="UpdateStatus" IsVisible="False"/>
-    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiDiagnosticLog}" Clicked="ShowDiagnosticLog"/>
-    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiEmailFeedback}" Clicked="EmailFeedback"/>
+   <VerticalStackLayout x:Name="SupportDetails" Spacing="10" IsVisible="{Binding IsSupportOpen}">
+    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiCheckUpdates}" Command="{Binding Support.CheckForUpdateCommand}" IsVisible="{Binding Support.ShowUpdateButton}" IsEnabled="{Binding Support.CanCheckUpdates}"/>
+    <ProgressBar IsVisible="{Binding Support.ShowUpdateProgress}" Progress="{Binding Support.UpdateProgress}"/>
+    <Label Text="{Binding Support.UpdateStatus}" IsVisible="{Binding Support.ShowUpdateStatus}"/>
+    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiDiagnosticLog}" Command="{Binding Support.ShowDiagnosticLogCommand}"/>
+    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiEmailFeedback}" Command="{Binding Support.EmailFeedbackCommand}" IsEnabled="{Binding Support.CanSendFeedback}"/>
     <HorizontalStackLayout Spacing="8"><HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding LastAiResponse}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers><Label Text="{DynamicResource UiResponsejson}" VerticalOptions="Center" /><Switch x:Name="ShowJson" SemanticProperties.Description="Show response JSON" /></HorizontalStackLayout>
                       <Editor IsVisible="{Binding Source={x:Reference ShowJson}, Path=IsToggled}" Text="{Binding LastAiResponse, Mode=OneWay}"
                               IsReadOnly="True"

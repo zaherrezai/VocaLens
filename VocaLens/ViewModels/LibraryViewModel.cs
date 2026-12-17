@@ -193,4 +193,27 @@ internal sealed class LibraryViewModel : BaseViewModel
 
     /// <summary>Saves the library. Returns false when saving failed.</summary>
     internal bool Save() => library.TrySave();
+
+    /// <summary>Writes this folder with its subfolders and cards to a JSON file in the cache and returns its path.</summary>
+    internal async Task<string> ExportToFileAsync()
+    {
+        string directory = Path.Combine(FileSystem.CacheDirectory, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "VocaLens-folder.json");
+        await using (var stream = File.Create(path))
+            await new FolderTransfer(library).ExportAsync(FolderId, stream);
+        return path;
+    }
+
+    /// <summary>Imports a folder file as a new subfolder of this folder and returns the new folder. Call <see cref="Save"/> after it.</summary>
+    /// <exception cref="InvalidDataException">The file is not a VocaLens folder file.</exception>
+    internal Task<CardFolder> ImportFolderAsync(Stream input) => new FolderTransfer(library).ImportAsync(input, FolderId);
+
+    /// <summary>Saves a new difficulty for a card row. Returns false when saving failed.</summary>
+    internal bool SetDifficulty(CardItem row, int rating)
+    {
+        if (!Items.Contains(row) || !library.TrySaveDifficulty(row.Primary, rating)) return false;
+        row.RefreshDifficulty();
+        return true;
+    }
 }

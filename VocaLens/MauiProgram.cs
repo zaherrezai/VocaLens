@@ -8,6 +8,7 @@ using VocaLens.Services.Ai;
 using VocaLens.Services.Cards;
 using Microsoft.Extensions.DependencyInjection;
 using VocaLens.ViewModels;
+using VocaLens.ViewModels.Settings;
 using VocaLens.Views;
 
 namespace VocaLens
@@ -58,6 +59,11 @@ namespace VocaLens
             services.AddSingleton<IDictionaryPackageInstaller, DictionaryPackageInstaller>();
             services.AddSingleton<IDictionaryService, SqliteDictionaryService>();
             services.AddSingleton<DictionaryCardEnrichment>();
+            services.AddSingleton<ILanguagePackageStatus, LanguagePackageStatus>();
+
+            // Messages to the user and reading words aloud.
+            services.AddSingleton<IUserDialogs, UserDialogs>();
+            services.AddSingleton<ISpeechService, SpeechService>();
 
             // Card library: files on disk and the in-memory folder tree.
             services.AddSingleton<ICardStore>(provider => new FileCardStore(FileSystem.AppDataDirectory,

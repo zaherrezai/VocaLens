@@ -7,6 +7,7 @@ using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Translation;
 using VocaLens.Services.Storage;
 using VocaLens.Services.Cards;
+using VocaLens.Services.Packages;
 
 namespace VocaLens.ViewModels;
 
@@ -26,10 +27,14 @@ internal partial class ScannerViewModel : BaseViewModel
     private readonly IAppStatus status;
     private readonly ICardCompletionService cardCompletion;
     private readonly IDictionaryService dictionary;
+    private readonly ILanguageRegistry languages;
+    private readonly ILanguagePackageStatus packageStatus;
 
     public ScannerViewModel(ICardLibrary cardLibrary, IAppStatus status, ICardCompletionService cardCompletion,
-        IDictionaryService dictionary)
+        IDictionaryService dictionary, ILanguageRegistry languages, ILanguagePackageStatus packageStatus)
     {
+        this.languages = languages;
+        this.packageStatus = packageStatus;
         this.cardLibrary = cardLibrary;
         this.status = status;
         this.cardCompletion = cardCompletion;

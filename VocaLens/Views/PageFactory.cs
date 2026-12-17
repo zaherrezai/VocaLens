@@ -5,6 +5,7 @@ using VocaLens.Services.Cards;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Storage;
 using VocaLens.ViewModels;
+using VocaLens.ViewModels.Settings;
 
 namespace VocaLens.Views;
 
@@ -46,7 +47,8 @@ internal sealed class PageFactory(IServiceProvider services) : IPageFactory
     private ICardLibrary Library => services.GetRequiredService<ICardLibrary>();
 
     /// <inheritdoc/>
-    public Page CreateLibraryPage(Guid? folderId = null) => new LibraryView(this, Library, folderId);
+    public Page CreateLibraryPage(Guid? folderId = null) =>
+        new LibraryView(this, new LibraryViewModel(Library, folderId ?? CardFolder.RootId));
 
     /// <inheritdoc/>
     public Page CreateCardPage(IEnumerable<Card> cards, Guid? folderId = null) =>
@@ -61,17 +63,17 @@ internal sealed class PageFactory(IServiceProvider services) : IPageFactory
 
     /// <inheritdoc/>
     public Page CreatePracticeSetupPage(Guid? folderId, Guid? addToFolderId = null) =>
-        new PracticeView(this, Library, folderId, addToFolderId);
+        new PracticeView(this, new PracticeViewModel(Library, folderId, addToFolderId));
 
     /// <inheritdoc/>
     public Page CreateAddToFolderPage(Guid folderId, IReadOnlyList<Card> cards, Page filterPage) =>
-        new FolderSelectionView(this, Library, folderId, cards, filterPage);
+        new FolderSelectionView(this, new FolderSelectionViewModel(Library, folderId, cards), filterPage);
 
     /// <inheritdoc/>
-    public Page CreateProgressPage() => new ProgressView(this, Library);
+    public Page CreateProgressPage() => new ProgressView(this, new ProgressViewModel(Library));
 
     /// <inheritdoc/>
-    public Page CreateSettingsPage() => new SettingsView(this, services.GetRequiredService<SettingsViewModel>(), Library);
+    public Page CreateSettingsPage() => new SettingsView(this, services.GetRequiredService<SettingsViewModel>());
 
     /// <inheritdoc/>
     public View CreateCardPreview(ContentPage owner, IEnumerable<Card> cards) =>
@@ -80,5 +82,6 @@ internal sealed class PageFactory(IServiceProvider services) : IPageFactory
     private CardsViewModel CardsModel(IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
         int startIndex = 0, Card[][]? variants = null) =>
         new(Library, services.GetRequiredService<IAppStatus>(), services.GetRequiredService<ICardCompletionService>(),
-            services.GetRequiredService<IDictionaryService>(), cards, mode, folderId, startIndex, variants);
+            services.GetRequiredService<IDictionaryService>(), services.GetRequiredService<ISpeechService>(),
+            cards, mode, folderId, startIndex, variants);
 }

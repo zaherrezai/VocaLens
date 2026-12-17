@@ -1,62 +1,56 @@
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Graphics;
 using VocaLens.Services;
-using VocaLens.Services.Storage;
+using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
-/// <summary>Practice statistics: totals and reviews per day.</summary>
+/// <summary>Practice statistics: totals and reviews per day. The numbers come from ProgressViewModel.</summary>
 internal sealed class ProgressView : ContentPage
 {
-    internal ProgressView(IPageFactory pages, ICardLibrary library)
+    /// <summary>Builds the page from the numbers in <paramref name="model"/>.</summary>
+    internal ProgressView(IPageFactory pages, ProgressViewModel model)
     {
         Title = UiLanguage.Get("Progress");
-        var cards = library.Cards;
-        int all = cards.Count;
-        int practiced = cards.Count(card => card.ReviewCount > 0);
-        int today = cards.Count(card => card.LastReviewedAt?.LocalDateTime.Date == DateTime.Today);
         var rows = new VerticalStackLayout { Padding = new Thickness(14, 12, 14, 20), Spacing = 14, MaximumWidthRequest = 1140 };
         var metrics = new Grid { ColumnSpacing = 7,
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
-        metrics.Add(Metric("Cards in library", all, all));
-        metrics.Add(Metric("Cards practiced", practiced, all), 1);
-        metrics.Add(Metric("Cards practiced today", today, all), 2);
+        metrics.Add(Metric("Cards in library", model.CardCount, model.ShareOfAllCards(model.CardCount)));
+        metrics.Add(Metric("Cards practiced", model.PracticedCount, model.ShareOfAllCards(model.PracticedCount)), 1);
+        metrics.Add(Metric("Cards practiced today", model.PracticedTodayCount, model.ShareOfAllCards(model.PracticedTodayCount)), 2);
         rows.Add(metrics);
 
         var activity = new VerticalStackLayout { Spacing = 10 };
         var chartTitle = new Label { Text = UiLanguage.Get("Last reviewed by day"), FontSize = 17, FontAttributes = FontAttributes.Bold };
         activity.Add(chartTitle);
-        var range = new Picker { ItemsSource = new[] { UiLanguage.Get("Past week"), UiLanguage.Get("Past month") },
-            SelectedIndex = 0, HorizontalOptions = LayoutOptions.End };
+        var range = new Picker { ItemsSource = ProgressViewModel.RangeNames.Select(UiLanguage.Get).ToArray(),
+            SelectedIndex = model.RangeIndex, HorizontalOptions = LayoutOptions.End };
         SemanticProperties.SetDescription(range, UiLanguage.Get("Last reviewed by day"));
         activity.Add(range);
-        DateTime current = DateTime.Today;
-        var lastReviewDays = cards.Where(card => card.LastReviewedAt.HasValue)
-            .GroupBy(card => card.LastReviewedAt!.Value.LocalDateTime.Date).ToDictionary(group => group.Key, group => group.Count());
-        int[] Counts(int days) => Enumerable.Range(1 - days, days)
-            .Select(offset => lastReviewDays.GetValueOrDefault(current.AddDays(offset))).ToArray();
-        var chart = new GraphicsView { Drawable = new ReviewLine(Counts(7)), HeightRequest = 164 };
+        var chart = new GraphicsView { Drawable = new ReviewLine(model.DailyReviews), HeightRequest = 164 };
         var periods = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
         var firstDate = new Label { FontSize = 12 };
         firstDate.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
-        var endDate = new Label { Text = current.ToString("d"), FontSize = 12 };
+        var endDate = new Label { Text = model.LastDay.ToString("d"), FontSize = 12 };
         endDate.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
         periods.Add(firstDate);
         periods.Add(endDate, 1);
-        void SetRange()
+        void ShowChart()
         {
-            int days = range.SelectedIndex == 1 ? 30 : 7;
-            var counts = Counts(days);
-            chart.Drawable = new ReviewLine(counts);
+            chart.Drawable = new ReviewLine(model.DailyReviews);
             chart.Invalidate();
-            firstDate.Text = current.AddDays(1 - days).ToString("d");
-            SemanticProperties.SetDescription(chart, $"{UiLanguage.Get("Last reviewed by day")}: {string.Join(", ", counts)}");
+            firstDate.Text = model.FirstDay.ToString("d");
+            SemanticProperties.SetDescription(chart, $"{UiLanguage.Get("Last reviewed by day")}: {string.Join(", ", model.DailyReviews)}");
         }
-        range.SelectedIndexChanged += (_, _) => SetRange();
-        SetRange();
+        range.SelectedIndexChanged += (_, _) =>
+        {
+            model.RangeIndex = Math.Max(0, range.SelectedIndex);
+            ShowChart();
+        };
+        ShowChart();
         activity.Add(chart);
         activity.Add(periods);
-        var total = new Label { Text = $"{UiLanguage.Get("Total reviews")} · {cards.Sum(card => card.ReviewCount)}", FontSize = 14 };
+        var total = new Label { Text = $"{UiLanguage.Get("Total reviews")} · {model.TotalReviews}", FontSize = 14 };
         total.SetDynamicResource(Label.TextColorProperty, "ThemeMuted");
         activity.Add(total);
         rows.Add(Panel(activity, new Thickness(16)));
@@ -66,9 +60,9 @@ internal sealed class ProgressView : ContentPage
         PageHeader.Attach(this, pages, showBack: false);
     }
 
-    private static View Metric(string title, int value, int total)
+    // One number with a ring that shows its share of all cards.
+    private static View Metric(string title, int value, float fraction)
     {
-        float fraction = total == 0 ? 0 : (float)value / total;
         double size = OperatingSystem.IsWindows() ? 105 : 63;
         var indicator = new GraphicsView { HeightRequest = size, WidthRequest = size, Drawable = new ReviewRing(fraction) };
         var count = new Label { Text = value.ToString(), FontSize = OperatingSystem.IsWindows() ? 28 : 19,
