@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -7,6 +7,7 @@ using VocaLens.Services;
 using VocaLens.Models;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Translation;
+using VocaLens.Services.Storage;
 
 namespace VocaLens.ViewModels;
 
@@ -22,8 +23,11 @@ internal partial class ScannerViewModel : BaseViewModel
     private string _selectedProvider = "Google Gemini";
     private CancellationTokenSource? _geminiCancellation;
 
-    public ScannerViewModel() // Sets up commands
+    private readonly ICardLibrary cardLibrary;
+
+    public ScannerViewModel(ICardLibrary cardLibrary) // Sets up commands
     {
+        this.cardLibrary = cardLibrary;
         SelectImageCommand = new RelayCommand(SelectImage);
         SelectWordModeCommand = new RelayCommand(SelectWordMode);
         SelectPhraseModeCommand = new RelayCommand(SelectPhraseMode);
@@ -37,7 +41,8 @@ internal partial class ScannerViewModel : BaseViewModel
         CancelSelectionEditCommand = new RelayCommand(CancelSelectionEdit);
         ToggleCardsCommand = new RelayCommand(ToggleCards);
         CancelGeminiCommand = new RelayCommand(CancelGemini);
-        RestoreLibrary();
+        if (!cardLibrary.IsReadable)
+            _providerStatus = "Could not open the saved library. Changes will stay in this session.";
         AiSettings settings = ReadSettings();
         var provider = Preferences.Default.Get("ai.provider", settings.Provider);
         if (Providers.Contains(provider)) _selectedProvider = provider;
@@ -74,77 +79,14 @@ internal partial class ScannerViewModel : BaseViewModel
     public ObservableCollection<WordToken> Words { get; } = new();
     public ObservableCollection<SelectionItem> SelectionBasket { get; } = new();
     public ObservableCollection<CardDraft> CardDrafts { get; } = new();
-    private string? currentScanFolder;
-    internal string? CurrentScanFolder => currentScanFolder;
-    internal List<string> FolderNames { get; } = JsonSerializer.Deserialize<List<string>>(Preferences.Default.Get("library.folders", "[]")) ?? [];
+    private Guid? currentScanFolderId;
+    /// <summary>The folder created for the current image scan, if it still exists.</summary>
+    internal Guid? CurrentScanFolderId =>
+        currentScanFolderId is { } id && cardLibrary.FindFolder(id) != null ? id : null;
 
-    internal void ForgetFolder(string name) // Saves folder removal
-    {
-        SaveLibrary();
-        FolderNames.RemoveAll(folder => folder.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (string.Equals(currentScanFolder, name, StringComparison.OrdinalIgnoreCase)) currentScanFolder = null;
-        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
-    }
-
-    internal void ForgetFolders(IEnumerable<string> names)
-    {
-        var removed = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        FolderNames.RemoveAll(removed.Contains);
-        if (currentScanFolder != null && removed.Contains(currentScanFolder)) currentScanFolder = null;
-        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
-        SaveLibrary();
-    }
-
-    internal bool AddFolder(string name) // Saves an empty or populated folder
-    {
-        if (FolderNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;
-        FolderNames.Add(name);
-        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
-        return true;
-    }
-
-    internal bool RenameFolder(string current, string replacement)
-    {
-        if (replacement.Equals("Earlier cards", StringComparison.OrdinalIgnoreCase)) return false;
-        var known = FolderNames.Concat(Library.SelectMany(card => card.ScanFolders.Concat(card.Categories)));
-        if (!current.Equals(replacement, StringComparison.OrdinalIgnoreCase) &&
-            known.Contains(replacement, StringComparer.OrdinalIgnoreCase)) return false;
-
-        int folderIndex = FolderNames.FindIndex(name => name.Equals(current, StringComparison.OrdinalIgnoreCase));
-        if (folderIndex >= 0) FolderNames[folderIndex] = replacement;
-        foreach (var card in Library)
-        {
-            ReplaceFolderName(card.ScanFolders, current, replacement);
-            ReplaceFolderName(card.Categories, current, replacement);
-        }
-        if (string.Equals(currentScanFolder, current, StringComparison.OrdinalIgnoreCase))
-            currentScanFolder = replacement;
-        Preferences.Default.Set("library.folders", JsonSerializer.Serialize(FolderNames));
-        SaveLibrary();
-        return true;
-    }
-
-    private static void ReplaceFolderName(List<string> folders, string current, string replacement)
-    {
-        for (int i = 0; i < folders.Count; i++)
-            if (folders[i].Equals(current, StringComparison.OrdinalIgnoreCase))
-                folders[i] = replacement;
-    }
-
-    public ObservableCollection<CardDraft> Library { get; } = new();
-    private bool libraryReadable = true;
-    private void RestoreLibrary() // Loads saved cards
-    {
-        try
-        {
-            foreach (var card in CardLibrary.Load()) Library.Add(card);
-        }
-        catch (Exception)
-        {
-            libraryReadable = false;
-            ProviderStatus = "Could not open the saved library. Changes will stay in this session.";
-        }
-    }
+    /// <summary>The card library service. Folder and storage rules live there, not in this view model.</summary>
+    internal ICardLibrary CardLibrary => cardLibrary;
+    public ObservableCollection<CardDraft> Library => cardLibrary.Cards;
 
     internal bool TrySaveDifficulty(CardDraft card, int rating)
     {
@@ -162,17 +104,11 @@ internal partial class ScannerViewModel : BaseViewModel
 
     internal bool TrySaveLibrary()
     {
-        if (!libraryReadable) return false;
-        try
-        {
-            CardLibrary.Save(Library);
-            return true;
-        }
-        catch (Exception)
-        {
-            ProviderStatus = "Could not save cards on this device.";
-            return false;
-        }
+        if (cardLibrary.TrySave()) return true;
+        ProviderStatus = cardLibrary.IsReadable
+            ? "Could not save cards on this device."
+            : "Could not open the saved library. Changes will stay in this session.";
+        return false;
     }
 
     public string CardsJson => JsonSerializer.Serialize(
@@ -377,9 +313,8 @@ internal partial class ScannerViewModel : BaseViewModel
         string name = string.IsNullOrWhiteSpace(title)
             ? $"{UiLanguage.Get("Image scan")} · {DateTime.Now:d}"
             : title.Length > 60 ? title[..60].TrimEnd() : title;
-        currentScanFolder = name;
-        int suffix = 2;
-        while (!AddFolder(currentScanFolder)) currentScanFolder = $"{name} ({suffix++})";
+        currentScanFolderId = cardLibrary.CreateUniqueFolder(CardFolder.RootId, name, FolderKind.Scan).Id;
+        SaveLibrary();
         LoadWords(string.Empty);
         ScanWidth = scan.Width;
         ScanHeight = scan.Height;
@@ -626,7 +561,7 @@ internal partial class ScannerViewModel : BaseViewModel
                 CardDrafts.Remove(draft);
                 if (item.CreatedHere)
                 {
-                    Library.Remove(draft);
+                    cardLibrary.DeleteCards([draft]);
                     SaveLibrary();
                 }
                 OnPropertyChanged(nameof(CardsJson));
@@ -767,13 +702,19 @@ internal partial class ScannerViewModel : BaseViewModel
                 ? new CardDraft(item.CardType, item.Text, item.SourceWords.Select(word => word.Index).ToArray())
                     { SourceLanguage = pair.SourceLanguage, TranslationLanguage = pair.TargetLanguage }
                 : CardIdentity.Best(matches);
+            Guid? scanFolder = fromScan ? CurrentScanFolderId : null;
             if (isNew)
             {
-                Library.Add(card);
+                cardLibrary.AddCard(card, scanFolder ?? CardFolder.RootId);
                 item.CreatedHere = true;
             }
-            if (fromScan && currentScanFolder != null && !card.ScanFolders.Contains(currentScanFolder))
-                card.ScanFolders.Add(currentScanFolder);
+            else if (scanFolder is { } folder)
+            {
+                // Like before: an unfiled card moves into the scan folder instead of staying unfiled.
+                bool wasUnfiled = cardLibrary.FoldersContaining(card).All(entry => entry.IsRoot);
+                cardLibrary.LinkCard(card, folder);
+                if (wasUnfiled) cardLibrary.UnlinkCard(card, CardFolder.RootId);
+            }
             item.Draft = card;
             if (card.NeedsEnrichment)
             {

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Text.Json.Serialization;
 using VocaLens.Models;
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Models;
 
 internal sealed class CardDraft : INotifyPropertyChanged
 {
@@ -68,7 +68,9 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public bool IsFavorite { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HasManualEdits { get; set; }
-    public List<string> ScanFolders { get; set; } = [];
+    /// <summary>Folder names from the old flat library. Only read during migration; folders now own their cards.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? ScanFolders { get; set; }
     public string SourceLanguage { get; set; } = "de";
     public string TranslationLanguage { get; set; } = "fa";
     public int ReviewCount { get; set; }
@@ -77,7 +79,9 @@ internal sealed class CardDraft : INotifyPropertyChanged
     public int? Difficulty { get; set; }
     public int? DifficultyRating { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
-    public List<string> Categories { get; set; } = new();
+    /// <summary>Folder names from the old flat library. Only read during migration; folders now own their cards.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Categories { get; set; }
     public List<string> Tags { get; set; } = new();
     public IReadOnlyList<int> WordIndexes { get; }
     [JsonIgnore]
@@ -146,8 +150,6 @@ internal sealed class CardDraft : INotifyPropertyChanged
     [JsonIgnore]
     internal int? ReviewDifficulty => DifficultyRating is >= 1 and <= 5
         ? DifficultyRating : Difficulty switch { 1 => 1, 2 => 3, 3 => 5, _ => null };
-    [JsonIgnore]
-    public string CategoriesDisplay => Show(Categories);
     [JsonIgnore]
     public string TagsDisplay => Show(Tags);
     public event PropertyChangedEventHandler? PropertyChanged;

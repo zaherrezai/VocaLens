@@ -1,6 +1,5 @@
 using VocaLens.Models;
 using VocaLens.Services.Translation;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services.Dictionaries;
 

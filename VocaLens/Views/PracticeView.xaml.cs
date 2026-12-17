@@ -1,5 +1,7 @@
+using VocaLens.Models;
 using VocaLens.Services;
 using VocaLens.ViewModels;
+using VocaLens.Services.Storage;
 
 namespace VocaLens.Views;
 
@@ -8,7 +10,8 @@ public partial class PracticeView : ContentPage
     private readonly ScannerViewModel model;
     private readonly List<CardDraft> source;
     private List<CardDraft> cards = [];
-    private readonly string? destination;
+    private readonly Guid? destination;
+    private readonly ICardLibrary library;
     private bool ready;
     private bool widePractice;
 
@@ -30,39 +33,43 @@ public partial class PracticeView : ContentPage
         if (!wide) PracticeLayout.ColumnDefinitions.RemoveAt(1);
     }
     private bool syncingCount;
-    private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<Guid> folders = [];
     private readonly HashSet<string> include = [];
     private readonly HashSet<string> exclude = [];
 
-    internal PracticeView(ScannerViewModel model, string? initialFolder, string? destination = null) // Sets up a practice session
+    internal PracticeView(ScannerViewModel model, Guid? initialFolder, Guid? destination = null) // Sets up a practice session
     {
         this.model = model;
         this.destination = destination;
+        library = model.CardLibrary;
         source = model.Library.OrderByDescending(card => card.CreatedAt).ToList();
         InitializeComponent();
         PageHeader.Attach(this, model);
         LimitPanel.IsVisible = destination == null;
-        if (destination != null) Title = $"Add to {destination}";
-        var names = model.FolderNames.Concat(source.SelectMany(FoldersOf)).Distinct(StringComparer.OrdinalIgnoreCase).Order();
-        foreach (var name in names)
+        if (destination is { } target) Title = $"Add to {library.FindFolder(target)?.Name}";
+        // Folders are listed as a tree; choosing a folder includes its subfolders.
+        foreach (var (folder, depth) in library.Descendants(CardFolder.RootId))
         {
-            var check = new CheckBox { IsChecked = StringComparer.OrdinalIgnoreCase.Equals(initialFolder, name) };
-            SemanticProperties.SetDescription(check, name);
-            if (check.IsChecked) folders.Add(name);
+            Guid id = folder.Id;
+            var check = new CheckBox { IsChecked = id == initialFolder };
+            SemanticProperties.SetDescription(check, library.PathOf(id));
+            if (check.IsChecked) folders.Add(id);
             check.CheckedChanged += (_, e) =>
             {
-                if (e.Value) folders.Add(name); else folders.Remove(name);
+                if (e.Value) folders.Add(id); else folders.Remove(id);
                 Refresh();
             };
-            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+            int count = library.CardsIn(id, includeSubfolders: true).Count;
+            var row = new Grid { Margin = new Thickness(depth * 18, 0, 0, 0),
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
             row.Add(check);
-            row.Add(new Label { Text = $"{name} ({source.Count(card => FoldersOf(card).Contains(name, StringComparer.OrdinalIgnoreCase))})", VerticalOptions = LayoutOptions.Center }, 1);
+            row.Add(new Label { Text = $"{folder.Name} ({count})", VerticalOptions = LayoutOptions.Center }, 1);
             FolderChoices.Add(row);
         }
         Period.ItemsSource = new[] { "All dates", "Today", "Past 7 days", "Past month", "Custom dates" }.Select(UiLanguage.Get).ToArray();
         Weekday.ItemsSource = new[] { UiLanguage.Get("Every weekday") }.Concat(System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.Current).DateTimeFormat.DayNames).ToArray();
         var labels = new[] { "Word", "Phrase", "Noun", "Verb", "Adjective" }
-            .Concat(source.SelectMany(card => card.Tags.Concat(card.Categories).Append(card.PartOfSpeech ?? "")))
+            .Concat(source.SelectMany(card => card.Tags.Append(card.PartOfSpeech ?? "")))
             .Where(term => !string.IsNullOrWhiteSpace(term)).DistinctBy(Normalize);
         foreach (var label in labels)
         {
@@ -76,11 +83,6 @@ public partial class PracticeView : ContentPage
         Through.Date = DateTime.Today;
         ready = true;
         Refresh();
-    }
-
-    internal static IEnumerable<string> FoldersOf(CardDraft card) // Includes older unfiled cards
-    {
-        return card.ScanFolders.Concat(card.Categories).DefaultIfEmpty("Earlier cards");
     }
 
     private static string Normalize(string term) // Matches common grammar labels
@@ -130,13 +132,14 @@ public partial class PracticeView : ContentPage
         var end = Dates.IsVisible ? Through.Date ?? DateTime.Today : DateTime.MaxValue;
         var today = DateTime.Today;
         var start = Period.SelectedIndex switch { 1 => today, 2 => today.AddDays(-6), 3 => today.AddMonths(-1), 4 => From.Date ?? today, _ => DateTime.MinValue };
-        var inFolders = source.Where(card => folders.Count == 0 || FoldersOf(card).Any(folders.Contains)).ToList();
-        var inDestination = destination == null ? [] : source.Where(card => FoldersOf(card).Contains(destination,
-            StringComparer.OrdinalIgnoreCase)).Select(CardIdentity.Variant).ToHashSet();
+        var scope = folders.SelectMany(id => library.CardsIn(id, includeSubfolders: true)).ToHashSet();
+        var inFolders = source.Where(card => folders.Count == 0 || scope.Contains(card)).ToList();
+        var inDestination = (destination is { } target ? library.CardsIn(target) : Array.Empty<CardDraft>())
+            .Select(CardIdentity.Variant).ToHashSet();
         cards = inFolders.Where(card =>
         {
             var date = card.CreatedAt.Date;
-            var labels = card.Categories.Concat(card.Tags).Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
+            var labels = card.Tags.Append(card.CardType.ToString()).Append(card.PartOfSpeech ?? "").Select(Normalize).ToHashSet();
             return !inDestination.Contains(CardIdentity.Variant(card)) &&
                 (Level.SelectedIndex <= 0 || card.ReviewDifficulty == Level.SelectedIndex) &&
                 (!Urgent.IsChecked || card.IsUrgent) && date >= start && date <= end && (Weekday.SelectedIndex <= 0 || (int)date.DayOfWeek == Weekday.SelectedIndex - 1)
@@ -189,6 +192,6 @@ public partial class PracticeView : ContentPage
     {
         if (!Start.IsEnabled) return;
         if (destination == null) await Navigation.PushAsync(new CardsView(model, cards, practice: true));
-        else await Navigation.PushAsync(new FolderSelectionView(model, destination, cards, this));
+        else await Navigation.PushAsync(new FolderSelectionView(model, destination.Value, cards, this));
     }
 }

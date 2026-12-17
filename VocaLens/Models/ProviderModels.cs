@@ -1,6 +1,6 @@
 
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Models;
 
 internal sealed class GeminiCardResponse
 {

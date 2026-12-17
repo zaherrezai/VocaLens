@@ -17,20 +17,20 @@ public partial class CardsView : ContentPage
     private readonly bool practice;
     private readonly bool preview;
     private ContentPage? previewOwner;
-    private readonly string? folder;
+    private readonly Guid? folder;
     private readonly HashSet<Guid> reviewed = [];
 
-    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice = false, string? folder = null)
+    internal CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice = false, Guid? folder = null)
         : this(model, deck, practice, folder, 0, null)
     {
     }
 
-    internal CardsView(ScannerViewModel model, CardDraft[][] deck, int startIndex, string? folder)
+    internal CardsView(ScannerViewModel model, CardDraft[][] deck, int startIndex, Guid? folder)
         : this(model, deck.Select(CardIdentity.Best), false, folder, startIndex, deck)
     {
     }
 
-    private CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice, string? folder,
+    private CardsView(ScannerViewModel model, IEnumerable<CardDraft> deck, bool practice, Guid? folder,
         int startIndex, CardDraft[][]? folderVariants, bool preview = false)
     {
         this.model = model;
@@ -195,7 +195,8 @@ public partial class CardsView : ContentPage
         AddDetail("Difficulty", card.DifficultyDisplay);
         AddExpandable("Dictionary source", string.Join("\n", new[] { card.DictionarySourceUrl }.Concat(
             card.DictionaryExamples.Select(example => example.Reference)).Where(line => !string.IsNullOrWhiteSpace(line)).Distinct()));
-        AddDetail("Categories and tags", string.Join(", ", card.Categories.Concat(card.Tags)));
+        AddDetail("Categories and tags", string.Join(", ", model.CardLibrary.FoldersContaining(card)
+            .Where(folder => !folder.IsRoot).Select(folder => model.CardLibrary.PathOf(folder.Id)).Concat(card.Tags)));
     }
 
     private void AddLexicalText(string title, string? text, string? language)
@@ -274,9 +275,11 @@ public partial class CardsView : ContentPage
         button.IsEnabled = false;
         try
         {
-            string? destination = folder ?? parent.ScanFolders.FirstOrDefault() ?? parent.Categories.FirstOrDefault();
+            var library = model.CardLibrary;
+            Guid destination = folder is { } current && library.FindFolder(current) != null
+                ? current : library.FoldersContaining(parent).FirstOrDefault()?.Id ?? Models.CardFolder.RootId;
             var sense = entry.Senses.FirstOrDefault();
-            string message = string.Join("\n", new[] { sense?.Definition, destination,
+            string message = string.Join("\n", new[] { sense?.Definition, library.PathOf(destination),
                 UiLanguage.Get("Create or open this related card in the same folder?") }
                 .Where(text => !string.IsNullOrWhiteSpace(text)));
             if (!await DisplayAlertAsync(entry.Headword, message, UiLanguage.Get("Add card"), UiLanguage.Get("Cancel")))

@@ -6,13 +6,14 @@ using VocaLens.Models;
 using VocaLens.ViewModels;
 public partial class ScannerView : ContentPage
 {
-    private readonly ScannerViewModel model = new();
+    private readonly ScannerViewModel model;
     private double zoom = 1, pinchZoom;
     private bool wide;
     private bool isOnScreen;
     private bool choosingTarget;
-	public ScannerView()
+	internal ScannerView(ScannerViewModel model)
 	{
+		this.model = model;
 		InitializeComponent();
 #if WINDOWS
         Canvas.HandlerChanged += AttachMouseSelection;
@@ -124,7 +125,7 @@ public partial class ScannerView : ContentPage
 
     private async void CreateAndShowCards(object? sender, EventArgs e)
     {
-        string? folder = model.CurrentScanFolder;
+        Guid? folder = model.CurrentScanFolderId;
         var cards = await model.CreateSelectionCardsAsync();
         if (cards.Length > 0 && isOnScreen)
             await Navigation.PushAsync(new CardsView(model, cards, folder: folder));

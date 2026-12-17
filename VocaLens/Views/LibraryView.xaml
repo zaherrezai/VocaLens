@@ -1,4 +1,27 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.LibraryView" Title="{DynamicResource UiCards}" BackgroundColor="{DynamicResource ThemeCanvas}">
+ <ContentPage.Resources>
+  <!-- Folder rows open the folder; card rows open the card viewer. -->
+  <DataTemplate x:Key="FolderRow">
+   <Border Padding="12,8" Margin="0,2" StrokeThickness="1" Stroke="{DynamicResource ThemeLine}" BackgroundColor="{Binding RowColor}" StrokeShape="RoundRectangle 7">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10">
+     <Image Grid.RowSpan="2" Source="{DynamicResource V9Icon_folder}" WidthRequest="22" HeightRequest="22" VerticalOptions="Center"/>
+     <Label Grid.Column="1" Text="{Binding Title}" FontSize="16" FontAttributes="Bold" LineBreakMode="TailTruncation"/>
+     <Label Grid.Column="1" Grid.Row="1" Text="{Binding Subtitle}" FontSize="12" TextColor="{DynamicResource ThemeMuted}"/>
+     <Image Grid.Column="2" Grid.RowSpan="2" Source="{DynamicResource V9Icon_chevron}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center"/>
+    </Grid>
+   </Border>
+  </DataTemplate>
+  <DataTemplate x:Key="CardRow">
+   <Border Padding="12,8" Margin="0,2" StrokeThickness="1" Stroke="{DynamicResource ThemeLine}" BackgroundColor="{Binding RowColor}" StrokeShape="RoundRectangle 7">
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+     <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold"/>
+     <Label Grid.Row="1" Text="{Binding Subtitle}" FontSize="12"/>
+     <views:DifficultyBar Grid.Column="1" Grid.RowSpan="2" Rating="{Binding DifficultyIndex}" RatingRequested="ChangeDifficulty"/>
+    </Grid>
+   </Border>
+  </DataTemplate>
+  <views:LibraryItemTemplateSelector x:Key="RowTemplate" FolderTemplate="{StaticResource FolderRow}" CardTemplate="{StaticResource CardRow}"/>
+ </ContentPage.Resources>
  <Grid Padding="16" MaximumWidthRequest="952" HorizontalOptions="Fill" RowDefinitions="Auto,*" RowSpacing="12">
   <VerticalStackLayout Spacing="4">
   <Border Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7"
@@ -6,35 +29,28 @@
    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
     <HorizontalStackLayout Spacing="2">
      <views:ToolbarCommand x:Name="NewFolder" ImageSource="{DynamicResource V9Icon_add}" CaptionResource="UiNewFolder" Clicked="CreateFolder"/>
-     <views:ToolbarCommand x:Name="NewCard" ImageSource="{DynamicResource V9Icon_add}" CaptionResource="UiAddWords" Clicked="AddWords"/>
+     <views:ToolbarCommand x:Name="NewCard" ImageSource="{DynamicResource V9Icon_addword}" CaptionResource="UiAddWords" Clicked="AddWords"/>
      <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_practice}" CaptionResource="UiPractice" Clicked="Practice"/>
-     <views:ToolbarCommand x:Name="SelectFolders" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleFolderSelection"/>
-     <views:ToolbarCommand x:Name="SelectCards" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleCardSelection"/>
-     <views:ToolbarCommand x:Name="DeleteFolders" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedFolders"/>
-     <views:ToolbarCommand x:Name="DeleteCards" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelectedCards"/>
-     <views:ToolbarCommand x:Name="TransferFolder" ImageSource="{DynamicResource V9Icon_export}" Clicked="Transfer"/>
-     <views:ToolbarCommand x:Name="CopyCards" ImageSource="{DynamicResource V9Icon_copy}" CaptionResource="UiCopy" Clicked="CopySelectedCards"/>
-     <views:ToolbarCommand x:Name="PasteCards" ImageSource="{DynamicResource V9Icon_paste}" Clicked="PasteCardsHere"
-                           SemanticProperties.Description="Paste here" ToolTipProperties.Text="Paste here"/>
-     <views:ToolbarCommand x:Name="CutCards" ImageSource="{DynamicResource V9Icon_cut}" CaptionResource="UiCut" Clicked="CutSelectedCards"/>
+     <views:ToolbarCommand x:Name="SelectItems" ImageSource="{DynamicResource V9Icon_select}" CaptionResource="UiSelect" Clicked="ToggleSelection"/>
+     <views:ToolbarCommand x:Name="RenameFolder" ImageSource="{DynamicResource V9Icon_edit}" CaptionResource="UiRename" Clicked="RenameSelectedFolder"/>
+     <views:ToolbarCommand x:Name="DeleteItems" ImageSource="{DynamicResource V9Icon_delete}" CaptionResource="UiDelete" Clicked="DeleteSelected"/>
+     <views:ToolbarCommand x:Name="CopyItems" ImageSource="{DynamicResource V9Icon_copy}" CaptionResource="UiCopy" Clicked="CopySelected"/>
+     <views:ToolbarCommand x:Name="CutItems" ImageSource="{DynamicResource V9Icon_cut}" CaptionResource="UiCut" Clicked="CutSelected"/>
+     <views:ToolbarCommand x:Name="PasteItems" ImageSource="{DynamicResource V9Icon_paste}" CaptionResource="UiPasteHere" Clicked="PasteHere"/>
      <views:ToolbarCommand x:Name="SortCards" ImageSource="{DynamicResource V9Icon_sort}" CaptionResource="UiOrder" Clicked="ChooseSort"/>
+     <views:ToolbarCommand x:Name="ExportFolder" ImageSource="{DynamicResource V9Icon_export}" CaptionResource="UiExportFolder" Clicked="Export"/>
+     <views:ToolbarCommand x:Name="ImportFolder" ImageSource="{DynamicResource V9Icon_export}" CaptionResource="UiImportFolder" Clicked="Import"/>
     </HorizontalStackLayout>
    </ScrollView>
   </Border>
-  <Label x:Name="Heading" FontSize="13" TextColor="{DynamicResource ThemeMuted}" Margin="6,7,6,0"/>
+  <Label Text="{Binding Location}" FontSize="13" Margin="6,7,6,0" LineBreakMode="HeadTruncation">
+   <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding Location}" Value=""><Setter Property="IsVisible" Value="False"/></DataTrigger></Label.Triggers>
+  </Label>
+  <Label Text="{Binding Heading}" FontSize="13" TextColor="{DynamicResource ThemeMuted}" Margin="6,2,6,0"/>
   </VerticalStackLayout>
-  <ScrollView Grid.Row="1" x:Name="FolderPane"><VerticalStackLayout x:Name="Folders" Spacing="8"/></ScrollView>
-  <CollectionView x:Name="List" Grid.Row="1" SelectionMode="Single" SelectionChanged="OpenCard">
-   
-   <CollectionView.EmptyView><Label Text="{DynamicResource UiNocardsyet}" Margin="12"/></CollectionView.EmptyView>
-   <CollectionView.ItemTemplate><DataTemplate>
-    <Border Padding="12,8" Margin="0,2" StrokeThickness="1" Stroke="{DynamicResource ThemeLine}" BackgroundColor="{Binding RowColor}" StrokeShape="RoundRectangle 7"><Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-     <Label Text="{Binding DisplayText}" FontSize="17" FontAttributes="Bold"/>
-     <Label Grid.Row="1" Text="{Binding LanguagePairs}" FontSize="12"/>
-     <views:DifficultyBar Grid.Column="1" Grid.RowSpan="2" Rating="{Binding DifficultyIndex}"
-                          RatingRequested="ChangeDifficulty"/>
-    </Grid></Border>
-   </DataTemplate></CollectionView.ItemTemplate>
+  <CollectionView x:Name="List" Grid.Row="1" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource RowTemplate}"
+                  SelectionMode="Single" SelectionChanged="OpenItem">
+   <CollectionView.EmptyView><Label Text="{DynamicResource UiEmptyLibrary}" Margin="12"/></CollectionView.EmptyView>
   </CollectionView>
  </Grid>
 </ContentPage>

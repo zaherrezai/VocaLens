@@ -1,5 +1,5 @@
+using VocaLens.Models;
 using VocaLens.Services.Ocr;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services;
 

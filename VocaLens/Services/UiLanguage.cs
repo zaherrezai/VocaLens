@@ -137,6 +137,8 @@ internal static class UiLanguage
         ["Off"] = ("UiOllamaOff", "Aus", "خاموش", "Вимкнено", "Kapalı"),
         ["Gender"] = ("UiGrammarGender", "Genus", "جنس دستوری", "Рід", "Cinsiyet"),
         ["Grammar features"] = ("UiGrammarFeatures", "Grammatische Merkmale", "ویژگی‌های دستوری", "Граматичні ознаки", "Dil bilgisi özellikleri"),
+        ["Rename"] = ("UiRename", "Umbenennen", "تغییر نام", "Перейменувати", "Yeniden adlandır"),
+        ["A folder cannot be moved into itself."] = ("UiFolderIntoItself", "Ein Ordner kann nicht in sich selbst verschoben werden.", "پوشه را نمی‌توان به داخل خودش منتقل کرد.", "Папку не можна перемістити саму в себе.", "Bir klasör kendi içine taşınamaz."),
         ["Rename folder"] = ("UiRenameFolder", "Ordner umbenennen", "تغییر نام پوشه", "Перейменувати папку", "Klasörü yeniden adlandır"),
         ["Image scan"] = ("UiImageScan", "Bildscan", "اسکن تصویر", "Сканування зображення", "Görüntü taraması"),
         ["Selection added"] = ("UiSelectionAdded", "Auswahl hinzugefügt", "انتخاب اضافه شد", "Вибір додано", "Seçim eklendi"),

@@ -1,5 +1,5 @@
+using VocaLens.Models;
 using System.Text.RegularExpressions;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services;
 

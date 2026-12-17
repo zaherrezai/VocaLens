@@ -1,7 +1,7 @@
+using VocaLens.Models;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Maui.Graphics;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services.Ocr;
 

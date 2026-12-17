@@ -4,8 +4,11 @@ namespace VocaLens
 {
     public partial class App : Application
     {
-        public App()
+        private readonly IServiceProvider services;
+
+        public App(IServiceProvider services)
         {
+            this.services = services;
             InitializeComponent();
             _ = Services.AppDiagnostics.RecordAsync(Services.DiagnosticEvent.AppStarted);
             Services.VocaTheme.Initialize(this);
@@ -14,9 +17,12 @@ namespace VocaLens
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
-            var window = new Window(new AppShell());
+            var window = new Window(services.GetRequiredService<AppShell>());
 #if WINDOWS
             window.Title = "VocaLens";
+            // Keep the navigation rail, toolbar and card surface usable on desktop.
+            window.MinimumWidth = MinimumWindowWidth;
+            window.MinimumHeight = MinimumWindowHeight;
             window.TitleBar = CreateWindowsTitleBar();
             window.Activated += SetWindowsIcon;
 #endif
@@ -26,6 +32,9 @@ namespace VocaLens
             return window;
         }
 #if WINDOWS
+        private const double MinimumWindowWidth = 720;
+        private const double MinimumWindowHeight = 560;
+
         private TitleBar CreateWindowsTitleBar()
         {
             var logo = new Grid { WidthRequest = 36, HeightRequest = 36, VerticalOptions = LayoutOptions.Center };

@@ -1,7 +1,8 @@
+using VocaLens.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Services;
 
 internal static class CardResponse
 {

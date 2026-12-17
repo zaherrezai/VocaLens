@@ -1,14 +1,15 @@
 using VocaLens.Services;
 using VocaLens.Services.Translation;
+using VocaLens.Services.Storage;
 using VocaLens.Models;
 using System.Text.Json;
-using static VocaLens.ViewModels.CardResponse;
+using static VocaLens.Services.CardResponse;
 
 namespace VocaLens.ViewModels;
 
 internal partial class ScannerViewModel
 {
-    internal async Task<CardDraft?> CreateRelatedCardAsync(CardDraft parent, string text, string? folder)
+    internal async Task<CardDraft?> CreateRelatedCardAsync(CardDraft parent, string text, Guid? folderId)
     {
         if (IsEnriching) return null;
         var pair = new LanguagePair(parent.SourceLanguage, parent.TranslationLanguage);
@@ -21,13 +22,8 @@ internal partial class ScannerViewModel
         IsEnriching = true;
         try
         {
-            if (!string.IsNullOrWhiteSpace(folder) && folder != "Earlier cards")
-            {
-                var membership = parent.ScanFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)
-                    ? related.ScanFolders : related.Categories;
-                if (!membership.Contains(folder, StringComparer.OrdinalIgnoreCase)) membership.Add(folder);
-            }
-            if (!Library.Contains(related)) Library.Add(related);
+            if (folderId is { } folder) cardLibrary.AddCard(related, folder);
+            else if (!Library.Contains(related)) cardLibrary.AddCard(related, CardFolder.RootId);
             if (related.NeedsEnrichment) await CompleteCardsAsync([related], pair, "", CancellationToken.None);
             return related;
         }

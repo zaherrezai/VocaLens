@@ -1,7 +1,7 @@
+using VocaLens.Models;
 using System.Net.Http.Json;
 using System.Text.Json;
-using VocaLens.ViewModels;
-using static VocaLens.ViewModels.CardResponse;
+using static VocaLens.Services.CardResponse;
 
 namespace VocaLens.Services;
 

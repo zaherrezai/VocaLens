@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 
-namespace VocaLens.ViewModels;
+namespace VocaLens.Models;
 
 internal sealed class WordToken : INotifyPropertyChanged
 {

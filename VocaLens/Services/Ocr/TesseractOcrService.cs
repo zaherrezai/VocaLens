@@ -1,6 +1,5 @@
 using Tesseract;
 using VocaLens.Services.Packages;
-using VocaLens.ViewModels;
 
 namespace VocaLens.Services.Ocr;
 
