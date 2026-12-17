@@ -1,6 +1,10 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:views="clr-namespace:VocaLens.Views" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="VocaLens.Views.PracticeView" Title="{DynamicResource UiPracticesettings}" BackgroundColor="{DynamicResource ThemeCanvas}">
  <ContentPage.Resources>
-  <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/><Setter Property="Stroke" Value="{DynamicResource ThemeLine}"/><Setter Property="StrokeShape" Value="RoundRectangle 7"/><Setter Property="Padding" Value="14,10"/></Style>
+  <Style TargetType="Border"><Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/><Setter Property="Stroke" Value="{DynamicResource ThemeLine}"/><Setter Property="StrokeShape" Value="RoundRectangle 7"/><Setter Property="Padding" Value="16,14"/></Style>
+  <Style TargetType="CheckBox"><Setter Property="Color" Value="{DynamicResource ThemePrimary}"/></Style>
+  <Style TargetType="DatePicker"><Setter Property="TextColor" Value="{DynamicResource ThemeText}"/><Setter Property="FontFamily" Value="{DynamicResource ThemeFont}"/></Style>
+  <Style TargetType="Entry"><Setter Property="TextColor" Value="{DynamicResource ThemeText}"/><Setter Property="FontFamily" Value="{DynamicResource ThemeFont}"/></Style>
+  <Style TargetType="Label" x:Key="PracticeHint"><Setter Property="FontSize" Value="13"/><Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/></Style>
   <Style TargetType="Button"><Setter Property="CornerRadius" Value="7"/><Setter Property="MinimumHeightRequest" Value="44"/><Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/><Setter Property="TextColor" Value="{DynamicResource ThemeText}"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="9,4"/></Style>
  </ContentPage.Resources>
  <Grid Padding="{OnPlatform WinUI='24,8,24,16', Default='12,6,12,10'}" RowSpacing="10" MaximumWidthRequest="950" RowDefinitions="*,Auto">
@@ -19,12 +23,12 @@
  </VerticalStackLayout></Border>
  <Border><VerticalStackLayout Spacing="4">
   <Label Text="{DynamicResource UiFolders}" FontAttributes="Bold"/>
-  <Label Text="{DynamicResource UiNoselectionincludesallfolders}" FontSize="12"/>
+  <Label Text="{DynamicResource UiNoselectionincludesallfolders}" Style="{StaticResource PracticeHint}"/>
   <VerticalStackLayout BindableLayout.ItemsSource="{Binding Folders}">
    <BindableLayout.ItemTemplate><DataTemplate>
     <Grid Margin="{Binding Indent}" ColumnDefinitions="28,Auto,*" IsVisible="{Binding IsShown}">
      <Button Text="{Binding ExpandText}" IsVisible="{Binding HasChildren}" CommandParameter="{Binding .}" Clicked="ToggleFolder"
-             Padding="0" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" BackgroundColor="Transparent"/>
+             Padding="0" MinimumHeightRequest="28" MinimumWidthRequest="28" WidthRequest="28" BackgroundColor="Transparent" TextColor="{DynamicResource ThemeText}"/>
      <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected, Mode=TwoWay}" SemanticProperties.Description="{Binding Text}"/>
      <Label Grid.Column="2" Text="{Binding Text}" VerticalOptions="Center"/>
     </Grid>
@@ -43,10 +47,10 @@
  </VerticalStackLayout></Border>
  <Border x:Name="PracticeTypes"><VerticalStackLayout Spacing="6">
   <Label Text="{DynamicResource UiWordtypesandtags}" FontAttributes="Bold"/>
-  <Label Text="{DynamicResource UiTaptoincludetapagaintoexcludethentaptoclear}" FontSize="12"/>
+  <Label Text="{DynamicResource UiTaptoincludetapagaintoexcludethentaptoclear}" Style="{StaticResource PracticeHint}"/>
   <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Labels}">
    <BindableLayout.ItemTemplate><DataTemplate>
-    <Button Text="{Binding Text}" BackgroundColor="{Binding Background}" CommandParameter="{Binding .}" Clicked="ToggleLabel" Margin="0,0,6,4"/>
+    <Button Text="{Binding Text}" BackgroundColor="{Binding Background}" TextColor="{Binding Foreground}" CommandParameter="{Binding .}" Clicked="ToggleLabel" Margin="0,0,6,4"/>
    </DataTemplate></BindableLayout.ItemTemplate>
   </FlexLayout>
  </VerticalStackLayout></Border>
@@ -60,7 +64,7 @@
  <VerticalStackLayout x:Name="PracticeSecondary" Grid.Column="1" Spacing="9" IsVisible="False"/>
  </Grid></ScrollView>
  <VerticalStackLayout Grid.Row="1" Spacing="4">
-  <Label Text="{Binding Summary}" HorizontalTextAlignment="Center" FontSize="13"/>
+  <Label Text="{Binding Summary}" HorizontalTextAlignment="Center" Style="{StaticResource PracticeHint}"/>
   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
    <Button Text="{DynamicResource UiReset}" Clicked="Reset"/>
    <Button Grid.Column="1" BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" Clicked="Begin" Text="{Binding StartText}" IsEnabled="{Binding CanStart}"/>

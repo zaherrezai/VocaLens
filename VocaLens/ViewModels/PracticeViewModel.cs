@@ -79,8 +79,14 @@ internal sealed class LabelChoice(string label, PracticeFilter filter, Action ch
     /// <summary>Button text with + or − in front when the label is required or excluded.</summary>
     public string Text => IsIncluded ? $"+ {UiLanguage.Get(Label)}" : IsExcluded ? $"− {UiLanguage.Get(Label)}" : UiLanguage.Get(Label);
 
-    /// <summary>Button color for the current state.</summary>
-    public Color Background => Color.FromArgb(IsIncluded ? "#DCCEFF" : IsExcluded ? "#F7D5DE" : "#EEE8FA");
+    /// <summary>Button color for the current state, taken from the app theme.</summary>
+    public Color Background => ThemeColor(IsIncluded ? "ThemePrimary" : IsExcluded ? "ThemeSoft" : "ThemeRaised");
+
+    /// <summary>Text color that fits <see cref="Background"/>.</summary>
+    public Color Foreground => IsIncluded ? Colors.White : ThemeColor(IsExcluded ? "ThemeOnSoft" : "ThemeText");
+
+    private static Color ThemeColor(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var value) == true && value is Color color ? color : Colors.Gray;
 
     /// <summary>Moves to the next state (any, +, −) and updates the button.</summary>
     internal void Cycle()
@@ -95,6 +101,7 @@ internal sealed class LabelChoice(string label, PracticeFilter filter, Action ch
     {
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(Background));
+        OnPropertyChanged(nameof(Foreground));
     }
 }
 
