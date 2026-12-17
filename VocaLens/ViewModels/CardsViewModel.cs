@@ -16,6 +16,7 @@ internal sealed class CardsViewModel
     private readonly IAppStatus status;
     private readonly ICardCompletionService cardCompletion;
     private readonly IDictionaryService dictionary;
+    private readonly ISpeechService speech;
     private readonly List<Card> cards;
     // For library decks: every language variant of each card, so the user can switch the translation language.
     private readonly Card[][]? variants;
@@ -26,15 +27,17 @@ internal sealed class CardsViewModel
     /// <param name="status">The shared status line.</param>
     /// <param name="cardCompletion">Completes cards that are missing information.</param>
     /// <param name="dictionary">Offline dictionary, used to find related words.</param>
+    /// <param name="speech">Reads words aloud.</param>
     /// <param name="cards">The cards to show.</param>
     /// <param name="mode">Browse, practice or preview.</param>
     /// <param name="folderId">The folder the cards come from, if any.</param>
     /// <param name="startIndex">Which card to show first.</param>
     /// <param name="variants">Optional language variants per position; the shown card is the most complete variant.</param>
     internal CardsViewModel(ICardLibrary library, IAppStatus status, ICardCompletionService cardCompletion,
-        IDictionaryService dictionary, IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
+        IDictionaryService dictionary, ISpeechService speech, IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
         int startIndex = 0, Card[][]? variants = null)
     {
+        this.speech = speech;
         this.library = library;
         this.status = status;
         this.cardCompletion = cardCompletion;
@@ -47,16 +50,46 @@ internal sealed class CardsViewModel
         IsFlipped = mode == CardsMode.Preview;
     }
 
+    /// <summary>Browse, practice or preview.</summary>
     internal CardsMode Mode { get; }
+
+    /// <summary>True in a practice session.</summary>
     internal bool IsPractice => Mode == CardsMode.Practice;
+
+    /// <summary>True for the read-only sample in the appearance settings.</summary>
     internal bool IsPreview => Mode == CardsMode.Preview;
     /// <summary>The folder the cards were opened from, if any. Related cards are created there.</summary>
     internal Guid? FolderId { get; }
+    /// <summary>Position of the shown card, from 0.</summary>
     internal int Index { get; private set; }
+
+    /// <summary>Number of cards.</summary>
     internal int Count => cards.Count;
+
+    /// <summary>True when the back of the card is shown.</summary>
     internal bool IsFlipped { get; private set; }
+
+    /// <summary>The shown card, or null when there are no cards.</summary>
     internal Card? CurrentCard => cards.ElementAtOrDefault(Index);
+
+    /// <summary>The shared status line.</summary>
     internal IAppStatus Status => status;
+
+    /// <summary>Position text, for example "3 / 20".</summary>
+    internal string CounterText => CurrentCard == null ? "0 cards" : $"{Index + 1} / {Count}";
+
+    /// <summary>True when the difficulty bar and the edit button can be used for the card.</summary>
+    internal bool CanRateAndEdit(Card card) => IsPreview || IsSaved(card);
+
+    /// <summary>All blocks for the back of the card. See <see cref="CardDetails"/>.</summary>
+    internal List<CardDetail> BackDetails(Card card) => CardDetails.Back(card, FoldersAndTags(card), canCreateRelatedCards: !IsPreview);
+
+    /// <summary>Creates the editor state for a saved card.</summary>
+    internal CardEditViewModel CreateEditor(Card card) => new(card, () => SaveEditedCard(card));
+
+    /// <summary>Reads <paramref name="text"/> aloud in the language of the shown card.</summary>
+    internal Task<SpeechResult> SpeakAsync(string text, CancellationToken token) =>
+        speech.SpeakAsync(text, CurrentCard?.SourceLanguage ?? "", token);
 
     /// <summary>True when the card is saved in the library (a preview card is not).</summary>
     internal bool IsSaved(Card card) => library.Cards.Contains(card);

@@ -1,0 +1,93 @@
+using VocaLens.Models;
+using VocaLens.Services.Dictionaries;
+using VocaLens.Services.Translation;
+
+namespace VocaLens.Services.Packages;
+
+/// <summary>
+/// Answers "what is installed for this language pair?": the bilingual dictionary and the offline translation model.
+/// Used by the scanner (target language menu) and by the settings page.
+/// </summary>
+internal interface ILanguagePackageStatus
+{
+    /// <summary>The bilingual dictionary package for the language pair, or null when there is none.</summary>
+    ResourcePackageDefinition? DictionaryFor(LanguagePair pair);
+
+    /// <summary>A readable name for a dictionary package, for example "German → Persian".</summary>
+    string DictionaryName(ResourcePackageDefinition package);
+
+    /// <summary>True when the dictionary can be used now (it comes with the app or is downloaded).</summary>
+    bool IsDictionaryReady(ResourcePackageDefinition package);
+
+    /// <summary>True when the app includes a one-language dictionary for this source language.</summary>
+    bool HasBuiltInSourceDictionary(string sourceLanguage);
+
+    /// <summary>Two lines for the user: dictionary state, then offline translation model state.</summary>
+    Task<string> DescribeAsync(LanguagePair pair);
+}
+
+/// <inheritdoc cref="ILanguagePackageStatus"/>
+internal sealed class LanguagePackageStatus(ILanguageRegistry languages) : ILanguagePackageStatus
+{
+    /// <summary>Formats a size as KB or MB.</summary>
+    internal static string FormatBytes(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / 1024d / 1024d:0.0} MB"
+        : $"{Math.Max(1, bytes / 1024d):0.0} KB";
+
+    /// <inheritdoc/>
+    public ResourcePackageDefinition? DictionaryFor(LanguagePair pair) =>
+        languages.Find(pair.SourceLanguage)?.Packages.FirstOrDefault(package =>
+            package.Type == ResourcePackageType.Dictionary && package.TargetLanguage == pair.TargetLanguage);
+
+    /// <inheritdoc/>
+    public string DictionaryName(ResourcePackageDefinition package) =>
+        $"{(package.Id == "dictionary-de-uk" ? "Kaikki / Wiktionary · " : "")}" +
+        $"{languages.Find(package.SourceLanguage!)?.Name} → {languages.Find(package.TargetLanguage!)?.Name}";
+
+    /// <inheritdoc/>
+    public bool IsDictionaryReady(ResourcePackageDefinition package) =>
+        package.Bundled || DictionaryPackageInstaller.IsInstalled(package);
+
+    /// <inheritdoc/>
+    public bool HasBuiltInSourceDictionary(string sourceLanguage) =>
+        languages.Find(sourceLanguage)?.Packages.Any(package => package.Type == ResourcePackageType.Dictionary &&
+            package.Bundled && package.TargetLanguage == "und") == true;
+
+    /// <inheritdoc/>
+    public async Task<string> DescribeAsync(LanguagePair pair)
+    {
+        var dictionary = DictionaryFor(pair);
+        string dictionaryStatus = dictionary is { Bundled: true } ? UiLanguage.Get("Included in app")
+            : dictionary != null ? UiLanguage.Get(DictionaryPackageInstaller.IsInstalled(dictionary) ? "Installed" : "Not downloaded")
+            : HasBuiltInSourceDictionary(pair.SourceLanguage) ? "Kaikki · " + UiLanguage.Get("Included in app")
+            : UiLanguage.Get("No bilingual dictionary for this language pair");
+#if WINDOWS
+        if (pair.SourceLanguage == pair.TargetLanguage) return dictionaryStatus;
+        if (OfflineTranslation.ForCards(pair) is not { } translator)
+            return $"{dictionaryStatus}\n{UiLanguage.Get("Select a model to translate cards with Ollama.")}";
+        try
+        {
+            bool available = await translator.IsAvailableAsync(pair);
+            return $"{dictionaryStatus}\nOllama · {UiLanguage.Get(available ? "Ready offline" : "The selected Ollama model is unavailable.")}";
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return $"{dictionaryStatus}\n{UiLanguage.Get("Could not check offline models.")}";
+        }
+#else
+        var model = OfflineTranslation.Preferred(pair) ?? OfflineTranslation.Providers.FirstOrDefault(provider => provider.Supports(pair));
+        if (model == null) return $"{dictionaryStatus}\n{UiLanguage.Get("No offline model for this language pair")}";
+        try
+        {
+            bool installed = await model.IsAvailableAsync(pair);
+            return $"{dictionaryStatus}\n{model.Name} · {UiLanguage.Get(installed ? "Ready offline" : "Not downloaded")}";
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return $"{dictionaryStatus}\n{UiLanguage.Get("Could not check offline models.")}";
+        }
+#endif
+    }
+}

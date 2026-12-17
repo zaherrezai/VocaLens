@@ -1,127 +1,73 @@
-using VocaLens.Models;
 using VocaLens.Services;
 using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
-/// <summary>Form to edit all fields of a card.</summary>
+/// <summary>
+/// Form to edit all fields of a card. The fields, the grammar rules and saving are in CardEditViewModel;
+/// this page only builds the inputs and shows messages.
+/// </summary>
 internal sealed class CardEditPage : ContentPage
 {
-    private readonly List<Func<Action?>> changes = [];
+    private readonly CardEditViewModel model;
     private readonly VerticalStackLayout fields = new() { Spacing = 12 };
-    private readonly List<(DictionaryExample? Original, Editor Text, Editor Translation)> exampleFields = [];
-    private readonly Card card;
-    private readonly Func<bool> saveCard;
     private readonly Button save;
-    private readonly Button cancel;
     private readonly TaskCompletionSource<bool> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<(Border Frame, GrammarField Field)> grammarFrames = [];
+    private Label warning = null!;
+    private Border conflicts = null!;
+    private Label conflictTitle = null!;
+    private CardFormPager conflictingForms = null!;
+    private CardFormPager fittingForms = null!;
+    private VerticalStackLayout formsSection = null!;
     private bool closing;
-    internal bool Saved { get; private set; }
+
+    /// <summary>True after the card was saved with changes.</summary>
+    internal bool Saved => model.IsSaved;
+
+    /// <summary>Finishes when the page closes; the result is <see cref="Saved"/>.</summary>
     internal Task<bool> Completion => completion.Task;
 
-    internal CardEditPage(Card card, Func<bool> saveCard)
+    /// <summary>Builds the form for the card in <paramref name="model"/>.</summary>
+    internal CardEditPage(CardEditViewModel model)
     {
-        this.card = card;
-        this.saveCard = saveCard;
+        this.model = model;
         save = new Button { Text = UiLanguage.Get("Save"), TextColor = Colors.White };
         save.SetDynamicResource(BackgroundColorProperty, "ThemePrimary");
-        cancel = SecondaryButton(UiLanguage.Get("Cancel"));
+        var cancel = SecondaryButton(UiLanguage.Get("Cancel"));
         Title = UiLanguage.Get("Edit card");
         SetDynamicResource(FlowDirectionProperty, "UiFlow");
         SetDynamicResource(BackgroundColorProperty, "ThemeCanvas");
 
-        string originalTitle = card.CardTitle;
-        bool titleUsesLemma = UsesLemma(card);
-        var title = new Entry { Text = originalTitle, FlowDirection = Direction(card.SourceLanguage) };
-        AddField(fields, "Word or phrase", title);
-
-        AddText(fields, "Translation", () => card.Translation, value => card.Translation = value, card.TranslationLanguage);
-        AddText(fields, "Definition", () => card.Definition, value => card.Definition = value,
-            card.DefinitionLanguage ?? card.SourceLanguage, multiline: true);
+        AddInput(fields, model.Title);
+        AddInput(fields, model.Translation);
+        AddInput(fields, model.Definition);
 
         var examples = new VerticalStackLayout { Spacing = 12 };
         fields.Add(examples);
-        foreach (var example in card.DictionaryExamples) AddExample(examples, example, example.Text);
-        foreach (string example in card.Examples) AddExample(examples, null, example);
-        if (exampleFields.Count == 0) AddExample(examples, null, null);
+        foreach (var example in model.Examples) AddExampleInputs(examples, example);
         var addExample = SecondaryButton(UiLanguage.Get("Add example"));
         addExample.HorizontalOptions = LayoutOptions.Start;
-        addExample.Clicked += (_, _) => AddExample(examples, null, null).Focus();
+        addExample.Clicked += (_, _) => AddExampleInputs(examples, model.AddExample()).Focus();
         fields.Add(addExample);
-        changes.Add(ApplyExamples);
-        AddGrammarFields(title);
 
-        AddText(fields, "Definition translation", () => card.DefinitionTranslation,
-            value => card.DefinitionTranslation = value, card.TranslationLanguage, multiline: true);
-        AddSection(fields, "Grammar and spelling", grammar =>
-        {
-            if (!titleUsesLemma) AddText(grammar, "Lemma", () => card.Lemma, value => card.Lemma = value, card.SourceLanguage);
-            AddText(grammar, "Level", () => card.LanguageLevel, value => card.LanguageLevel = value);
-            AddText(grammar, "Pronunciation", () => card.Pronunciation, value => card.Pronunciation = value, card.SourceLanguage);
-            AddText(grammar, "Hyphenation", () => card.Hyphenation, value => card.Hyphenation = value, card.SourceLanguage);
-            AddText(grammar, "Grammar notes", () => card.GrammarNotes, value => card.GrammarNotes = value, multiline: true);
-            AddList(grammar, "Grammar features", () => card.GrammarTags, value => card.GrammarTags = value);
-        });
+        AddGrammarInputs();
+        AddInput(fields, model.DefinitionTranslation);
+        AddSection(fields, "Grammar and spelling", section => { foreach (var field in model.GrammarSection) AddInput(section, field); });
+        AddSection(fields, "Related words and usage", section => { foreach (var field in model.RelatedSection) AddInput(section, field); });
 
-        AddSection(fields, "Related words and usage", related =>
+        model.PropertyChanged += (_, change) =>
         {
-            if (card.HasDictionaryRelations)
-            {
-                AddList(related, "Synonyms for this meaning", () => card.Synonyms, value => card.Synonyms = value);
-                AddList(related, "Antonyms for this meaning", () => card.Antonyms, value => card.Antonyms = value);
-            }
-            AddList(related, "Synonyms", () => card.EntrySynonyms, value => card.EntrySynonyms = value);
-            AddList(related, "Antonyms", () => card.EntryAntonyms, value => card.EntryAntonyms = value);
-            AddList(related, "Related words", () => card.RelatedWords, value => card.RelatedWords = value);
-            AddList(related, "Word family", () => card.WordFamily, value => card.WordFamily = value);
-            AddList(related, "Prepositions", () => card.Prepositions, value => card.Prepositions = value);
-            AddText(related, "Colloquial meaning", () => card.ColloquialMeaning, value => card.ColloquialMeaning = value,
-                card.TranslationLanguage, multiline: true);
-            AddText(related, "Etymology", () => card.Etymology, value => card.Etymology = value, multiline: true);
-        });
+            if (change.PropertyName == nameof(CardEditViewModel.CanSave)) ShowValidation();
+        };
+        ShowValidation();
 
         cancel.Clicked += async (_, _) => await CloseAsync();
-        save.Clicked += async (_, _) =>
-        {
-            if (closing || !save.IsEnabled) return;
-            if (exampleFields.Any(field => Clean(field.Text.Text) == null && Clean(field.Translation.Text) != null))
-            {
-                await DisplayAlertAsync(Title, UiLanguage.Get("Enter the example text before adding its translation."), "OK");
-                return;
-            }
-            bool wasEdited = card.HasManualEdits;
-            bool wasDictionaryMissing = card.DictionaryEntryMissing;
-            string? previousStatus = card.GenerationStatus;
-            string? editedTitle = Clean(title.Text);
-            bool titleChanged = editedTitle != Clean(originalTitle) && editedTitle != null;
-            var undo = new List<Action>();
-            if (titleChanged)
-                undo.Add(card.PrepareForTitleRetry(editedTitle!, editedTitle!.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word));
-            undo.AddRange(changes.Select(change => change()).OfType<Action>());
-            if (undo.Count > 0)
-            {
-                card.HasManualEdits = true;
-                card.GenerationStatus = titleChanged
-                    ? $"{UiLanguage.Get("Checking dictionary")}: {card.CardTitle}"
-                    : UiLanguage.Get("Edited manually");
-                if (!saveCard())
-                {
-                    for (int i = undo.Count - 1; i >= 0; i--) undo[i]();
-                    card.HasManualEdits = wasEdited;
-                    card.DictionaryEntryMissing = wasDictionaryMissing;
-                    card.GenerationStatus = previousStatus;
-                    await DisplayAlertAsync(Title, UiLanguage.Get("Could not save cards on this device."), "OK");
-                    return;
-                }
-                Saved = true;
-            }
-            await CloseAsync();
-        };
+        save.Clicked += async (_, _) => await SaveAsync();
 
         var header = new VerticalStackLayout { Spacing = 4 };
         header.Add(new Label { Text = Title, FontSize = 26, FontAttributes = FontAttributes.Bold });
-        header.Add(new Label { Text = $"{card.CardTitle}  ·  {card.SourceLanguage.ToUpperInvariant()} → {card.TranslationLanguage.ToUpperInvariant()}",
-            FlowDirection = Direction(card.SourceLanguage) });
+        header.Add(new Label { Text = model.Subtitle, FlowDirection = Direction(model.Card.SourceLanguage) });
         var footer = new HorizontalStackLayout { Spacing = 10, HorizontalOptions = LayoutOptions.End };
         footer.Add(cancel);
         footer.Add(save);
@@ -134,139 +80,102 @@ internal sealed class CardEditPage : ContentPage
         Content = body;
     }
 
-
-    private void AddGrammarFields(Entry title)
+    private async Task SaveAsync()
     {
-        string? existing = CardGrammar.Normalize(card.PartOfSpeech);
-        string? defaultType = existing ?? (card.CardType == CardType.Phrase ? "phrase" : null);
-        var choices = CardGrammar.Types.Select(item => (Code: (string?)item.Code, item.Label)).ToList();
-        choices.Insert(0, (null, "Unspecified"));
-        if (existing != null && !choices.Any(item => item.Code == existing))
-            choices.Add((existing, card.PartOfSpeech!));
-        var type = new Picker { ItemsSource = choices.Select(item => UiLanguage.Get(item.Label)).ToArray() };
-        type.SelectedIndex = choices.FindIndex(item => item.Code == defaultType);
+        if (closing || !model.CanSave) return;
+        if (model.HasTranslationWithoutExample)
+        {
+            await DisplayAlertAsync(Title, UiLanguage.Get("Enter the example text before adding its translation."), "OK");
+            return;
+        }
+        if (model.Save() == CardEditResult.SaveFailed)
+        {
+            await DisplayAlertAsync(Title, UiLanguage.Get("Could not save cards on this device."), "OK");
+            return;
+        }
+        await CloseAsync();
+    }
+
+    // Part of speech picker, the grammar fields and the inflected forms.
+    private void AddGrammarInputs()
+    {
+        var type = new Picker { ItemsSource = model.PartOfSpeechNames.Select(UiLanguage.Get).ToArray(), SelectedIndex = model.SelectedTypeIndex };
         fields.Add(new Label { Text = UiLanguage.Get("Part of speech"), FontAttributes = FontAttributes.Bold, FontSize = 14 });
         SemanticProperties.SetDescription(type, UiLanguage.Get("Part of speech"));
+        type.SelectedIndexChanged += (_, _) =>
+        {
+            model.SelectedTypeIndex = type.SelectedIndex;
+            ShowForms();
+        };
         fields.Add(type);
 
-        var warning = new Label { Text = UiLanguage.Get("Clear the highlighted fields before saving."), IsVisible = false };
+        warning = new Label { Text = UiLanguage.Get("Clear the highlighted fields before saving."), IsVisible = false };
         warning.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#A2263C"), Color.FromArgb("#FF9BAA"));
         fields.Add(warning);
-        var typedFields = new List<(Border Frame, InputView Input, GrammarKind Kind)>();
-        void AddTyped(string label, GrammarKind kind, Func<string?> read, Action<string?> write)
+        foreach (var field in model.GrammarFields)
         {
             var row = new VerticalStackLayout { Spacing = 4 };
-            var input = new Entry { Text = read(), FlowDirection = Direction(card.SourceLanguage) };
-            AddField(row, label, input);
-            var border = new Border { Content = row, Padding = 5, StrokeThickness = 1,
+            AddInput(row, field.Field);
+            var frame = new Border { Content = row, Padding = 5, StrokeThickness = 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 9 } };
-            typedFields.Add((border, input, kind));
-            fields.Add(border);
-            Track(input, read(), write, read);
+            grammarFrames.Add((frame, field));
+            fields.Add(frame);
         }
 
-        AddTyped("Article", GrammarKind.Nominal, () => card.Article, value => card.Article = value);
-        AddTyped("Plural", GrammarKind.Nominal, () => card.Plural, value => card.Plural = value);
-        AddTyped("Genitive", GrammarKind.Nominal, () => card.Genitive, value => card.Genitive = value);
-        AddTyped("Präteritum", GrammarKind.Verbal, () => card.Praeteritum, value => card.Praeteritum = value);
-        AddTyped("Partizip II", GrammarKind.Verbal, () => card.PartizipII, value => card.PartizipII = value);
-        AddTyped("Auxiliary", GrammarKind.Verbal, () => card.AuxiliaryVerb, value => card.AuxiliaryVerb = value);
-
-        string? SelectedType() => type.SelectedIndex >= 0 ? choices[type.SelectedIndex].Code : defaultType;
-        var savedForms = card.DictionaryForms;
-        var forms = savedForms.ToList();
-        foreach (string degree in new[] { "comparative", "superlative" })
-            if (!forms.Any(form => form.Tags.Count == 1 && form.Tags[0] == degree))
-                forms.Add(new DictionaryForm("", new[] { degree }));
-        var values = forms.Select(form => (string?)form.Text).ToArray();
-        bool Conflict(int i) => CardGrammar.IsDisplayForm(forms[i]) &&
-            !CardGrammar.Allows(SelectedType(), CardGrammar.FormKind(forms[i])) && Clean(values[i]) != null;
-
-        var formWarning = new Label { FontAttributes = FontAttributes.Bold };
-        var showConflicts = SecondaryButton(UiLanguage.Get("Clear incompatible forms"));
-        var conflicts = new Border { Padding = 8, Stroke = new SolidColorBrush(Color.FromArgb("#C7435B")),
-            StrokeThickness = 2, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 9 },
-            Content = new VerticalStackLayout { Spacing = 6, Children = { formWarning, showConflicts } }, IsVisible = false };
-        fields.Add(conflicts);
-
-        void RefreshValidation()
+        conflictTitle = new Label { FontAttributes = FontAttributes.Bold };
+        var clearConflicts = SecondaryButton(UiLanguage.Get("Clear incompatible forms"));
+        clearConflicts.Clicked += (_, _) =>
         {
-            bool invalid = false;
-            foreach (var (frame, input, kind) in typedFields)
-            {
-                bool applies = CardGrammar.Allows(SelectedType(), kind);
-                bool incompatible = !applies && Clean(input.Text) != null;
-                frame.IsVisible = applies || incompatible;
-                frame.StrokeThickness = incompatible ? 2 : 0;
-                frame.Stroke = new SolidColorBrush(incompatible ? Color.FromArgb("#C7435B") : Colors.Transparent);
-                invalid |= incompatible;
-            }
-            int conflictCount = Enumerable.Range(0, forms.Count).Count(Conflict);
-            formWarning.Text = $"{UiLanguage.Get("Incompatible forms")} ({conflictCount})";
-            conflicts.IsVisible = conflictCount > 0;
-            warning.IsVisible = invalid || conflictCount > 0;
-            save.IsEnabled = Clean(title.Text) != null && !warning.IsVisible;
-        }
-
-        CardFormPager CreatePager(bool incompatible) => new(i =>
-        {
-            var input = new Entry { Text = values[i], FlowDirection = Direction(card.SourceLanguage) };
-            var row = new VerticalStackLayout();
-            string label = string.Join(" · ", forms[i].Tags.Where(tag => tag != "indicative").Distinct().Select(UiLanguage.Get));
-            AddField(row, label.Length == 0 ? "Inflected forms" : label, input);
-            var frame = new Border { Padding = 4, Content = row, StrokeThickness = incompatible ? 1 : 0,
-                Stroke = new SolidColorBrush(Color.FromArgb("#C7435B")) };
-            input.TextChanged += (_, _) =>
-            {
-                values[i] = input.Text;
-                if (incompatible) frame.StrokeThickness = Conflict(i) ? 1 : 0;
-                RefreshValidation();
-            };
-            return frame;
-        });
-
-        var incompatibleForms = CreatePager(true);
-        ((VerticalStackLayout)conflicts.Content).Insert(1, incompatibleForms);
-        var compatibleForms = CreatePager(false);
-        var formsSection = AddSection(fields, "Inflected forms", group => group.Add(compatibleForms));
-
-        void RefreshForms()
-        {
-            var indexes = Enumerable.Range(0, forms.Count).Where(i => CardGrammar.IsDisplayForm(forms[i])).ToArray();
-            incompatibleForms.SetForms(indexes.Where(Conflict).Select(i => (i, CardGrammar.Section(forms[i]))));
-            var compatible = indexes.Where(i => (i < savedForms.Count || SelectedType() is "adj" or "adv") &&
-                CardGrammar.Allows(SelectedType(), CardGrammar.FormKind(forms[i]))).ToArray();
-            compatibleForms.SetForms(compatible.Select(i => (i, CardGrammar.Section(forms[i]))));
-            formsSection.IsVisible = compatible.Length > 0;
-            RefreshValidation();
-        }
-
-        showConflicts.Clicked += (_, _) =>
-        {
-            foreach (int i in Enumerable.Range(0, forms.Count).Where(Conflict)) values[i] = null;
-            RefreshForms();
+            model.ClearConflictingForms();
+            ShowForms();
         };
-        type.SelectedIndexChanged += (_, _) => RefreshForms();
-        title.TextChanged += (_, _) => RefreshValidation();
-        foreach (var (_, input, _) in typedFields) input.TextChanged += (_, _) => RefreshValidation();
-        RefreshForms();
+        conflictingForms = CreateFormPager(markConflicts: true);
+        conflicts = new Border { Padding = 8, Stroke = new SolidColorBrush(Color.FromArgb("#C7435B")),
+            StrokeThickness = 2, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 9 },
+            Content = new VerticalStackLayout { Spacing = 6, Children = { conflictTitle, conflictingForms, clearConflicts } }, IsVisible = false };
+        fields.Add(conflicts);
+        fittingForms = CreateFormPager(markConflicts: false);
+        formsSection = AddSection(fields, "Inflected forms", group => group.Add(fittingForms));
+        ShowForms();
+    }
 
-        changes.Add(() =>
+    private CardFormPager CreateFormPager(bool markConflicts) => new(i =>
+    {
+        var input = new Entry { Text = model.FormValue(i), FlowDirection = Direction(model.Card.SourceLanguage) };
+        var row = new VerticalStackLayout();
+        AddLabeledInput(row, model.FormLabel(i), input);
+        var frame = new Border { Padding = 4, Content = row, StrokeThickness = markConflicts ? 1 : 0,
+            Stroke = new SolidColorBrush(Color.FromArgb("#C7435B")) };
+        input.TextChanged += (_, _) =>
         {
-            if (SelectedType() == defaultType) return null;
-            string? before = card.PartOfSpeech;
-            card.PartOfSpeech = SelectedType();
-            return () => card.PartOfSpeech = before;
-        });
-        changes.Add(() =>
+            model.SetFormValue(i, input.Text);
+            if (markConflicts) frame.StrokeThickness = model.IsConflictingForm(i) ? 1 : 0;
+        };
+        return frame;
+    });
+
+    private void ShowForms()
+    {
+        conflictingForms.SetForms(model.ConflictingForms());
+        var fitting = model.FittingForms().ToArray();
+        fittingForms.SetForms(fitting);
+        formsSection.IsVisible = fitting.Length > 0;
+        ShowValidation();
+    }
+
+    private void ShowValidation()
+    {
+        if (warning == null) return;
+        foreach (var (frame, field) in grammarFrames)
         {
-            if (!values.Where((value, i) => Clean(value) != Clean(forms[i].Text)).Any()) return null;
-            card.DictionaryForms = forms.Select((form, i) => Clean(values[i]) == Clean(form.Text)
-                    ? i < savedForms.Count ? form : null
-                    : Clean(values[i]) is { } text ? form with { Text = text } : null)
-                .OfType<DictionaryForm>().ToList();
-            return () => card.DictionaryForms = savedForms;
-        });
+            frame.IsVisible = field.IsShown;
+            frame.StrokeThickness = field.IsIncompatible ? 2 : 0;
+            frame.Stroke = new SolidColorBrush(field.IsIncompatible ? Color.FromArgb("#C7435B") : Colors.Transparent);
+        }
+        conflictTitle.Text = $"{UiLanguage.Get("Incompatible forms")} ({model.ConflictCount})";
+        conflicts.IsVisible = model.ConflictCount > 0;
+        warning.IsVisible = model.ShowWarning;
+        save.IsEnabled = model.CanSave;
     }
 
     private async Task CloseAsync()
@@ -283,10 +192,6 @@ internal sealed class CardEditPage : ContentPage
         completion.TrySetResult(Saved);
     }
 
-    private static bool UsesLemma(Card card) => card.CardType == CardType.Word &&
-        string.Equals(card.PartOfSpeech, "verb", StringComparison.OrdinalIgnoreCase) &&
-        !string.IsNullOrWhiteSpace(card.Lemma);
-
     private static Button SecondaryButton(string text)
     {
         var button = new Button { Text = text, BorderWidth = 1, CornerRadius = 12, Padding = new Thickness(12, 4) };
@@ -300,9 +205,28 @@ internal sealed class CardEditPage : ContentPage
         language == null ? FlowDirection.MatchParent :
         LanguageRegistry.Default.Find(language)?.RightToLeft == true ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    // Creates an entry or editor bound to the field's text.
+    private static InputView AddInput(VerticalStackLayout group, EditField field)
+    {
+        InputView input = field.IsMultiline
+            ? new Editor { AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 64 }
+            : new Entry { MinimumHeightRequest = 38 };
+        input.FlowDirection = Direction(field.Language);
+        input.BindingContext = field;
+        input.SetBinding(InputView.TextProperty, nameof(EditField.Text), BindingMode.TwoWay);
+        AddLabeledInput(group, field.Label, input);
+        return input;
+    }
 
-    private static void AddField(VerticalStackLayout group, string label, InputView input)
+    private InputView AddExampleInputs(VerticalStackLayout group, ExampleFields example)
+    {
+        var text = AddInput(group, example.Text);
+        text.MinimumHeightRequest = 58;
+        AddInput(group, example.Translation).MinimumHeightRequest = 46;
+        return text;
+    }
+
+    private static void AddLabeledInput(VerticalStackLayout group, string label, InputView input)
     {
         var row = new VerticalStackLayout { Spacing = 4 };
         string caption = UiLanguage.Get(label);
@@ -313,6 +237,7 @@ internal sealed class CardEditPage : ContentPage
         group.Add(row);
     }
 
+    // A folded section; its inputs are created the first time it is opened.
     private static VerticalStackLayout AddSection(VerticalStackLayout group, string title, Action<VerticalStackLayout> populate)
     {
         var content = new VerticalStackLayout { IsVisible = false, Spacing = 12 };
@@ -333,92 +258,5 @@ internal sealed class CardEditPage : ContentPage
         var section = new VerticalStackLayout { Spacing = 8, Children = { toggle, content } };
         group.Add(section);
         return section;
-    }
-
-    private void Track(InputView input, string? baseline, Action<string?> write, Func<string?> read)
-    {
-        changes.Add(() =>
-        {
-            string? value = Clean(input.Text);
-            if (value == Clean(baseline)) return null;
-            string? previous = read();
-            write(value);
-            return () => write(previous);
-        });
-    }
-
-    private void AddText(VerticalStackLayout group, string label, Func<string?> read, Action<string?> write,
-        string? language = null, bool multiline = false)
-    {
-        string? baseline = read();
-        InputView input = multiline ? new Editor { AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 64 } :
-            new Entry { MinimumHeightRequest = 38 };
-        input.Text = baseline;
-        input.FlowDirection = Direction(language);
-        AddField(group, label, input);
-        Track(input, baseline, write, read);
-    }
-
-    private void AddList(VerticalStackLayout group, string label, Func<List<string>?> read, Action<List<string>> write)
-    {
-        string baseline = string.Join("\n", read() ?? []);
-        var input = new Editor { Text = baseline, AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 64 };
-        AddField(group, label, input);
-        changes.Add(() =>
-        {
-            if (Clean(input.Text) == Clean(baseline)) return null;
-            var previous = read();
-            write((input.Text ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList());
-            return () => write(previous!);
-        });
-    }
-
-    private Editor AddExample(VerticalStackLayout group, DictionaryExample? original, string? text)
-    {
-        string translationLanguage = original?.TranslationLanguage ?? card.TranslationLanguage;
-        var source = new Editor { Text = text, AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 58,
-            FlowDirection = Direction(original?.Language ?? card.SourceLanguage) };
-        var translation = new Editor { Text = original?.Translation, AutoSize = EditorAutoSizeOption.TextChanges,
-            MinimumHeightRequest = 46, FlowDirection = Direction(translationLanguage) };
-        string label = $"{UiLanguage.Get("Example")} {exampleFields.Count + 1}";
-        AddField(group, label, source);
-        AddField(group, $"{UiLanguage.Get("Example translation")} · {translationLanguage.ToUpperInvariant()}", translation);
-        exampleFields.Add((original, source, translation));
-        return source;
-    }
-
-    private Action? ApplyExamples()
-    {
-        var structured = new List<DictionaryExample>();
-        var simple = new List<string>();
-        foreach (var (original, source, translated) in exampleFields)
-        {
-            if (Clean(source.Text) is not { } text) continue;
-            string? translation = Clean(translated.Text);
-            if (original == null && translation == null) simple.Add(text);
-            else if (original == null)
-                structured.Add(new(text, translation, card.SourceLanguage, card.TranslationLanguage));
-            else if (text == Clean(original.Text) && translation == Clean(original.Translation)) structured.Add(original);
-            else
-                structured.Add(original with
-                {
-                    Text = text, Translation = translation,
-                    TranslationLanguage = original.TranslationLanguage ?? card.TranslationLanguage,
-                    Reference = text == Clean(original.Text) ? original.Reference : null,
-                    EnglishTranslation = (original.TranslationLanguage ?? card.TranslationLanguage) == "en"
-                        ? translation : text == Clean(original.Text) ? original.EnglishTranslation : null
-                });
-        }
-
-        if (structured.SequenceEqual(card.DictionaryExamples) && simple.SequenceEqual(card.Examples)) return null;
-        var previousStructured = card.DictionaryExamples;
-        var previousSimple = card.Examples;
-        card.DictionaryExamples = structured;
-        card.Examples = simple;
-        return () =>
-        {
-            card.DictionaryExamples = previousStructured;
-            card.Examples = previousSimple;
-        };
     }
 }

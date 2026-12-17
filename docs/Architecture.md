@@ -29,13 +29,16 @@ Rules of thumb:
 - `IAiProviderSettings` → `AiProviderSettings` (chosen AI provider, model, API keys in secure storage)
 - `ICardCompletionService` → `CardCompletionService` (fills cards: dictionary, then AI, then local translation)
 - `IDictionaryService` → `SqliteDictionaryService`, plus the dictionary installers
-- `IPageFactory` → `PageFactory` (creates every page with its dependencies)
+- `ILanguagePackageStatus` → `LanguagePackageStatus` (which dictionary and offline model a language pair has)
+- `IUserDialogs` → `UserDialogs` (messages and yes/no questions, so view models do not need a page)
+- `ISpeechService` → `SpeechService` (reads words aloud)
+- `IPageFactory` → `PageFactory` (creates every page with its view model)
 - `ScannerViewModel` (one instance for the app session), `SettingsViewModel`
 - `ScannerView`, `AppShell`
 
 Pages never create other pages with `new`. They ask `IPageFactory`, so a page only gets the services it needs.
-Each page has its own state: `ScannerViewModel`, `LibraryViewModel`, `CardsViewModel`, `SettingsViewModel`,
-and `PracticeFilter` for the practice setup page.
+Each page has its own view model; the table in `docs/Refactor-Map.md` (section 3) lists them.
+The settings view model is split into one view model per section in `ViewModels/Settings/`.
 
 Some helpers stay static on purpose (UI texts, theme, language lists); see `docs/Refactor-Map.md`.
 

@@ -12,15 +12,13 @@ namespace VocaLens.Views;
 public partial class LibraryView : ContentPage
 {
     private readonly IPageFactory pages;
-    private readonly ICardLibrary cardLibrary;
     private readonly LibraryViewModel library;
 
-    /// <summary>Opens the library root, or the folder with <paramref name="folderId"/>.</summary>
-    internal LibraryView(IPageFactory pages, ICardLibrary cardLibrary, Guid? folderId = null)
+    /// <summary>Shows the folder of <paramref name="library"/>.</summary>
+    internal LibraryView(IPageFactory pages, LibraryViewModel library)
     {
         this.pages = pages;
-        this.cardLibrary = cardLibrary;
-        library = new LibraryViewModel(cardLibrary, folderId ?? CardFolder.RootId);
+        this.library = library;
         InitializeComponent();
         BindingContext = library;
         PageHeader.Attach(this, pages, showBack: !library.IsRoot);
@@ -169,11 +167,7 @@ public partial class LibraryView : ContentPage
         ExportFolder.IsEnabled = false;
         try
         {
-            string directory = Path.Combine(FileSystem.CacheDirectory, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, "VocaLens-folder.json");
-            await using (var stream = File.Create(path))
-                await new FolderTransfer(cardLibrary).ExportAsync(library.FolderId, stream);
+            string path = await library.ExportToFileAsync();
             await Share.Default.RequestAsync(new ShareFileRequest(title, new ShareFile(path, "application/json")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -192,7 +186,7 @@ public partial class LibraryView : ContentPage
             var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title });
             if (file == null) return;
             await using var input = await file.OpenReadAsync();
-            var folder = await new FolderTransfer(cardLibrary).ImportAsync(input, library.FolderId);
+            var folder = await library.ImportFolderAsync(input);
             await SaveAsync();
             Reload();
             await DisplayAlertAsync(title, folder.Name, "OK");
@@ -220,9 +214,7 @@ public partial class LibraryView : ContentPage
     private async void ChangeDifficulty(object? sender, int rating)
     {
         if (sender is not DifficultyBar { BindingContext: CardItem row } || !library.Items.Contains(row)) return;
-        if (cardLibrary.TrySaveDifficulty(row.Primary, rating))
-            row.RefreshDifficulty();
-        else
+        if (!library.SetDifficulty(row, rating))
             await DisplayAlertAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Could not save cards on this device."), "OK");
     }
 
