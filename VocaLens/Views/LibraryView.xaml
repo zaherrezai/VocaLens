@@ -39,7 +39,7 @@
      <views:ToolbarCommand x:Name="PasteItems" ImageSource="{DynamicResource V9Icon_paste}" CaptionResource="UiPasteHere" Clicked="PasteHere"/>
      <views:ToolbarCommand x:Name="SortCards" ImageSource="{DynamicResource V9Icon_sort}" CaptionResource="UiOrder" Clicked="ChooseSort"/>
      <views:ToolbarCommand x:Name="ExportFolder" ImageSource="{DynamicResource V9Icon_export}" CaptionResource="UiExportFolder" Clicked="Export"/>
-     <views:ToolbarCommand x:Name="ImportFolder" ImageSource="{DynamicResource V9Icon_export}" CaptionResource="UiImportFolder" Clicked="Import"/>
+     <views:ToolbarCommand x:Name="ImportFolder" ImageSource="{DynamicResource V9Icon_import}" CaptionResource="UiImportFolder" Clicked="Import"/>
     </HorizontalStackLayout>
    </ScrollView>
   </Border>

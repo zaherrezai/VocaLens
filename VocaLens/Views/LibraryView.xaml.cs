@@ -46,7 +46,7 @@ public partial class LibraryView : ContentPage
     {
         library.Reload();
         Title = library.Title;
-        NewCard.IsVisible = ExportFolder.IsVisible = !library.IsRoot;
+        NewCard.IsVisible = !library.IsRoot;
         UpdateToolbar();
     }
 
@@ -65,10 +65,17 @@ public partial class LibraryView : ContentPage
             LibraryViewModel.SelectionState.All => "Deselect all",
             _ => "Select all"
         }));
+        // Show only the buttons that make sense now, so the toolbar stays short
+        // and Import/Export are not pushed out of view.
+        bool selecting = library.IsSelecting;
         bool any = library.SelectedCount > 0;
+        DeleteItems.IsVisible = CopyItems.IsVisible = CutItems.IsVisible = RenameFolder.IsVisible = selecting;
         DeleteItems.IsEnabled = CopyItems.IsEnabled = CutItems.IsEnabled = any;
         RenameFolder.IsEnabled = library.CanRename;
+        PasteItems.IsVisible = library.CanPaste;
         PasteItems.IsEnabled = library.CanPaste;
+        ImportFolder.IsVisible = !selecting;
+        ExportFolder.IsVisible = !selecting && !library.IsRoot;
     }
 
     private async Task<bool> SaveAsync()
