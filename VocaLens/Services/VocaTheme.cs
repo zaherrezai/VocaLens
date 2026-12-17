@@ -1,5 +1,6 @@
 namespace VocaLens.Services;
 
+/// <summary>Colors, fonts and card styles of the app.</summary>
 internal static class VocaTheme
 {
     internal static readonly string[] Names = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender"];
@@ -11,6 +12,7 @@ internal static class VocaTheme
     internal static int FontSelection => Math.Clamp(Preferences.Default.Get(FontPreference, 0), 0, FontNames.Length - 1);
     internal static int CardSelection => Math.Clamp(Preferences.Default.Get(CardPreference, 0), 0, CardNames.Length - 1);
 
+    /// <summary>Applies and saves the interface font.</summary>
     internal static void SelectFont(Application app, int index)
     {
         if (index < 0 || index >= FontNames.Length) return;
@@ -18,6 +20,7 @@ internal static class VocaTheme
         Apply(app);
     }
 
+    /// <summary>Applies and saves the card color style.</summary>
     internal static void SelectCard(Application app, int index)
     {
         if (index < 0 || index >= CardNames.Length) return;
@@ -25,6 +28,7 @@ internal static class VocaTheme
         Apply(app);
     }
 
+    /// <summary>One color set of a theme.</summary>
     private sealed record Palette(string Canvas, string Surface, string Raised, string Text, string Muted,
         string Accent, string Primary, string Soft, string OnSoft, string Border);
 
@@ -61,6 +65,7 @@ internal static class VocaTheme
         }
     }
 
+    /// <summary>Applies the saved theme when the app starts.</summary>
     internal static void Initialize(Application app)
     {
         app.RequestedThemeChanged += (_, _) => Apply(app);
@@ -68,6 +73,7 @@ internal static class VocaTheme
         Apply(app);
     }
 
+    /// <summary>Applies and saves a theme.</summary>
     internal static void Select(Application app, int index)
     {
         if (index < 0 || index >= Names.Length) return;

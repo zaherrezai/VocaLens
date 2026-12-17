@@ -4,13 +4,18 @@ using VocaLens.Services;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
+using VocaLens.Services.Ai;
+using VocaLens.Services.Cards;
+using Microsoft.Extensions.DependencyInjection;
 using VocaLens.ViewModels;
 using VocaLens.Views;
 
 namespace VocaLens
 {
+    /// <summary>Builds the app and registers all services for dependency injection.</summary>
     public static class MauiProgram
     {
+        /// <summary>Creates the .NET MAUI app.</summary>
         public static MauiApp CreateMauiApp()
         {
             SQLitePCL.Batteries_V2.Init();
@@ -28,26 +33,50 @@ namespace VocaLens
             builder.ConfigureMauiHandlers(handlers =>
                 handlers.AddHandler<Views.CardSurface, Views.CardSurfaceHandler>());
 #endif
-            builder.Services.AddSingleton<ILanguageRegistry, LanguageRegistry>();
-            builder.Services.AddSingleton<IResourcePackageManager, ResourcePackageManager>();
-            builder.Services.AddSingleton<IDictionaryInstaller, JsonlDictionaryImporter>();
-            builder.Services.AddSingleton<IDictionaryPackageInstaller, DictionaryPackageInstaller>();
-            builder.Services.AddSingleton<IDictionaryService, SqliteDictionaryService>();
-
-            // Card library: files on disk, in-memory folder tree, and the screens that use them.
-            builder.Services.AddSingleton<ICardStore>(_ => new FileCardStore(FileSystem.AppDataDirectory,
-                () => System.Text.Json.JsonSerializer.Deserialize<List<string>>(
-                    Preferences.Default.Get("library.folders", "[]")) ?? []));
-            builder.Services.AddSingleton<ICardLibrary, CardLibrary>();
-            builder.Services.AddSingleton<ScannerViewModel>();
-            builder.Services.AddTransient(services => new ScannerView(services.GetRequiredService<ScannerViewModel>()));
-            builder.Services.AddTransient<AppShell>();
+            RegisterServices(builder.Services);
 
 #if DEBUG
     		builder.Logging.AddDebug();
 #endif
 
             return builder.Build();
+        }
+
+        /// <summary>
+        /// Registers every service, view model and page factory. See docs/Architecture.md for what each one does.
+        /// </summary>
+        private static void RegisterServices(IServiceCollection services)
+        {
+            // Platform services from .NET MAUI.
+            services.AddSingleton(Preferences.Default);
+            services.AddSingleton(SecureStorage.Default);
+
+            // Languages, downloads and dictionaries. The static Default instances are the same objects DI hands out.
+            services.AddSingleton<ILanguageRegistry>(LanguageRegistry.Default);
+            services.AddSingleton<IResourcePackageManager>(ResourcePackageManager.Default);
+            services.AddSingleton<IDictionaryInstaller, JsonlDictionaryImporter>();
+            services.AddSingleton<IDictionaryPackageInstaller, DictionaryPackageInstaller>();
+            services.AddSingleton<IDictionaryService, SqliteDictionaryService>();
+            services.AddSingleton<DictionaryCardEnrichment>();
+
+            // Card library: files on disk and the in-memory folder tree.
+            services.AddSingleton<ICardStore>(provider => new FileCardStore(FileSystem.AppDataDirectory,
+                () => System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                    provider.GetRequiredService<IPreferences>().Get("library.folders", "[]")) ?? []));
+            services.AddSingleton<ICardLibrary, CardLibrary>();
+
+            // Card creation and the shared status line.
+            services.AddSingleton<IAppStatus, AppStatus>();
+            services.AddSingleton<IAiProviderSettings, AiProviderSettings>();
+            services.AddSingleton<ICardCompletionService, CardCompletionService>();
+
+            // View models and pages.
+            services.AddSingleton<ScannerViewModel>();
+            services.AddTransient<SettingsViewModel>();
+            services.AddSingleton<IPageFactory, PageFactory>();
+            services.AddTransient(provider => new ScannerView(
+                provider.GetRequiredService<ScannerViewModel>(), provider.GetRequiredService<IPageFactory>()));
+            services.AddTransient<AppShell>();
         }
     }
 }

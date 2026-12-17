@@ -13,7 +13,8 @@ internal static class LegacyLibraryMigration
     // Names the old version used for cards without a real folder. Those cards go to the library root.
     private static readonly HashSet<string> RootNames = new(StringComparer.OrdinalIgnoreCase) { "Earlier cards", "Unfiled" };
 
-    internal static LibrarySnapshot Convert(IReadOnlyList<CardDraft> legacyCards, IReadOnlyList<string> legacyFolderNames)
+    /// <summary>Converts the old flat card list into the folder tree. No card is dropped.</summary>
+    internal static LibrarySnapshot Convert(IReadOnlyList<Card> legacyCards, IReadOnlyList<string> legacyFolderNames)
     {
         var root = new CardFolder { Id = CardFolder.RootId, ParentId = null };
         var folders = new List<CardFolder> { root };
@@ -38,7 +39,7 @@ internal static class LegacyLibraryMigration
         // Keep empty folders the user created in the old version.
         foreach (string name in legacyFolderNames) FolderFor(name);
 
-        var cards = new List<CardDraft>();
+        var cards = new List<Card>();
         var usedIds = new HashSet<Guid>();
         foreach (var original in legacyCards)
         {
@@ -56,12 +57,12 @@ internal static class LegacyLibraryMigration
         return new LibrarySnapshot(cards, folders);
     }
 
-    private static CardDraft WithNewId(CardDraft card, HashSet<Guid> usedIds)
+    private static Card WithNewId(Card card, HashSet<Guid> usedIds)
     {
         var node = JsonSerializer.SerializeToNode(card)!.AsObject();
         Guid id;
         do id = Guid.NewGuid(); while (!usedIds.Add(id));
-        node[nameof(CardDraft.Id)] = id;
-        return node.Deserialize<CardDraft>()!;
+        node[nameof(Card.Id)] = id;
+        return node.Deserialize<Card>()!;
     }
 }

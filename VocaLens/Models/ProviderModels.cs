@@ -2,11 +2,13 @@
 
 namespace VocaLens.Models;
 
+/// <summary>The list of cards an AI provider returns as JSON.</summary>
 internal sealed class GeminiCardResponse
 {
     public List<GeminiCard> Cards { get; set; } = new();
 }
 
+/// <summary>One card as returned by an AI provider (Gemini, OpenAI or a compatible server).</summary>
 internal sealed class GeminiCard
 {
     public Guid Id { get; set; }
@@ -34,7 +36,8 @@ internal sealed class GeminiCard
     public string? GrammarNotes { get; set; }
 }
 
-internal sealed class AiSettings
+/// <summary>Optional local file (gemini.local.json) with provider keys and models for development.</summary>
+internal sealed class AiSettingsFile
 {
     public string Provider { get; set; } = "Google Gemini";
     public string? ApiKey { get; set; }
@@ -43,6 +46,7 @@ internal sealed class AiSettings
     public ProviderSettings Custom { get; set; } = new();
 }
 
+/// <summary>Connection settings for one AI provider.</summary>
 internal sealed class ProviderSettings
 {
     public string? BaseUrl { get; set; }

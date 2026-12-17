@@ -4,29 +4,35 @@ using System.Text;
 using System.Windows.Input;
 namespace VocaLens.ViewModels
 {
+    /// <summary>An ICommand that runs a method; used for XAML command bindings.</summary>
     internal class RelayCommand : ICommand
     {
         private readonly Action? _execute;
         private readonly Action<object?>? _executeWithParameter;
         private readonly Func<Task>? _executeAsync;
         public event EventHandler? CanExecuteChanged;
-        public RelayCommand(Func<Task> executeAsync) // Sets an async action
+        /// <summary>Sets an async action.</summary>
+        public RelayCommand(Func<Task> executeAsync)
         {
             _executeAsync = executeAsync;
         }
-        public RelayCommand (Action execute) // Sets an action
+        /// <summary>Sets an action.</summary>
+        public RelayCommand (Action execute)
         {
             _execute = execute;
         }
-        public RelayCommand(Action<object?> executeWithParameter) // Sets a parameter action
+        /// <summary>Sets a parameter action.</summary>
+        public RelayCommand(Action<object?> executeWithParameter)
         {
             _executeWithParameter = executeWithParameter;
         }
-        public bool CanExecute(object? parameter) // Allows command execution
+        /// <summary>Allows command execution.</summary>
+        public bool CanExecute(object? parameter)
         {
             return true;
         }
-        public async void Execute(object? parameter) // Runs the command
+        /// <summary>Runs the command.</summary>
+        public async void Execute(object? parameter)
         {
             if (_executeAsync != null)
             {

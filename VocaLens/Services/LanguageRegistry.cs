@@ -2,12 +2,14 @@ using VocaLens.Models;
 
 namespace VocaLens.Services;
 
+/// <summary>All languages the app knows and what it can do with each.</summary>
 internal interface ILanguageRegistry
 {
     LanguageDefinition[] All { get; }
     LanguageDefinition? Find(string code);
 }
 
+/// <summary>The built-in list of languages and their OCR and dictionary packages.</summary>
 internal sealed class LanguageRegistry : ILanguageRegistry
 {
 #if WINDOWS
@@ -104,6 +106,7 @@ internal sealed class LanguageRegistry : ILanguageRegistry
         )
     ];
 
+    /// <inheritdoc/>
     public LanguageDefinition? Find(string code) =>
         All.FirstOrDefault(x => x.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
 }

@@ -34,18 +34,22 @@ internal sealed class CardLibrary : ICardLibrary
         }
     }
 
-    public ObservableCollection<CardDraft> Cards { get; } = [];
+    public ObservableCollection<Card> Cards { get; } = [];
     public CardFolder Root { get; }
     public bool IsReadable { get; } = true;
+    /// <inheritdoc/>
     public int UnreadableCardCount => store.UnreadableCardFiles.Count;
 
+    /// <inheritdoc/>
     public CardFolder? FindFolder(Guid id) => folders.GetValueOrDefault(id);
 
+    /// <inheritdoc/>
     public IReadOnlyList<CardFolder> ChildFolders(Guid folderId) => folders.Values
         .Where(folder => folder.ParentId == folderId)
         .OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)
         .ToList();
 
+    /// <inheritdoc/>
     public IReadOnlyList<(CardFolder Folder, int Depth)> Descendants(Guid folderId)
     {
         var result = new List<(CardFolder, int)>();
@@ -61,27 +65,32 @@ internal sealed class CardLibrary : ICardLibrary
         return result;
     }
 
+    /// <inheritdoc/>
     public string PathOf(Guid folderId) => string.Join(" / ", Ancestry(folderId).Reverse()
         .Where(folder => !folder.IsRoot).Select(folder => folder.Name));
 
+    /// <inheritdoc/>
     public bool IsSameOrInside(Guid folderId, Guid ancestorId) => Ancestry(folderId).Any(folder => folder.Id == ancestorId);
 
-    public IReadOnlyList<CardDraft> CardsIn(Guid folderId, bool includeSubfolders = false)
+    /// <inheritdoc/>
+    public IReadOnlyList<Card> CardsIn(Guid folderId, bool includeSubfolders = false)
     {
         if (!folders.TryGetValue(folderId, out var folder)) return [];
         var byId = CardsById();
         var ids = includeSubfolders
             ? folder.CardIds.Concat(Descendants(folderId).SelectMany(entry => entry.Folder.CardIds)).Distinct()
             : folder.CardIds;
-        return ids.Select(id => byId.GetValueOrDefault(id)).OfType<CardDraft>().ToList();
+        return ids.Select(id => byId.GetValueOrDefault(id)).OfType<Card>().ToList();
     }
 
-    public IReadOnlyList<CardFolder> FoldersContaining(CardDraft card)
+    /// <inheritdoc/>
+    public IReadOnlyList<CardFolder> FoldersContaining(Card card)
     {
         var linked = folders.Values.Where(folder => folder.CardIds.Contains(card.Id)).ToList();
         return linked.Count > 0 || !Cards.Contains(card) ? linked : [Root];
     }
 
+    /// <inheritdoc/>
     public bool IsNameAvailable(Guid parentId, string name, Guid? ignoring = null)
     {
         name = name.Trim();
@@ -90,6 +99,7 @@ internal sealed class CardLibrary : ICardLibrary
             folder.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <inheritdoc/>
     public CardFolder? CreateFolder(Guid parentId, string name, FolderKind kind = FolderKind.Personal)
     {
         if (!folders.ContainsKey(parentId) || !IsNameAvailable(parentId, name)) return null;
@@ -98,12 +108,14 @@ internal sealed class CardLibrary : ICardLibrary
         return folder;
     }
 
+    /// <inheritdoc/>
     public CardFolder CreateUniqueFolder(Guid parentId, string name, FolderKind kind = FolderKind.Personal)
     {
         if (!folders.ContainsKey(parentId)) parentId = CardFolder.RootId;
         return CreateFolder(parentId, UniqueName(parentId, name), kind)!;
     }
 
+    /// <inheritdoc/>
     public bool RenameFolder(Guid folderId, string name)
     {
         if (!folders.TryGetValue(folderId, out var folder) || folder.IsRoot ||
@@ -112,6 +124,7 @@ internal sealed class CardLibrary : ICardLibrary
         return true;
     }
 
+    /// <inheritdoc/>
     public bool MoveFolder(Guid folderId, Guid newParentId)
     {
         if (!folders.TryGetValue(folderId, out var folder) || folder.IsRoot || !folders.ContainsKey(newParentId) ||
@@ -122,6 +135,7 @@ internal sealed class CardLibrary : ICardLibrary
         return true;
     }
 
+    /// <inheritdoc/>
     public CardFolder? CopyFolder(Guid folderId, Guid newParentId)
     {
         if (!folders.TryGetValue(folderId, out var source) || source.IsRoot || !folders.ContainsKey(newParentId))
@@ -149,6 +163,7 @@ internal sealed class CardLibrary : ICardLibrary
         return top;
     }
 
+    /// <inheritdoc/>
     public int DeleteFolders(IEnumerable<Guid> folderIds)
     {
         var removed = folderIds.Where(id => id != CardFolder.RootId && folders.ContainsKey(id))
@@ -162,26 +177,30 @@ internal sealed class CardLibrary : ICardLibrary
         return deleted.Length;
     }
 
-    public void AddCard(CardDraft card, Guid folderId)
+    /// <inheritdoc/>
+    public void AddCard(Card card, Guid folderId)
     {
         if (!Cards.Contains(card)) Cards.Add(card);
         LinkCard(card, folderId);
     }
 
-    public void LinkCard(CardDraft card, Guid folderId)
+    /// <inheritdoc/>
+    public void LinkCard(Card card, Guid folderId)
     {
         if (!folders.TryGetValue(folderId, out var folder)) folder = Root;
         if (!folder.CardIds.Contains(card.Id)) folder.CardIds.Add(card.Id);
     }
 
-    public void UnlinkCard(CardDraft card, Guid folderId)
+    /// <inheritdoc/>
+    public void UnlinkCard(Card card, Guid folderId)
     {
         if (!folders.TryGetValue(folderId, out var folder)) return;
         folder.CardIds.Remove(card.Id);
         if (!folders.Values.Any(other => other.CardIds.Contains(card.Id))) Root.CardIds.Add(card.Id);
     }
 
-    public void DeleteCards(IEnumerable<CardDraft> cards)
+    /// <inheritdoc/>
+    public void DeleteCards(IEnumerable<Card> cards)
     {
         foreach (var card in cards.ToArray())
         {
@@ -190,6 +209,7 @@ internal sealed class CardLibrary : ICardLibrary
         }
     }
 
+    /// <inheritdoc/>
     public bool TrySave()
     {
         if (!IsReadable) return false;
@@ -234,9 +254,9 @@ internal sealed class CardLibrary : ICardLibrary
             yield return current;
     }
 
-    private Dictionary<Guid, CardDraft> CardsById()
+    private Dictionary<Guid, Card> CardsById()
     {
-        var result = new Dictionary<Guid, CardDraft>();
+        var result = new Dictionary<Guid, Card>();
         foreach (var card in Cards) result.TryAdd(card.Id, card);
         return result;
     }

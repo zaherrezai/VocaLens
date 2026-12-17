@@ -19,6 +19,7 @@ namespace VocaLens.WinUI
             this.InitializeComponent();
         }
 
+        /// <inheritdoc/>
         protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
     }
 

@@ -11,10 +11,11 @@ namespace VocaLens.ViewModels;
 /// </summary>
 internal sealed class LibraryViewModel : BaseViewModel
 {
+    /// <summary>Selection mode of the library page.</summary>
     internal enum SelectionState { Off, Some, All }
 
     /// <summary>Copied or cut items. Shared by all library pages so items can be pasted into another folder.</summary>
-    private sealed record Clipboard(Guid SourceFolderId, Guid[] FolderIds, CardDraft[] Cards, bool Cut);
+    private sealed record Clipboard(Guid SourceFolderId, Guid[] FolderIds, Card[] Cards, bool Cut);
     private static Clipboard? clipboard;
 
     internal static readonly string[] SortOptions = ["Newest first", "Oldest first", "A–Z", "Z–A", "Urgent first"];
@@ -66,11 +67,12 @@ internal sealed class LibraryViewModel : BaseViewModel
     internal int SelectedCount => Items.Count(item => item.Selected);
     internal FolderItem[] SelectedFolders => Items.OfType<FolderItem>().Where(item => item.Selected).ToArray();
     internal CardItem[] SelectedCardRows => Items.OfType<CardItem>().Where(item => item.Selected).ToArray();
-    internal CardDraft[] SelectedCards => SelectedCardRows.SelectMany(row => row.Members).Distinct().ToArray();
+    internal Card[] SelectedCards => SelectedCardRows.SelectMany(row => row.Members).Distinct().ToArray();
     internal bool CanRename => SelectedFolders.Length == 1 && SelectedCardRows.Length == 0;
     internal bool CanPaste => clipboard is { } saved && (saved.FolderIds.Length > 0 || saved.Cards.Length > 0) &&
         !(saved.Cut && saved.SourceFolderId == FolderId);
 
+    /// <summary>Reads the subfolders and cards of this folder again, keeping the current selection.</summary>
     internal void Reload()
     {
         var selectedFolders = SelectedFolders.Select(item => item.Folder.Id).ToHashSet();
@@ -80,7 +82,7 @@ internal sealed class LibraryViewModel : BaseViewModel
         foreach (var folder in library.ChildFolders(FolderId))
         {
             int subfolders = library.ChildFolders(folder.Id).Count;
-            int cards = library.CardsIn(folder.Id, includeSubfolders: true).Select(CardIdentity.Word).Distinct().Count();
+            int cards = library.CardsIn(folder.Id, includeSubfolders: true).Select(CardIdentity.WordKey).Distinct().Count();
             Items.Add(new FolderItem(folder, subfolders, cards) { Selected = selectedFolders.Contains(folder.Id) });
         }
 
@@ -93,7 +95,7 @@ internal sealed class LibraryViewModel : BaseViewModel
             4 => members.OrderByDescending(card => card.IsUrgent).ThenBy(card => card.DisplayText),
             _ => members.OrderByDescending(card => card.CreatedAt)
         };
-        foreach (var group in ordered.GroupBy(CardIdentity.Word))
+        foreach (var group in ordered.GroupBy(CardIdentity.WordKey))
         {
             var row = new CardItem(group.ToArray());
             row.Selected = row.Members.Any(card => selectedCards.Contains(card.Id));
@@ -118,16 +120,20 @@ internal sealed class LibraryViewModel : BaseViewModel
             ClearSelection();
     }
 
+    /// <summary>Clears the selection and leaves selection mode.</summary>
     internal void ClearSelection()
     {
         foreach (var item in Items) item.Selected = false;
         IsSelecting = false;
     }
 
+    /// <summary>Selects or unselects one row.</summary>
     internal void Toggle(LibraryItem item) => item.Selected = !item.Selected;
 
+    /// <summary>Creates a subfolder here. Returns null when the name is taken or empty.</summary>
     internal CardFolder? CreateFolder(string name) => library.CreateFolder(FolderId, name);
 
+    /// <summary>Renames the one selected folder. Returns false when the name is taken.</summary>
     internal bool RenameSelectedFolder(string name) =>
         CanRename && library.RenameFolder(SelectedFolders[0].Folder.Id, name);
 
@@ -142,8 +148,10 @@ internal sealed class LibraryViewModel : BaseViewModel
         return removed + cards.Length;
     }
 
+    /// <summary>Puts the selected folders and cards on the clipboard for pasting elsewhere.</summary>
     internal void CopySelected() => StoreSelection(cut: false);
 
+    /// <summary>Like copy, but pasting moves them out of this folder.</summary>
     internal void CutSelected() => StoreSelection(cut: true);
 
     private void StoreSelection(bool cut)
@@ -176,12 +184,13 @@ internal sealed class LibraryViewModel : BaseViewModel
     }
 
     /// <summary>Cards in this folder and its subfolders, for practice and export.</summary>
-    internal IReadOnlyList<CardDraft> AllCards() => library.CardsIn(FolderId, includeSubfolders: true);
+    internal IReadOnlyList<Card> AllCards() => library.CardsIn(FolderId, includeSubfolders: true);
 
     /// <summary>Card rows as decks of language variants, for the card viewer.</summary>
-    internal CardDraft[][] Deck(IEnumerable<CardItem> rows) => rows.Select(item => item.Members
+    internal Card[][] Deck(IEnumerable<CardItem> rows) => rows.Select(item => item.Members
         .GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase)
-        .Select(CardIdentity.Best).ToArray()).ToArray();
+        .Select(CardIdentity.MostComplete).ToArray()).ToArray();
 
+    /// <summary>Saves the library. Returns false when saving failed.</summary>
     internal bool Save() => library.TrySave();
 }

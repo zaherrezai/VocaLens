@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace VocaLens
 {
+    /// <summary>Shell that hosts the scanner page; other pages are pushed on its navigation stack.</summary>
     public partial class AppShell : Shell
     {
         public AppShell(IServiceProvider services)

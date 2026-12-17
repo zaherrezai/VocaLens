@@ -21,6 +21,7 @@ internal sealed class CardFolder
     internal bool IsRoot => Id == RootId;
 }
 
+/// <summary>Who created a folder.</summary>
 internal enum FolderKind
 {
     /// <summary>Created by the user.</summary>

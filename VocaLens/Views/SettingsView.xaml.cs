@@ -4,12 +4,16 @@ using VocaLens.Services.Packages;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Models;
 using VocaLens.Services.Translation;
+using VocaLens.Services.Storage;
 
 namespace VocaLens.Views;
 
+/// <summary>Settings page: languages, appearance, online AI, offline models, downloads and support.</summary>
 public partial class SettingsView : ContentPage
 {
-    private readonly ScannerViewModel model;
+    private readonly IPageFactory pages;
+    private readonly SettingsViewModel model;
+    private readonly ICardLibrary library;
     private readonly LanguageDefinition[] sourceLanguages = LanguageRegistry.Default.All
         .Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationSource)).ToArray();
     private readonly LanguageDefinition[] targetLanguages = LanguageRegistry.Default.All
@@ -19,12 +23,14 @@ public partial class SettingsView : ContentPage
     private readonly Dictionary<string, PageHeader.MenuItem> categoryItems = [];
     private string? activeCategory;
 
-    internal SettingsView(ScannerViewModel model) // Opens provider preferences
+    internal SettingsView(IPageFactory pages, SettingsViewModel model, ICardLibrary library)
     {
+        this.pages = pages;
         this.model = model;
+        this.library = library;
         InitializeComponent();
         CheckUpdates.IsVisible = AppUpdates.Supported;
-        PageHeader.Attach(this, model, showHeader: false);
+        PageHeader.Attach(this, pages, showHeader: false);
         BindingContext = model;
         OnlineProviders.ItemsSource = model.Providers.ToArray();
         OnlineProviders.SelectedIndex = Array.IndexOf(OnlineProviders.ItemsSource, model.SelectedProvider);
@@ -44,6 +50,7 @@ public partial class SettingsView : ContentPage
         InitializeOfflineTranslation();
     }
 
+    /// <inheritdoc/>
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -96,6 +103,7 @@ public partial class SettingsView : ContentPage
 
     private void ReturnToCategories(object? sender, EventArgs e) => CloseMobileSection();
 
+    /// <inheritdoc/>
     protected override bool OnBackButtonPressed() => CloseMobileSection() || base.OnBackButtonPressed();
 
     private bool CloseMobileSection()
@@ -218,7 +226,8 @@ public partial class SettingsView : ContentPage
         }
     }
 
-    private void SetThemes() // Shows the saved appearance
+    /// <summary>Shows the saved appearance.</summary>
+    private void SetThemes()
     {
         Themes.ItemsSource = VocaTheme.Names.Select(UiLanguage.Get).ToArray();
         Themes.SelectedIndex = VocaTheme.Selection;
@@ -230,7 +239,7 @@ public partial class SettingsView : ContentPage
 
     private void LoadAppearancePreview()
     {
-        CardDraft[] saved = model.Library
+        Card[] saved = library.Cards
             .Where(card => !string.IsNullOrWhiteSpace(card.Translation) && card.HasLearningDetails)
             .OrderByDescending(card => (card.DictionaryExamples.Count > 0) || card.Examples.Count > 0)
             .Take(3).ToArray();
@@ -238,7 +247,7 @@ public partial class SettingsView : ContentPage
         {
             saved =
             [
-                new CardDraft(CardType.Word, "Haus", [])
+                new Card(CardType.Word, "Haus", [])
                 {
                     PartOfSpeech = "noun", Article = "das", Plural = "Häuser", Genitive = "Hauses",
                     SourceLanguage = "de", TranslationLanguage = "fa", Translation = "خانه",
@@ -247,7 +256,7 @@ public partial class SettingsView : ContentPage
                     DictionaryForms = [new("Hauses", (string[])["genitive"]), new("Häuser", (string[])["plural"])],
                     GrammarTags = ["neuter", "strong"], DictionarySourceUrl = "https://en.wiktionary.org/wiki/Haus"
                 },
-                new CardDraft(CardType.Word, "geben", [])
+                new Card(CardType.Word, "geben", [])
                 {
                     PartOfSpeech = "verb", SourceLanguage = "de", TranslationLanguage = "en", Translation = "to give",
                     Definition = "to give (changing ownership)", DefinitionLanguage = "en",
@@ -258,7 +267,7 @@ public partial class SettingsView : ContentPage
                 }
             ];
         }
-        AppearanceCard.Content = CardsView.CreateAppearancePreview(this, model, saved);
+        AppearanceCard.Content = pages.CreateCardPreview(this, saved);
     }
 
     private void ChangePalette(object? sender, EventArgs e)
@@ -281,7 +290,8 @@ public partial class SettingsView : ContentPage
         UpdateSectionTitles();
     }
 
-    private void ChangeInterface(object? sender, EventArgs e) // Changes the interface language
+    /// <summary>Changes the interface language.</summary>
+    private void ChangeInterface(object? sender, EventArgs e)
     {
         if (!ready || InterfaceLanguage.SelectedIndex < 0) return;
         Preferences.Default.Set("app.language", UiLanguage.Codes[InterfaceLanguage.SelectedIndex]);
@@ -403,7 +413,8 @@ public partial class SettingsView : ContentPage
         }
     }
 
-    private void UpdateScanChoice() // Distinguishes downloads from installed models
+    /// <summary>Distinguishes downloads from installed models.</summary>
+    private void UpdateScanChoice()
     {
         if (!ready) return;
         var language = ScanLanguages.Current;
@@ -427,7 +438,8 @@ public partial class SettingsView : ContentPage
 #endif
     }
 
-    private async void InstallLanguage(object? sender, EventArgs e) // Activates an offline scan language
+    /// <summary>Activates an offline scan language.</summary>
+    private async void InstallLanguage(object? sender, EventArgs e)
     {
         if (ScanLanguages.Current is not { } language || managingPackage || offlineBusy) return;
         managingPackage = true;
@@ -464,7 +476,8 @@ public partial class SettingsView : ContentPage
         ? $"{bytes / 1024d / 1024d:0.0} MB"
         : $"{Math.Max(1, bytes / 1024d):0.0} KB";
 
-    private void ProviderChanged(object? sender, EventArgs e) // Clears key entry on provider change
+    /// <summary>Clears key entry on provider change.</summary>
+    private void ProviderChanged(object? sender, EventArgs e)
     {
         if (!ready) return;
         if (OnlineProviders.SelectedItem is { } provider) model.SelectedProvider = provider;
@@ -472,27 +485,27 @@ public partial class SettingsView : ContentPage
         UpdateSectionTitles();
     }
 
-    private async void SaveKey(object? sender, EventArgs e) // Stores a provider credential
+    /// <summary>Stores a provider credential.</summary>
+    private async void SaveKey(object? sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(Key.Text)) return;
         var provider = model.SelectedProvider;
-        try
+        if (await model.SaveApiKeyAsync(Key.Text))
         {
-            await SecureStorage.Default.SetAsync("provider.key." + provider, Key.Text.Trim());
             Key.Text = string.Empty;
             KeyStatus.Text = $"{provider} · {UiLanguage.Get("Key saved")}";
         }
-        catch (Exception) { KeyStatus.Text = UiLanguage.Get("Secure storage unavailable"); }
+        else KeyStatus.Text = UiLanguage.Get("Secure storage unavailable");
     }
 
-    private void ForgetKey(object? sender, EventArgs e) // Removes the stored credential
+    /// <summary>Removes the stored credential.</summary>
+    private void ForgetKey(object? sender, EventArgs e)
     {
-        try
+        if (model.RemoveApiKey())
         {
-            SecureStorage.Default.Remove("provider.key." + model.SelectedProvider);
             Key.Text = string.Empty;
             KeyStatus.Text = UiLanguage.Get("Saved key removed");
         }
-        catch (Exception) { KeyStatus.Text = UiLanguage.Get("Secure storage unavailable"); }
+        else KeyStatus.Text = UiLanguage.Get("Secure storage unavailable");
     }
 }

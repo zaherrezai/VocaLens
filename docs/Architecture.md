@@ -7,7 +7,7 @@ It is meant as a map for reading and changing the code.
 
 | Layer | Folder | Responsibility |
 | --- | --- | --- |
-| Models | `Models/` | Plain data: `CardDraft`, `CardFolder`, OCR words and selections. No UI, no file access. |
+| Models | `Models/` | Plain data: `Card`, `CardFolder`, OCR words and selections. No UI, no file access. |
 | Services | `Services/` | Work that is independent of a screen: OCR, dictionary, translation, storage. |
 | Storage | `Services/Storage/` | Card library persistence and the folder tree (see below). |
 | View models | `ViewModels/` | Screen state and actions. They talk to services through interfaces. |
@@ -25,11 +25,19 @@ Rules of thumb:
 
 - `ICardStore` → `FileCardStore` (files on disk)
 - `ICardLibrary` → `CardLibrary` (in-memory cards and folder tree)
-- `ScannerViewModel` (one instance for the app session)
+- `IAppStatus` → `AppStatus` (the shared status line, busy flag and Cancel)
+- `IAiProviderSettings` → `AiProviderSettings` (chosen AI provider, model, API keys in secure storage)
+- `ICardCompletionService` → `CardCompletionService` (fills cards: dictionary, then AI, then local translation)
+- `IDictionaryService` → `SqliteDictionaryService`, plus the dictionary installers
+- `IPageFactory` → `PageFactory` (creates every page with its dependencies)
+- `ScannerViewModel` (one instance for the app session), `SettingsViewModel`
 - `ScannerView`, `AppShell`
 
-Other pages still receive `ScannerViewModel` through their constructor. Moving them to their own view models
-is the next refactoring step.
+Pages never create other pages with `new`. They ask `IPageFactory`, so a page only gets the services it needs.
+Each page has its own state: `ScannerViewModel`, `LibraryViewModel`, `CardsViewModel`, `SettingsViewModel`,
+and `PracticeFilter` for the practice setup page.
+
+Some helpers stay static on purpose (UI texts, theme, language lists); see `docs/Refactor-Map.md`.
 
 ## Card library storage
 

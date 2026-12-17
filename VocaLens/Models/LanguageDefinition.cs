@@ -1,5 +1,6 @@
 namespace VocaLens.Models;
 
+/// <summary>What the app can do with a language (scan, translate from, translate to …).</summary>
 [Flags]
 internal enum LanguageCapability
 {
@@ -12,6 +13,7 @@ internal enum LanguageCapability
     OfflineModel = 32
 }
 
+/// <summary>Kind of downloadable package (OCR data, dictionary …).</summary>
 internal enum ResourcePackageType
 {
     Ocr,
@@ -19,6 +21,7 @@ internal enum ResourcePackageType
     OfflineModel
 }
 
+/// <summary>A downloadable package: where it comes from, its size and checksum.</summary>
 internal sealed record ResourcePackageDefinition(
     string Id,
     ResourcePackageType Type,
@@ -32,6 +35,7 @@ internal sealed record ResourcePackageDefinition(
     string? TargetLanguage = null,
     string? BundledAssetPath = null);
 
+/// <summary>A supported language with its name, direction, capabilities and packages.</summary>
 internal sealed record LanguageDefinition(
     string Code,
     string Name,

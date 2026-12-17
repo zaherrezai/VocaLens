@@ -5,6 +5,7 @@ using Microsoft.Maui.ApplicationModel.Communication;
 
 namespace VocaLens.Services;
 
+/// <summary>Opens the mail app with a feedback message and optional diagnostics.</summary>
 internal static class FeedbackEmail
 {
     private const string Subject = "VocaLens feedback";
@@ -21,6 +22,7 @@ internal static class FeedbackEmail
         }
     }
 
+    /// <summary>Opens the mail app with a feedback message to the recipient.</summary>
     internal static async Task ComposeAsync(string recipient, string diagnostics)
     {
         string directory = Path.Combine(FileSystem.CacheDirectory, "sharing-root", Guid.NewGuid().ToString("N"));

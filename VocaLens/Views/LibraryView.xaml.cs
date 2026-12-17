@@ -11,20 +11,25 @@ namespace VocaLens.Views;
 /// </summary>
 public partial class LibraryView : ContentPage
 {
-    private readonly ScannerViewModel model;
+    private readonly IPageFactory pages;
+    private readonly ICardLibrary cardLibrary;
     private readonly LibraryViewModel library;
 
-    internal LibraryView(ScannerViewModel model, Guid? folderId = null) // Opens the library root or a folder
+    /// <summary>Opens the library root, or the folder with <paramref name="folderId"/>.</summary>
+    internal LibraryView(IPageFactory pages, ICardLibrary cardLibrary, Guid? folderId = null)
     {
-        this.model = model;
-        library = new LibraryViewModel(model.CardLibrary, folderId ?? CardFolder.RootId);
+        this.pages = pages;
+        this.cardLibrary = cardLibrary;
+        library = new LibraryViewModel(cardLibrary, folderId ?? CardFolder.RootId);
         InitializeComponent();
         BindingContext = library;
-        PageHeader.Attach(this, model, showBack: !library.IsRoot);
+        PageHeader.Attach(this, pages, showBack: !library.IsRoot);
     }
 
+    /// <summary>True for the top level of the library; the side navigation uses it to avoid opening it twice.</summary>
     internal bool IsLibraryRoot => library.IsRoot;
 
+    /// <inheritdoc/>
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -161,7 +166,7 @@ public partial class LibraryView : ContentPage
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, "VocaLens-folder.json");
             await using (var stream = File.Create(path))
-                await new FolderTransfer(model.CardLibrary).ExportAsync(library.FolderId, stream);
+                await new FolderTransfer(cardLibrary).ExportAsync(library.FolderId, stream);
             await Share.Default.RequestAsync(new ShareFileRequest(title, new ShareFile(path, "application/json")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -180,7 +185,7 @@ public partial class LibraryView : ContentPage
             var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title });
             if (file == null) return;
             await using var input = await file.OpenReadAsync();
-            var folder = await new FolderTransfer(model.CardLibrary).ImportAsync(input, library.FolderId);
+            var folder = await new FolderTransfer(cardLibrary).ImportAsync(input, library.FolderId);
             await SaveAsync();
             Reload();
             await DisplayAlertAsync(title, folder.Name, "OK");
@@ -193,20 +198,22 @@ public partial class LibraryView : ContentPage
         finally { ImportFolder.IsEnabled = true; }
     }
 
-    private async void AddWords(object? sender, EventArgs e) // Filters library words to add here
+    /// <summary>Filters library words to add here.</summary>
+    private async void AddWords(object? sender, EventArgs e)
     {
-        if (!library.IsRoot) await Navigation.PushAsync(new PracticeView(model, null, library.FolderId));
+        if (!library.IsRoot) await Navigation.PushAsync(pages.CreatePracticeSetupPage(null, library.FolderId));
     }
 
-    private async void Practice(object? sender, EventArgs e) // Practice this folder and its subfolders
+    /// <summary>Practice this folder and its subfolders.</summary>
+    private async void Practice(object? sender, EventArgs e)
     {
-        await Navigation.PushAsync(new PracticeView(model, library.IsRoot ? null : library.FolderId));
+        await Navigation.PushAsync(pages.CreatePracticeSetupPage(library.IsRoot ? null : library.FolderId));
     }
 
     private async void ChangeDifficulty(object? sender, int rating)
     {
         if (sender is not DifficultyBar { BindingContext: CardItem row } || !library.Items.Contains(row)) return;
-        if (model.TrySaveDifficulty(row.Primary, rating))
+        if (cardLibrary.TrySaveDifficulty(row.Primary, rating))
             row.RefreshDifficulty();
         else
             await DisplayAlertAsync(UiLanguage.Get("Difficulty"), UiLanguage.Get("Could not save cards on this device."), "OK");
@@ -224,12 +231,12 @@ public partial class LibraryView : ContentPage
         }
         if (item is FolderItem folder)
         {
-            await Navigation.PushAsync(new LibraryView(model, folder.Folder.Id));
+            await Navigation.PushAsync(pages.CreateLibraryPage(folder.Folder.Id));
             return;
         }
         var rows = library.CardRows.ToArray();
         int start = Array.IndexOf(rows, item);
-        if (start >= 0) await Navigation.PushAsync(new CardsView(model, library.Deck(rows), start, library.FolderId));
+        if (start >= 0) await Navigation.PushAsync(pages.CreateFolderCardPage(library.Deck(rows), start, library.FolderId));
     }
 }
 
@@ -239,6 +246,7 @@ public sealed class LibraryItemTemplateSelector : DataTemplateSelector
     public DataTemplate? FolderTemplate { get; set; }
     public DataTemplate? CardTemplate { get; set; }
 
+    /// <inheritdoc/>
     protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
         (item is FolderItem ? FolderTemplate : CardTemplate) ?? new DataTemplate(() => new Label());
 }

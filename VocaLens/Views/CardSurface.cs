@@ -14,10 +14,12 @@ using Microsoft.UI.Xaml.Media;
 
 namespace VocaLens.Views;
 
+/// <summary>The card area that reacts to swipe and tap gestures.</summary>
 public sealed class CardSurface : Grid
 {
     internal event Action<int>? Gesture;
 
+    /// <summary>Turns a finished touch or mouse movement into a swipe or a tap.</summary>
     internal void Complete(Point start, Point end, bool moved)
     {
         double x = end.X - start.X;
@@ -31,6 +33,7 @@ public sealed class CardSurface : Grid
     private Point origin;
     private bool moved;
 
+    /// <inheritdoc/>
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)
     {
         if (args.OldHandler?.PlatformView is UIElement surface)
@@ -45,6 +48,7 @@ public sealed class CardSurface : Grid
         base.OnHandlerChanging(args);
     }
 
+    /// <inheritdoc/>
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
@@ -111,20 +115,24 @@ public sealed class CardSurface : Grid
 }
 
 #if ANDROID
+/// <summary>Android handler that delivers touch gestures to the card surface.</summary>
 internal sealed class CardSurfaceHandler : LayoutHandler
 {
+    /// <inheritdoc/>
     protected override LayoutViewGroup CreatePlatformView() => new TouchSurface(Context)
     {
         CrossPlatformLayout = VirtualView,
         Surface = (CardSurface)VirtualView
     };
 
+    /// <inheritdoc/>
     protected override void DisconnectHandler(LayoutViewGroup platformView)
     {
         if (platformView is TouchSurface surface) surface.Surface = null;
         base.DisconnectHandler(platformView);
     }
 
+    /// <summary>Android view that detects swipes and taps on the card.</summary>
     private sealed class TouchSurface(Context context) : LayoutViewGroup(context)
     {
         private Point origin;
@@ -133,6 +141,7 @@ internal sealed class CardSurfaceHandler : LayoutHandler
         private bool horizontal;
         internal CardSurface? Surface { get; set; }
 
+        /// <inheritdoc/>
         public override bool DispatchTouchEvent(MotionEvent? motion)
         {
             if (motion == null) return base.DispatchTouchEvent(motion);

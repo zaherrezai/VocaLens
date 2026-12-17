@@ -3,6 +3,7 @@ using System.ComponentModel;
 
 namespace VocaLens.Models;
 
+/// <summary>One word recognized in a scanned image, with its position and selection state.</summary>
 internal sealed class WordToken : INotifyPropertyChanged
 {
     public Microsoft.Maui.Graphics.Rect Bounds { get; init; }
@@ -12,7 +13,8 @@ internal sealed class WordToken : INotifyPropertyChanged
     private bool _isInPhraseBasket;
     private bool _isPhraseMode;
 
-    public WordToken(string text, int index, int start, int length) // Stores one word occurrence
+    /// <summary>Stores one word occurrence.</summary>
+    public WordToken(string text, int index, int start, int length)
     {
         Text = text;
         Index = index;
@@ -84,7 +86,8 @@ internal sealed class WordToken : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Changed(params string[] names) // Updates token styles
+    /// <summary>Updates token styles.</summary>
+    private void Changed(params string[] names)
     {
         foreach (string name in names)
         {
@@ -93,9 +96,11 @@ internal sealed class WordToken : INotifyPropertyChanged
     }
 }
 
+/// <summary>A phrase the user built from several scanned words.</summary>
 internal sealed class SelectedPhrase
 {
-    public SelectedPhrase(IEnumerable<WordToken> words) // Stores a word group
+    /// <summary>Stores a word group.</summary>
+    public SelectedPhrase(IEnumerable<WordToken> words)
     {
         Words = new ObservableCollection<WordToken>(words.OrderBy(word => word.Index));
     }
@@ -104,6 +109,7 @@ internal sealed class SelectedPhrase
     public string Text => string.Join(" ", Words.Select(word => word.Text));
 }
 
+/// <summary>One entry of the selection basket (a word or phrase waiting to become a card); it can be edited before the card is made.</summary>
 internal sealed class SelectionItem : INotifyPropertyChanged
 {
     private string _text;
@@ -112,7 +118,7 @@ internal sealed class SelectionItem : INotifyPropertyChanged
     private CardType _cardType;
     private readonly WordToken[] _sourceWords;
     public bool CreatedHere { get; set; }
-    public CardDraft? Draft { get; set; }
+    public Card? Draft { get; set; }
 
     private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase,
         IEnumerable<WordToken>? sourceWords = null) // Stores one basket item
@@ -135,12 +141,14 @@ internal sealed class SelectionItem : INotifyPropertyChanged
     public IReadOnlyList<WordToken> SourceWords => _sourceWords;
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>Starts editing the text of this basket entry.</summary>
     internal void BeginEdit()
     {
         EditText = Text;
         IsEditing = true;
     }
 
+    /// <summary>Keeps the edited text. Returns false when the text is empty.</summary>
     internal bool CommitEdit()
     {
         string value = EditText.Trim();
@@ -151,26 +159,31 @@ internal sealed class SelectionItem : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>Drops the edited text.</summary>
     internal void CancelEdit()
     {
         EditText = Text;
         IsEditing = false;
     }
 
+    /// <summary>Creates a basket entry from typed text (word or phrase is detected from spaces).</summary>
     internal static SelectionItem FromText(string text) =>
         new(text.Any(char.IsWhiteSpace) ? CardType.Phrase : CardType.Word, text, null, null);
 
-    public static SelectionItem FromWord(WordToken word) // Creates a word item
+    /// <summary>Creates a word item.</summary>
+    public static SelectionItem FromWord(WordToken word)
     {
         return new SelectionItem(CardType.Word, word.Text, word, null);
     }
 
-    public static SelectionItem FromPhrase(SelectedPhrase phrase) // Creates a phrase item
+    /// <summary>Creates a phrase item.</summary>
+    public static SelectionItem FromPhrase(SelectedPhrase phrase)
     {
         return new SelectionItem(CardType.Phrase, phrase.Text, null, phrase);
     }
 
-    public static SelectionItem FromJoinedWords(IEnumerable<WordToken> words, string text) // Creates one word from split OCR tokens
+    /// <summary>Creates one word from split OCR tokens.</summary>
+    public static SelectionItem FromJoinedWords(IEnumerable<WordToken> words, string text)
     {
         return new SelectionItem(CardType.Word, text, null, null, words);
     }

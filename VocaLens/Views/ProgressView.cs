@@ -1,16 +1,17 @@
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Graphics;
 using VocaLens.Services;
-using VocaLens.ViewModels;
+using VocaLens.Services.Storage;
 
 namespace VocaLens.Views;
 
+/// <summary>Practice statistics: totals and reviews per day.</summary>
 internal sealed class ProgressView : ContentPage
 {
-    internal ProgressView(ScannerViewModel model)
+    internal ProgressView(IPageFactory pages, ICardLibrary library)
     {
         Title = UiLanguage.Get("Progress");
-        var cards = model.Library;
+        var cards = library.Cards;
         int all = cards.Count;
         int practiced = cards.Count(card => card.ReviewCount > 0);
         int today = cards.Count(card => card.LastReviewedAt?.LocalDateTime.Date == DateTime.Today);
@@ -62,7 +63,7 @@ internal sealed class ProgressView : ContentPage
 
         SetDynamicResource(BackgroundColorProperty, "ThemeCanvas");
         Content = new ScrollView { Content = rows };
-        PageHeader.Attach(this, model, showBack: false);
+        PageHeader.Attach(this, pages, showBack: false);
     }
 
     private static View Metric(string title, int value, int total)
@@ -94,8 +95,10 @@ internal sealed class ProgressView : ContentPage
     private static Color ThemeColor(string key) =>
         Application.Current?.Resources[key] as Color ?? Colors.SlateGray;
 
+    /// <summary>Draws the ring chart of practiced cards.</summary>
     private sealed class ReviewRing(float fraction) : IDrawable
     {
+        /// <summary>Draws the chart.</summary>
         public void Draw(ICanvas canvas, RectF bounds)
         {
             float diameter = Math.Min(bounds.Width, bounds.Height) - 12;
@@ -111,8 +114,10 @@ internal sealed class ProgressView : ContentPage
         }
     }
 
+    /// <summary>Draws the reviews-per-day chart.</summary>
     private sealed class ReviewLine(int[] counts) : IDrawable
     {
+        /// <summary>Draws the chart.</summary>
         public void Draw(ICanvas canvas, RectF bounds)
         {
             const float padding = 6;

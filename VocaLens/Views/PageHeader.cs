@@ -2,9 +2,11 @@ using VocaLens.ViewModels;
 
 namespace VocaLens.Views;
 
+/// <summary>Adds the page title, back button and side or bottom navigation to a page.</summary>
 internal static class PageHeader
 {
-    internal static void Attach(ContentPage page, ScannerViewModel model, bool showBack = true, bool showHeader = true)
+    /// <summary>Wraps the page content with a title bar, back button and the navigation menu.</summary>
+    internal static void Attach(ContentPage page, IPageFactory pages, bool showBack = true, bool showHeader = true)
     {
         Shell.SetNavBarIsVisible(page, false);
         Shell.SetBackButtonBehavior(page, new BackButtonBehavior { IsVisible = false });
@@ -13,7 +15,7 @@ internal static class PageHeader
         page.Content = null;
         if (!showHeader)
         {
-            page.Content = WithNavigation(page, content, model);
+            page.Content = WithNavigation(page, content, pages);
             return;
         }
 
@@ -40,10 +42,11 @@ internal static class PageHeader
         };
         body.Add(header);
         body.Add(content, 0, 1);
-        page.Content = WithNavigation(page, body, model);
+        page.Content = WithNavigation(page, body, pages);
     }
 
-    internal static Grid WithNavigation(ContentPage page, View content, ScannerViewModel model)
+    /// <summary>Wraps content with the navigation menu (side rail on Windows, bottom bar on Android).</summary>
+    internal static Grid WithNavigation(ContentPage page, View content, IPageFactory pages)
     {
         bool desktop = OperatingSystem.IsWindows();
         var menu = CreateMenu(desktop);
@@ -107,9 +110,9 @@ internal static class PageHeader
                     }
                     Page? next = destination switch
                     {
-                        1 => new LibraryView(model),
-                        2 => new ProgressView(model),
-                        3 => new SettingsView(model),
+                        1 => pages.CreateLibraryPage(),
+                        2 => pages.CreateProgressPage(),
+                        3 => pages.CreateSettingsPage(),
                         _ => null
                     };
                     if (next != null) await navigation.PushAsync(next);
@@ -130,6 +133,7 @@ internal static class PageHeader
         return layout;
     }
 
+    /// <summary>Builds the navigation menu with its four entries.</summary>
     internal static Grid CreateMenu(bool desktop)
     {
         var menu = new Grid
@@ -143,6 +147,7 @@ internal static class PageHeader
         return menu;
     }
 
+    /// <summary>Builds one navigation entry with icon and caption.</summary>
     internal static MenuItem CreateMenuItem(string iconName, string key, bool desktop)
     {
         var target = new Button
@@ -196,8 +201,10 @@ internal static class PageHeader
         return new MenuItem(row, target, caption, fill, indicator);
     }
 
+    /// <summary>One entry of the navigation menu.</summary>
     internal sealed record MenuItem(Grid View, Button Target, Label Caption, BoxView Fill, BoxView Indicator)
     {
+        /// <summary>Highlights or un-highlights this menu entry.</summary>
         internal void Select(bool selected)
         {
             Fill.IsVisible = Indicator.IsVisible = selected;

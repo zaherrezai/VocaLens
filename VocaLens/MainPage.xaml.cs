@@ -1,5 +1,6 @@
 ﻿namespace VocaLens
 {
+    /// <summary>Unused template page kept from the project template.</summary>
     public partial class MainPage : ContentPage
     {
         int count = 0;

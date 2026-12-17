@@ -33,8 +33,10 @@ internal sealed class FileCardStore : ICardStore
         this.legacyFolderNames = legacyFolderNames;
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<string> UnreadableCardFiles => unreadableCardFiles;
 
+    /// <inheritdoc/>
     public LibrarySnapshot Load()
     {
         savedCards.Clear();
@@ -53,7 +55,7 @@ internal sealed class FileCardStore : ICardStore
             throw new LibraryStorageException("The folder index could not be read.", ex);
         }
 
-        var cards = new List<CardDraft>();
+        var cards = new List<Card>();
         if (Directory.Exists(cardsDirectory))
         {
             foreach (string file in Directory.EnumerateFiles(cardsDirectory, "*.json"))
@@ -61,7 +63,7 @@ internal sealed class FileCardStore : ICardStore
                 try
                 {
                     string json = File.ReadAllText(file);
-                    var card = JsonSerializer.Deserialize<CardDraft>(json);
+                    var card = JsonSerializer.Deserialize<Card>(json);
                     if (card == null || Path.GetFileNameWithoutExtension(file) != FileName(card.Id))
                         throw new JsonException("The card id does not match its file name.");
                     cards.Add(card);
@@ -78,7 +80,8 @@ internal sealed class FileCardStore : ICardStore
         return new LibrarySnapshot(cards, folders);
     }
 
-    public void Save(IReadOnlyCollection<CardDraft> cards, IReadOnlyCollection<CardFolder> folders)
+    /// <inheritdoc/>
+    public void Save(IReadOnlyCollection<Card> cards, IReadOnlyCollection<CardFolder> folders)
     {
         Directory.CreateDirectory(cardsDirectory);
         var current = new HashSet<Guid>();
@@ -103,10 +106,10 @@ internal sealed class FileCardStore : ICardStore
 
     private LibrarySnapshot MigrateLegacyLibrary()
     {
-        List<CardDraft> legacyCards;
+        List<Card> legacyCards;
         try
         {
-            legacyCards = JsonSerializer.Deserialize<List<CardDraft>>(File.ReadAllText(legacyPath)) ?? [];
+            legacyCards = JsonSerializer.Deserialize<List<Card>>(File.ReadAllText(legacyPath)) ?? [];
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -136,5 +139,6 @@ internal sealed class FileCardStore : ICardStore
         File.Move(temporary, path, true);
     }
 
+    /// <summary>Content of folders.json.</summary>
     private sealed record FolderIndex(int Version, List<CardFolder> Folders);
 }

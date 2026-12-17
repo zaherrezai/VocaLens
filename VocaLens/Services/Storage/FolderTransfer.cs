@@ -6,7 +6,7 @@ namespace VocaLens.Services.Storage;
 /// <summary>
 /// Shareable folder file. Version 1 files (one folder, no subfolders) can still be imported.
 /// </summary>
-internal sealed record FolderFile(int Version, string Name, List<CardDraft> Cards, List<FolderFile>? Folders = null);
+internal sealed record FolderFile(int Version, string Name, List<Card> Cards, List<FolderFile>? Folders = null);
 
 /// <summary>Exports a folder tree to a file and imports it back into any folder.</summary>
 internal sealed class FolderTransfer(ICardLibrary library)
@@ -14,6 +14,7 @@ internal sealed class FolderTransfer(ICardLibrary library)
     internal const int CurrentVersion = 2;
     private const int MaxDepth = 64;
 
+    /// <summary>Writes a folder with its subfolders and cards as JSON.</summary>
     internal async Task ExportAsync(Guid folderId, Stream output)
     {
         var folder = library.FindFolder(folderId) ?? throw new InvalidOperationException("Unknown folder.");
@@ -35,7 +36,7 @@ internal sealed class FolderTransfer(ICardLibrary library)
         library.CardsIn(folder.Id).ToList(),
         library.ChildFolders(folder.Id).Select(Export).ToList());
 
-    private CardFolder Import(FolderFile data, Guid parentId, Dictionary<Guid, CardDraft> existing)
+    private CardFolder Import(FolderFile data, Guid parentId, Dictionary<Guid, Card> existing)
     {
         var folder = library.CreateUniqueFolder(parentId, data.Name);
         foreach (var card in data.Cards)

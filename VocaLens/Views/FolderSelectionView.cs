@@ -1,15 +1,17 @@
 using VocaLens.Models;
 using VocaLens.Services;
-using VocaLens.ViewModels;
+using VocaLens.Services.Storage;
 using System.ComponentModel;
 
 namespace VocaLens.Views;
 
+/// <summary>Checklist of cards to add to a folder; opened from the practice filters in "Add words" mode.</summary>
 internal sealed class FolderSelectionView : ContentPage
 {
-    private sealed class Choice(CardDraft[] cards) : INotifyPropertyChanged
+    /// <summary>One row of the checklist.</summary>
+    private sealed class Choice(Card[] cards) : INotifyPropertyChanged
     {
-        internal CardDraft[] Cards { get; } = cards;
+        internal Card[] Cards { get; } = cards;
         public string Text => Cards[0].DisplayText;
         private bool selected;
         public bool Selected
@@ -26,12 +28,11 @@ internal sealed class FolderSelectionView : ContentPage
     }
 
     /// <summary>Lets the user pick which of the filtered cards to add to a folder.</summary>
-    internal FolderSelectionView(ScannerViewModel model, Guid folderId, List<CardDraft> cards, Page filters)
+    internal FolderSelectionView(IPageFactory pages, ICardLibrary library, Guid folderId, IReadOnlyList<Card> cards, Page filters)
     {
-        var library = model.CardLibrary;
         string action = UiLanguage.Get("Add");
         Title = $"Add to {library.FindFolder(folderId)?.Name}";
-        var choices = cards.GroupBy(CardIdentity.Word).Select(group => new Choice(group.ToArray())).ToList();
+        var choices = cards.GroupBy(CardIdentity.WordKey).Select(group => new Choice(group.ToArray())).ToList();
         var apply = new Button();
         var all = new Button { HorizontalOptions = LayoutOptions.Start, FontSize = 13 };
         int selected = 0;
@@ -65,8 +66,8 @@ internal sealed class FolderSelectionView : ContentPage
         {
             foreach (var choice in choices.Where(choice => choice.Selected))
                 foreach (var variant in choice.Cards.GroupBy(card => card.TranslationLanguage, StringComparer.OrdinalIgnoreCase))
-                    library.LinkCard(CardIdentity.Best(variant), folderId);
-            model.SaveLibrary();
+                    library.LinkCard(CardIdentity.MostComplete(variant), folderId);
+            library.TrySave();
             Navigation.RemovePage(filters);
             await Navigation.PopAsync();
         };
@@ -75,6 +76,6 @@ internal sealed class FolderSelectionView : ContentPage
         layout.Add(list, 0, 1);
         layout.Add(apply, 0, 2);
         Content = layout;
-        PageHeader.Attach(this, model);
+        PageHeader.Attach(this, pages);
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace VocaLens
 {
+    /// <summary>The application: theme, interface language and the main window.</summary>
     public partial class App : Application
     {
         private readonly IServiceProvider services;
@@ -15,6 +16,7 @@ namespace VocaLens
             Services.UiLanguage.Apply(this);
         }
 
+        /// <inheritdoc/>
         protected override Window CreateWindow(IActivationState? activationState)
         {
             var window = new Window(services.GetRequiredService<AppShell>());

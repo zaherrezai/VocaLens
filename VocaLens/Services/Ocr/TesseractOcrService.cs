@@ -3,8 +3,10 @@ using VocaLens.Services.Packages;
 
 namespace VocaLens.Services.Ocr;
 
+/// <summary>OCR on Windows with Tesseract.</summary>
 internal sealed class TesseractOcrService : IOcrService
 {
+    /// <inheritdoc/>
     public async Task<ScanResult> ReadAsync(Stream input, ScanLanguage language,
         CancellationToken cancellationToken = default)
     {

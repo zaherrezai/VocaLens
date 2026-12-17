@@ -10,7 +10,7 @@ namespace VocaLens.Services.Storage;
 /// </summary>
 internal interface ICardLibrary
 {
-    ObservableCollection<CardDraft> Cards { get; }
+    ObservableCollection<Card> Cards { get; }
     CardFolder Root { get; }
     /// <summary>False when the saved library could not be opened. Saving is then disabled to protect the files.</summary>
     bool IsReadable { get; }
@@ -25,8 +25,8 @@ internal interface ICardLibrary
     string PathOf(Guid folderId);
     bool IsSameOrInside(Guid folderId, Guid ancestorId);
 
-    IReadOnlyList<CardDraft> CardsIn(Guid folderId, bool includeSubfolders = false);
-    IReadOnlyList<CardFolder> FoldersContaining(CardDraft card);
+    IReadOnlyList<Card> CardsIn(Guid folderId, bool includeSubfolders = false);
+    IReadOnlyList<CardFolder> FoldersContaining(Card card);
 
     bool IsNameAvailable(Guid parentId, string name, Guid? ignoring = null);
     /// <summary>Creates a folder; returns null when the parent already has a folder with that name.</summary>
@@ -42,11 +42,11 @@ internal interface ICardLibrary
     int DeleteFolders(IEnumerable<Guid> folderIds);
 
     /// <summary>Adds the card to the library if needed and links it into the folder.</summary>
-    void AddCard(CardDraft card, Guid folderId);
-    void LinkCard(CardDraft card, Guid folderId);
+    void AddCard(Card card, Guid folderId);
+    void LinkCard(Card card, Guid folderId);
     /// <summary>Removes the card from one folder. If it was its last folder, it moves to the root.</summary>
-    void UnlinkCard(CardDraft card, Guid folderId);
-    void DeleteCards(IEnumerable<CardDraft> cards);
+    void UnlinkCard(Card card, Guid folderId);
+    void DeleteCards(IEnumerable<Card> cards);
 
     /// <summary>Writes pending changes. Returns false if the library is not readable or the write failed.</summary>
     bool TrySave();

@@ -27,23 +27,29 @@ internal abstract class LibraryItem : BaseViewModel
         ?? Colors.Transparent;
 }
 
+/// <summary>A subfolder row in a library folder.</summary>
 internal sealed class FolderItem(CardFolder folder, int folderCount, int cardCount) : LibraryItem
 {
     internal CardFolder Folder { get; } = folder;
+    /// <inheritdoc/>
     public override string Title => Folder.Name;
+    /// <inheritdoc/>
     public override string Subtitle => folderCount > 0
         ? $"{folderCount} {UiLanguage.Get("Folders")} · {cardCount} {UiLanguage.Get("Cards")}"
         : $"{cardCount} {UiLanguage.Get("Cards")}";
 }
 
 /// <summary>A card row. Variants of the same word in other target languages are shown as one row.</summary>
-internal sealed class CardItem(CardDraft[] members) : LibraryItem
+internal sealed class CardItem(Card[] members) : LibraryItem
 {
-    internal CardDraft[] Members { get; } = members;
-    internal CardDraft Primary => CardIdentity.Best(Members);
+    internal Card[] Members { get; } = members;
+    internal Card Primary => CardIdentity.MostComplete(Members);
+    /// <inheritdoc/>
     public override string Title => Primary.DisplayText;
+    /// <inheritdoc/>
     public override string Subtitle => $"{Primary.SourceLanguage.ToUpperInvariant()} → {string.Join(" / ",
         Members.Select(card => card.TranslationLanguage.ToUpperInvariant()).Distinct())}";
     public int DifficultyIndex => Primary.ReviewDifficulty ?? 0;
+    /// <summary>Updates the difficulty bar after the rating changed.</summary>
     internal void RefreshDifficulty() => OnPropertyChanged(nameof(DifficultyIndex));
 }

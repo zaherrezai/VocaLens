@@ -147,7 +147,7 @@
             </VerticalStackLayout>
 
                  </VerticalStackLayout></ScrollView>
-                 <Button Grid.Row="2" Text="{DynamicResource UiCreateCards}" Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"
+                 <Button Grid.Row="2" Text="{DynamicResource UiCreateCards}" Clicked="CreateAndShowCards" IsEnabled="{Binding IsIdle}"
                          BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" BorderWidth="0">
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup Name="CommonStates">
@@ -169,9 +169,9 @@
         <Grid x:Name="ScanTools" RowDefinitions="Auto,Auto" Grid.Row="1" ColumnDefinitions="*,0" ColumnSpacing="8" RowSpacing="2">
             <Border Grid.Row="1" Margin="8,3,8,5" Padding="8,4" Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeSoft}">
               <Grid ColumnDefinitions="*,28" FlowDirection="LeftToRight" VerticalOptions="Center" ColumnSpacing="4">
-                <Button Grid.Column="1" Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelGeminiCommand}" IsVisible="{Binding IsEnriching}"/>
+                <Button Grid.Column="1" Text="&#215;" MinimumHeightRequest="24" MinimumWidthRequest="24" WidthRequest="24" HeightRequest="24" Padding="0" BorderWidth="0" BackgroundColor="Transparent" SemanticProperties.Description="Cancel request" ToolTipProperties.Text="Cancel request" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
                 <ScrollView x:Name="StatusScroll" Orientation="Neither" VerticalScrollBarVisibility="Never">
-                    <Label x:Name="StatusText" Text="{Binding ProviderStatus}" ToolTipProperties.Text="{Binding ProviderStatus}" FontSize="13" MaxLines="3" LineBreakMode="WordWrap" HorizontalTextAlignment="Start" VerticalOptions="Center">
+                    <Label x:Name="StatusText" Text="{Binding StatusMessage}" ToolTipProperties.Text="{Binding StatusMessage}" FontSize="13" MaxLines="3" LineBreakMode="WordWrap" HorizontalTextAlignment="Start" VerticalOptions="Center">
                         <Label.GestureRecognizers><TapGestureRecognizer Tapped="ShowStatus"/></Label.GestureRecognizers>
                     </Label>
                 </ScrollView>
@@ -184,9 +184,9 @@
                 <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_image}" CaptionResource="UiOpenimage" Clicked="OpenGallery"/>
                 <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_camera}" CaptionResource="UiActionCamera" Clicked="Capture"/>
                 <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_addword}" CaptionResource="UiEnterCardText"
-                                      IsEnabled="{Binding CanEnrich}" Clicked="CreateTextCard"/>
+                                      IsEnabled="{Binding IsIdle}" Clicked="CreateTextCard"/>
                 <views:ToolbarCommand x:Name="TargetLanguageButton" ImageSource="{DynamicResource V9Icon_globe}"
-                                      MinimumWidthRequest="54" WidthRequest="-1" IsEnabled="{Binding CanEnrich}" Clicked="ChangeTargetLanguage"
+                                      MinimumWidthRequest="54" WidthRequest="-1" IsEnabled="{Binding IsIdle}" Clicked="ChangeTargetLanguage"
                                       SemanticProperties.Description="{DynamicResource UiOfflineTarget}" ToolTipProperties.Text="{DynamicResource UiOfflineTarget}"/>
                 <views:ToolbarCommand x:Name="SelectionModeButton" ImageSource="{DynamicResource V9Icon_word}"
                                       Clicked="ToggleMode"/>
@@ -209,7 +209,7 @@
                  <BoxView CornerRadius="8" Color="{DynamicResource ThemeSoft}" BackgroundColor="Transparent"
                           IsVisible="{OnPlatform WinUI=False, Default=True}" InputTransparent="True"/>
                  <views:ToolbarCommand ImageSource="{DynamicResource V9Icon_cards}" CaptionResource="UiCreateCards"
-                                       Clicked="CreateAndShowCards" IsEnabled="{Binding CanEnrich}"/>
+                                       Clicked="CreateAndShowCards" IsEnabled="{Binding IsIdle}"/>
                 </Grid>
               </HorizontalStackLayout>
               </ScrollView>

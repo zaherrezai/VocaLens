@@ -7,9 +7,11 @@ using Xamarin.Google.MLKit.Vision.Text.Latin;
 
 namespace VocaLens.Services;
 
+/// <summary>Recognizes text in a photo with Google ML Kit on Android.</summary>
 internal static class AndroidImageScanner
 {
-    internal static async Task<ScanResult> ReadAsync(byte[] pixels) // Recognizes Latin text on device
+    /// <summary>Recognizes Latin text on device.</summary>
+    internal static async Task<ScanResult> ReadAsync(byte[] pixels)
     {
         using var stream = new MemoryStream(pixels, false);
         using var metadata = new AndroidX.ExifInterface.Media.ExifInterface(stream);
@@ -77,12 +79,14 @@ internal static class AndroidImageScanner
         return (ImageDecoder.DecodeBitmap(source, settings), settings.Resized);
     }
 
+    /// <summary>Asks Android to decode the photo in a size and format ML Kit can read.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("android28.0")]
     private sealed class ScanDecodeSettings : Java.Lang.Object, ImageDecoder.IOnHeaderDecodedListener
     {
         private const int MaxEdge = 4096;
         internal bool Resized { get; private set; }
 
+        /// <summary>Sets the decode size and format before Android decodes the photo.</summary>
         public void OnHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info, ImageDecoder.Source source)
         {
             decoder.Allocator = ImageDecoderAllocator.Software;

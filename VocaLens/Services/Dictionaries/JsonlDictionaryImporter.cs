@@ -4,8 +4,10 @@ using VocaLens.Models;
 
 namespace VocaLens.Services.Dictionaries;
 
+/// <summary>Imports a Kaikki JSON-lines dictionary export into a SQLite database.</summary>
 internal sealed class JsonlDictionaryImporter : IDictionaryInstaller
 {
+    /// <inheritdoc/>
     public async Task ImportJsonLinesAsync(Stream jsonLines, string databasePath, string sourceLanguage,
         string targetLanguage, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -238,6 +240,7 @@ internal sealed class JsonlDictionaryImporter : IDictionaryInstaller
     private static string? Text(JsonElement parent, string property) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
+    /// <summary>Lower-cases and trims text for dictionary lookups.</summary>
     internal static string Normalize(string value) => value.Trim().Normalize().ToLowerInvariant();
 
     private static async Task<long> InsertAsync(SqliteConnection connection, System.Data.Common.DbTransaction transaction,

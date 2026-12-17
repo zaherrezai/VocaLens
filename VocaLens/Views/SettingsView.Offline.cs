@@ -4,6 +4,7 @@ using VocaLens.Services.Translation;
 
 namespace VocaLens.Views;
 
+/// <summary>Settings page, part 2: offline translation models (ML Kit and Ollama).</summary>
 public partial class SettingsView
 {
     private readonly LanguageDefinition[] offlineLanguages = LanguageRegistry.Default.All

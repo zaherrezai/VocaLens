@@ -5,6 +5,7 @@ using VocaLens.Services.Packages;
 
 namespace VocaLens.Services.Dictionaries;
 
+/// <summary>Installs and removes dictionary packages.</summary>
 internal interface IDictionaryPackageInstaller
 {
     Task<string> EnsureInstalledAsync(ResourcePackageDefinition package,
@@ -14,6 +15,7 @@ internal interface IDictionaryPackageInstaller
     Task RemoveAsync(ResourcePackageDefinition package);
 }
 
+/// <summary>Downloads or unpacks dictionary packages and checks that the database is valid.</summary>
 internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
 {
     private readonly IResourcePackageManager packages;
@@ -21,6 +23,7 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
 
     internal DictionaryPackageInstaller() : this(ResourcePackageManager.Default, new JsonlDictionaryImporter()) { }
 
+    /// <summary>True when the dictionary package is installed and its database exists.</summary>
     internal static bool IsInstalled(ResourcePackageDefinition package)
     {
         string source = ResourcePackageManager.GetPackagePath(package);
@@ -33,6 +36,7 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
         this.importer = importer;
     }
 
+    /// <inheritdoc/>
     public async Task<string> EnsureInstalledAsync(ResourcePackageDefinition package,
         IProgress<PackageProgress>? downloadProgress = null, IProgress<long>? importProgress = null,
         CancellationToken cancellationToken = default)
@@ -128,6 +132,7 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
         }
     }
 
+    /// <inheritdoc/>
     public async Task RemoveAsync(ResourcePackageDefinition package)
     {
         string source = ResourcePackageManager.GetPackagePath(package);

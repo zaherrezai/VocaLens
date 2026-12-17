@@ -5,10 +5,10 @@ using VocaLens.Services.Packages;
 
 namespace VocaLens.Services.Dictionaries;
 
+/// <summary>Reads the installed SQLite dictionary packages. One instance is shared through dependency injection.</summary>
 internal sealed class SqliteDictionaryService : IDictionaryService
-{
-    internal static readonly SqliteDictionaryService Default = new();
-    private readonly SemaphoreSlim initializationLock = new(1, 1);
+{    private readonly SemaphoreSlim initializationLock = new(1, 1);
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<DictionaryEntry>> LookupAsync(DictionaryQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -44,7 +44,8 @@ internal sealed class SqliteDictionaryService : IDictionaryService
         return matches.Take(query.Limit).ToArray();
     }
 
-    internal async Task<IReadOnlyList<DictionaryLookupMatch>> LookupHeadwordsAsync(IEnumerable<string> texts,
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<DictionaryLookupMatch>> LookupHeadwordsAsync(IEnumerable<string> texts,
         string sourceLanguage, string targetLanguage, CancellationToken cancellationToken = default,
         bool installBundled = true)
     {
@@ -116,6 +117,7 @@ internal sealed class SqliteDictionaryService : IDictionaryService
         return result;
     }
 
+    /// <summary>Looks a word up in one dictionary database file.</summary>
     internal static async Task<IReadOnlyList<DictionaryEntry>> LookupDatabaseAsync(string databasePath,
         DictionaryQuery query, CancellationToken cancellationToken = default)
     {
