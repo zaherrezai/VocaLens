@@ -11,8 +11,8 @@ namespace VocaLens
         {
             this.services = services;
             InitializeComponent();
-            _ = Services.AppDiagnostics.RecordAsync(Services.DiagnosticEvent.AppStarted);
-            Services.VocaTheme.Initialize(this);
+            _ = services.GetRequiredService<Services.IAppDiagnostics>().RecordAsync(Services.DiagnosticEvent.AppStarted);
+            services.GetRequiredService<Services.IVocaTheme>().Initialize(this);
             Services.UiLanguage.Apply(this);
         }
 
@@ -84,7 +84,7 @@ namespace VocaLens
         private async void OpenInstalledUpdate(object? sender, EventArgs e)
         {
             if (sender is Window window) window.Activated -= OpenInstalledUpdate;
-            if (await Services.AppUpdates.OpenNewerInstalledVersionAsync()) Quit();
+            if (await services.GetRequiredService<Services.IAppUpdates>().OpenNewerInstalledVersionAsync()) Quit();
         }
 #endif
     }

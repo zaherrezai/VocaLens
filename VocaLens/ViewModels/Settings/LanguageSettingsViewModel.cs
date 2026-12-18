@@ -13,9 +13,12 @@ internal sealed class LanguageSettingsViewModel : BaseViewModel
     private readonly LanguageDefinition[] targetLanguages;
 
     /// <summary>Reads the languages that can be translated from and to.</summary>
-    internal LanguageSettingsViewModel(ILanguageRegistry languages, SettingsWork work)
+    private readonly ITranslationLanguages translationLanguages;
+
+    internal LanguageSettingsViewModel(ILanguageRegistry languages, ITranslationLanguages translationLanguages, SettingsWork work)
     {
         this.work = work;
+        this.translationLanguages = translationLanguages;
         sourceLanguages = languages.All.Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationSource)).ToArray();
         targetLanguages = languages.All.Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
         InterfaceLanguageNames = UiLanguage.Codes.Select(code => languages.Find(code)?.Name ?? code).ToArray();
@@ -55,7 +58,7 @@ internal sealed class LanguageSettingsViewModel : BaseViewModel
     /// <summary>The chosen source language.</summary>
     public int SourceIndex
     {
-        get => Array.FindIndex(sourceLanguages, language => language.Code == TranslationLanguages.Current.SourceLanguage);
+        get => Array.FindIndex(sourceLanguages, language => language.Code == translationLanguages.Current.SourceLanguage);
         set
         {
             if (value < 0 || value == SourceIndex) return;
@@ -64,7 +67,7 @@ internal sealed class LanguageSettingsViewModel : BaseViewModel
                 OnPropertyChanged(nameof(SourceIndex));
                 return;
             }
-            TranslationLanguages.SetSource(sourceLanguages[value].Code);
+            translationLanguages.SetSource(sourceLanguages[value].Code);
             OnPropertyChanged(nameof(SourceIndex));
             OnPropertyChanged(nameof(Summary));
             PairChanged?.Invoke(this, true);
@@ -74,7 +77,7 @@ internal sealed class LanguageSettingsViewModel : BaseViewModel
     /// <summary>The chosen target language.</summary>
     public int TargetIndex
     {
-        get => Array.FindIndex(targetLanguages, language => language.Code == TranslationLanguages.Current.TargetLanguage);
+        get => Array.FindIndex(targetLanguages, language => language.Code == translationLanguages.Current.TargetLanguage);
         set
         {
             if (value < 0 || value == TargetIndex) return;
@@ -83,7 +86,7 @@ internal sealed class LanguageSettingsViewModel : BaseViewModel
                 OnPropertyChanged(nameof(TargetIndex));
                 return;
             }
-            TranslationLanguages.SetTarget(targetLanguages[value].Code);
+            translationLanguages.SetTarget(targetLanguages[value].Code);
             OnPropertyChanged(nameof(TargetIndex));
             OnPropertyChanged(nameof(Summary));
             PairChanged?.Invoke(this, false);

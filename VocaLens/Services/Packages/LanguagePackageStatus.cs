@@ -27,7 +27,8 @@ internal interface ILanguagePackageStatus
 }
 
 /// <inheritdoc cref="ILanguagePackageStatus"/>
-internal sealed class LanguagePackageStatus(ILanguageRegistry languages) : ILanguagePackageStatus
+internal sealed class LanguagePackageStatus(ILanguageRegistry languages, IOfflineTranslation offlineTranslation)
+    : ILanguagePackageStatus
 {
     /// <summary>Formats a size as KB or MB.</summary>
     internal static string FormatBytes(long bytes) => bytes >= 1024 * 1024
@@ -63,7 +64,7 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages) : ILang
             : UiLanguage.Get("No bilingual dictionary for this language pair");
 #if WINDOWS
         if (pair.SourceLanguage == pair.TargetLanguage) return dictionaryStatus;
-        if (OfflineTranslation.ForCards(pair) is not { } translator)
+        if (offlineTranslation.ForCards(pair) is not { } translator)
             return $"{dictionaryStatus}\n{UiLanguage.Get("Select a model to translate cards with Ollama.")}";
         try
         {
@@ -76,7 +77,7 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages) : ILang
             return $"{dictionaryStatus}\n{UiLanguage.Get("Could not check offline models.")}";
         }
 #else
-        var model = OfflineTranslation.Preferred(pair) ?? OfflineTranslation.Providers.FirstOrDefault(provider => provider.Supports(pair));
+        var model = offlineTranslation.Preferred(pair) ?? offlineTranslation.Providers.FirstOrDefault(provider => provider.Supports(pair));
         if (model == null) return $"{dictionaryStatus}\n{UiLanguage.Get("No offline model for this language pair")}";
         try
         {

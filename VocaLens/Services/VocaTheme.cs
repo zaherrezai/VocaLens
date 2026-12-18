@@ -1,29 +1,78 @@
 namespace VocaLens.Services;
 
 /// <summary>Colors, fonts and card styles of the app.</summary>
-internal static class VocaTheme
+internal interface IVocaTheme
 {
-    internal static readonly string[] Names = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender"];
-    internal static readonly string[] FontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace"];
-    internal static readonly string[] CardNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
+    /// <summary>Names of the color themes, in the order of their index.</summary>
+    string[] Names { get; }
+
+    /// <summary>Names of the interface fonts.</summary>
+    string[] FontNames { get; }
+
+    /// <summary>Names of the card color styles.</summary>
+    string[] CardNames { get; }
+
+    /// <summary>Index of the saved color theme.</summary>
+    int Selection { get; }
+
+    /// <summary>Index of the saved interface font.</summary>
+    int FontSelection { get; }
+
+    /// <summary>Index of the saved card color style.</summary>
+    int CardSelection { get; }
+
+    /// <summary>Applies the saved theme when the app starts.</summary>
+    void Initialize(Application app);
+
+    /// <summary>Applies and saves a theme.</summary>
+    void Select(Application app, int index);
+
+    /// <summary>Applies and saves the interface font.</summary>
+    void SelectFont(Application app, int index);
+
+    /// <summary>Applies and saves the card color style.</summary>
+    void SelectCard(Application app, int index);
+}
+
+/// <summary>Colors, fonts and card styles of the app, saved in the app preferences.</summary>
+internal sealed class VocaTheme : IVocaTheme
+{
+    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender"];
+    private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace"];
+    private static readonly string[] CardStyleNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
+
+    /// <inheritdoc/>
+    public string[] Names => ThemeNames;
+
+    /// <inheritdoc/>
+    public string[] FontNames => InterfaceFontNames;
+
+    /// <inheritdoc/>
+    public string[] CardNames => CardStyleNames;
     private const string Preference = "app.palette";
     private const string FontPreference = "app.font";
     private const string CardPreference = "app.card-color";
-    internal static int FontSelection => Math.Clamp(Preferences.Default.Get(FontPreference, 0), 0, FontNames.Length - 1);
-    internal static int CardSelection => Math.Clamp(Preferences.Default.Get(CardPreference, 0), 0, CardNames.Length - 1);
+    /// <inheritdoc/>
+    public int FontSelection => SavedFont;
 
-    /// <summary>Applies and saves the interface font.</summary>
-    internal static void SelectFont(Application app, int index)
+    /// <inheritdoc/>
+    public int CardSelection => SavedCardStyle;
+
+    private static int SavedFont => Math.Clamp(Preferences.Default.Get(FontPreference, 0), 0, InterfaceFontNames.Length - 1);
+    private static int SavedCardStyle => Math.Clamp(Preferences.Default.Get(CardPreference, 0), 0, CardStyleNames.Length - 1);
+
+    /// <inheritdoc/>
+    public void SelectFont(Application app, int index)
     {
-        if (index < 0 || index >= FontNames.Length) return;
+        if (index < 0 || index >= InterfaceFontNames.Length) return;
         Preferences.Default.Set(FontPreference, index);
         Apply(app);
     }
 
-    /// <summary>Applies and saves the card color style.</summary>
-    internal static void SelectCard(Application app, int index)
+    /// <inheritdoc/>
+    public void SelectCard(Application app, int index)
     {
-        if (index < 0 || index >= CardNames.Length) return;
+        if (index < 0 || index >= CardStyleNames.Length) return;
         Preferences.Default.Set(CardPreference, index);
         Apply(app);
     }
@@ -51,7 +100,10 @@ internal static class VocaTheme
     private static readonly Palette Lavender = new("#F5F1FC", "#FDFBFF", "#EFE8FA", "#30223E", "#635271",
         "#6742A5", "#6742A5", "#EADDFA", "#4B3276", "#D8C8EB");
 
-    internal static int Selection
+    /// <inheritdoc/>
+    public int Selection => SavedTheme;
+
+    private static int SavedTheme
     {
         get
         {
@@ -61,22 +113,22 @@ internal static class VocaTheme
                 AppTheme.Dark => 2,
                 _ => 0
             };
-            return Math.Clamp(Preferences.Default.Get(Preference, legacy), 0, Names.Length - 1);
+            return Math.Clamp(Preferences.Default.Get(Preference, legacy), 0, ThemeNames.Length - 1);
         }
     }
 
-    /// <summary>Applies the saved theme when the app starts.</summary>
-    internal static void Initialize(Application app)
+    /// <inheritdoc/>
+    public void Initialize(Application app)
     {
         app.RequestedThemeChanged += (_, _) => Apply(app);
-        app.UserAppTheme = BaseTheme(Selection);
+        app.UserAppTheme = BaseTheme(SavedTheme);
         Apply(app);
     }
 
-    /// <summary>Applies and saves a theme.</summary>
-    internal static void Select(Application app, int index)
+    /// <inheritdoc/>
+    public void Select(Application app, int index)
     {
-        if (index < 0 || index >= Names.Length) return;
+        if (index < 0 || index >= ThemeNames.Length) return;
         Preferences.Default.Set(Preference, index);
         AppTheme theme = BaseTheme(index);
         Preferences.Default.Set("app.theme", (int)theme);
@@ -128,7 +180,7 @@ internal static class VocaTheme
 
     private static void Apply(Application app)
     {
-        var palette = PaletteFor(Selection, app.PlatformAppTheme);
+        var palette = PaletteFor(SavedTheme, app.PlatformAppTheme);
         var resources = app.Resources;
         resources["ThemeCanvas"] = Color.FromArgb(palette.Canvas);
         resources["ThemeSurface"] = Color.FromArgb(palette.Surface);
@@ -139,14 +191,14 @@ internal static class VocaTheme
         resources["ThemePrimary"] = Color.FromArgb(palette.Primary);
         resources["ThemeSoft"] = Color.FromArgb(palette.Soft);
         resources["ThemeOnSoft"] = Color.FromArgb(palette.OnSoft);
-        resources["ThemeIconSurface"] = Color.FromArgb(Selection switch
+        resources["ThemeIconSurface"] = Color.FromArgb(SavedTheme switch
         {
             3 => "#F4DFCA", 4 => "#DFE7FF", _ => "#EFE7FF"
         });
         resources["ThemeBorder"] = Color.FromArgb(palette.Border);
         resources["ThemeLine"] = new SolidColorBrush(Color.FromArgb(palette.Border));
         bool dark = palette == Dark || palette == Midnight || palette == Dusk;
-        (string card, string header, string line) = (CardSelection, dark) switch
+        (string card, string header, string line) = (SavedCardStyle, dark) switch
         {
             (1, false) => ("#F3EAFF", "#E6D8F8", "#B59AD6"),
             (1, true) => ("#30233F", "#3A2D4D", "#79629A"),
@@ -173,7 +225,7 @@ internal static class VocaTheme
             ? OperatingSystem.IsWindows() ? "Segoe UI" : OperatingSystem.IsAndroid() ? "serif" : "Helvetica Neue"
             : "VocaDisplay";
         resources["ThemeCommandSurface"] = Color.FromArgb(palette.Surface);
-        resources["ThemeFont"] = FontSelection switch
+        resources["ThemeFont"] = SavedFont switch
         {
             1 => "OpenSansRegular",
             2 => OperatingSystem.IsAndroid() ? "serif" : "Georgia",

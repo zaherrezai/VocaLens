@@ -5,6 +5,7 @@ using VocaLens.Services.Ai;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
+using VocaLens.Services.Translation;
 using VocaLens.ViewModels;
 
 namespace VocaLens.ViewModels.Settings;
@@ -27,17 +28,21 @@ internal sealed class SettingsViewModel : BaseViewModel
 
     public SettingsViewModel(IAiProviderSettings aiSettings, IAppStatus status, ICardLibrary library, ILanguageRegistry languages,
         IResourcePackageManager packageManager, IDictionaryPackageInstaller dictionaryInstaller,
-        ILanguagePackageStatus packageStatus, IUserDialogs dialogs)
+        ILanguagePackageStatus packageStatus, IUserDialogs dialogs, IVocaTheme theme,
+        ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IOfflineTranslation offlineTranslation,
+        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail)
     {
         this.aiSettings = aiSettings;
         this.status = status;
         this.library = library;
         Work = new SettingsWork();
-        Appearance = new AppearanceSettingsViewModel();
-        Languages = new LanguageSettingsViewModel(languages, Work);
-        Downloads = new DownloadSettingsViewModel(languages, packageManager, dictionaryInstaller, packageStatus, dialogs, Work);
-        Offline = new OfflineTranslationSettingsViewModel(languages, dialogs, Work);
-        Support = new SupportSettingsViewModel(dialogs);
+        Appearance = new AppearanceSettingsViewModel(theme);
+        Languages = new LanguageSettingsViewModel(languages, translationLanguages, Work);
+        Downloads = new DownloadSettingsViewModel(languages, packageManager, dictionaryInstaller, packageStatus,
+            translationLanguages, scanLanguages, dialogs, Work);
+        Offline = new OfflineTranslationSettingsViewModel(languages, translationLanguages, offlineTranslation, diagnostics,
+            dialogs, Work);
+        Support = new SupportSettingsViewModel(dialogs, appUpdates, diagnostics, feedbackEmail);
         aiSettings.PropertyChanged += Forward;
         status.PropertyChanged += Forward;
         Languages.PairChanged += async (_, sourceChanged) =>

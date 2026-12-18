@@ -12,16 +12,24 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
     private double updateProgress;
     private string updateStatus = "";
 
-    internal SupportSettingsViewModel(IUserDialogs dialogs)
+    private readonly IAppUpdates appUpdates;
+    private readonly IAppDiagnostics diagnostics;
+    private readonly IFeedbackEmail feedbackEmail;
+
+    internal SupportSettingsViewModel(IUserDialogs dialogs, IAppUpdates appUpdates, IAppDiagnostics diagnostics,
+        IFeedbackEmail feedbackEmail)
     {
         this.dialogs = dialogs;
+        this.appUpdates = appUpdates;
+        this.diagnostics = diagnostics;
+        this.feedbackEmail = feedbackEmail;
         CheckForUpdateCommand = new RelayCommand(CheckForUpdateAsync);
         ShowDiagnosticLogCommand = new RelayCommand(ShowDiagnosticLogAsync);
         EmailFeedbackCommand = new RelayCommand(EmailFeedbackAsync);
     }
 
     /// <summary>The update button is only shown where the app can update itself.</summary>
-    public bool ShowUpdateButton => AppUpdates.Supported;
+    public bool ShowUpdateButton => appUpdates.Supported;
 
     /// <summary>False while an update check runs.</summary>
     public bool CanCheckUpdates => !isCheckingUpdates;
@@ -58,8 +66,8 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
         bool checkedRelease = false;
         try
         {
-            var update = await AppUpdates.CheckAsync();
-            await AppDiagnostics.RecordAsync(DiagnosticEvent.UpdateCheckCompleted);
+            var update = await appUpdates.CheckAsync();
+            await diagnostics.RecordAsync(DiagnosticEvent.UpdateCheckCompleted);
             checkedRelease = true;
             if (update == null)
             {
@@ -75,10 +83,10 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
             UpdateProgress = 0;
             ShowUpdateProgress = true;
             var progress = new Progress<double>(value => UpdateProgress = value);
-            string path = await AppUpdates.DownloadAsync(update, progress);
-            await AppDiagnostics.RecordAsync(DiagnosticEvent.UpdateDownloadCompleted);
-            bool opened = await AppUpdates.OpenInstallAsync(update, path);
-            if (opened) await AppDiagnostics.RecordAsync(DiagnosticEvent.UpdateInstallOpened);
+            string path = await appUpdates.DownloadAsync(update, progress);
+            await diagnostics.RecordAsync(DiagnosticEvent.UpdateDownloadCompleted);
+            bool opened = await appUpdates.OpenInstallAsync(update, path);
+            if (opened) await diagnostics.RecordAsync(DiagnosticEvent.UpdateInstallOpened);
             UpdateStatus = !opened ? UiLanguage.Get("Allow installation, then check for updates again.")
                 : OperatingSystem.IsAndroid() ? UiLanguage.Get("Confirm the update in Android.")
                 : UiLanguage.Get("New version opened.");
@@ -88,7 +96,7 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
         }
         catch (Exception)
         {
-            await AppDiagnostics.RecordAsync(checkedRelease ? DiagnosticEvent.UpdateFailed : DiagnosticEvent.UpdateCheckFailed);
+            await diagnostics.RecordAsync(checkedRelease ? DiagnosticEvent.UpdateFailed : DiagnosticEvent.UpdateCheckFailed);
             UpdateStatus = UiLanguage.Get("Could not update. Check your connection and try again.");
         }
         finally
@@ -103,7 +111,7 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
         string title = UiLanguage.Get("Diagnostic log");
         try
         {
-            string text = await AppDiagnostics.PreviewAsync();
+            string text = await diagnostics.PreviewAsync();
             if (string.IsNullOrEmpty(text))
             {
                 await dialogs.ShowMessageAsync(title, UiLanguage.Get("No diagnostic events yet."));
@@ -126,15 +134,15 @@ internal sealed class SupportSettingsViewModel : BaseViewModel
         string title = UiLanguage.Get("Email feedback");
         try
         {
-            if (FeedbackEmail.Recipient is not { } recipient)
+            if (feedbackEmail.Recipient is not { } recipient)
             {
                 await dialogs.ShowMessageAsync(title, UiLanguage.Get("The feedback email address is not configured."));
                 return;
             }
-            string diagnostics = await AppDiagnostics.PreviewAsync(3);
-            string preview = string.IsNullOrEmpty(diagnostics) ? UiLanguage.Get("No diagnostic events yet.") : diagnostics;
+            string lastEvents = await diagnostics.PreviewAsync(3);
+            string preview = string.IsNullOrEmpty(lastEvents) ? UiLanguage.Get("No diagnostic events yet.") : lastEvents;
             if (await dialogs.ConfirmAsync(title, $"{recipient}\n\n{preview}", UiLanguage.Get("Open email draft"), UiLanguage.Get("Cancel")))
-                await FeedbackEmail.ComposeAsync(recipient, preview);
+                await feedbackEmail.ComposeAsync(recipient, preview);
         }
         catch (Exception)
         {
