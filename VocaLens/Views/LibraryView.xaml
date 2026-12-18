@@ -22,7 +22,8 @@
   </DataTemplate>
   <views:LibraryItemTemplateSelector x:Key="RowTemplate" FolderTemplate="{StaticResource FolderRow}" CardTemplate="{StaticResource CardRow}"/>
  </ContentPage.Resources>
- <Grid Padding="16" MaximumWidthRequest="952" HorizontalOptions="Fill" RowDefinitions="Auto,*" RowSpacing="12">
+ <!-- Same maximum width as the home page, so every toolbar button fits on one line on desktop. -->
+ <Grid Padding="16" MaximumWidthRequest="1380" HorizontalOptions="Fill" RowDefinitions="Auto,*" RowSpacing="12">
   <VerticalStackLayout Spacing="4">
   <Border Stroke="{DynamicResource ThemeLine}" StrokeShape="RoundRectangle 7"
           BackgroundColor="{DynamicResource ThemeCommandSurface}" Padding="6,3">
