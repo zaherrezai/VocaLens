@@ -97,6 +97,24 @@ internal sealed class WordToken : INotifyPropertyChanged
 }
 
 /// <summary>A phrase the user built from several scanned words.</summary>
+/// <summary>
+/// One scanned image. Its folder is created only when the first card from the image is saved,
+/// so looking at images without making cards leaves no empty folders behind.
+/// </summary>
+internal sealed class ScanSource
+{
+    public ScanSource(string title)
+    {
+        Title = title;
+    }
+
+    /// <summary>Folder name, taken from the first line of the image.</summary>
+    public string Title { get; }
+
+    /// <summary>The folder of this image, once a card from it was saved.</summary>
+    public Guid? FolderId { get; set; }
+}
+
 internal sealed class SelectedPhrase
 {
     /// <summary>Stores a word group.</summary>
@@ -119,6 +137,8 @@ internal sealed class SelectionItem : INotifyPropertyChanged
     private readonly WordToken[] _sourceWords;
     public bool CreatedHere { get; set; }
     public Card? Draft { get; set; }
+    /// <summary>The image this item was picked from; its card goes to that image's folder.</summary>
+    public ScanSource? Scan { get; set; }
 
     private SelectionItem(CardType cardType, string text, WordToken? word, SelectedPhrase? phrase,
         IEnumerable<WordToken>? sourceWords = null) // Stores one basket item

@@ -177,8 +177,8 @@ public partial class ScannerView : ContentPage
 
     private async void CreateAndShowCards(object? sender, EventArgs e)
     {
-        Guid? folder = model.CurrentScanFolderId;
         var cards = await model.CreateSelectionCardsAsync();
+        Guid? folder = model.CurrentScanFolderId; // Created with the first card of this image
         if (cards.Length > 0 && isOnScreen)
             await Navigation.PushAsync(pages.CreateCardPage(cards, folder));
     }

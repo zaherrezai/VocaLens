@@ -35,15 +35,21 @@ internal sealed class ScanWordsDrawable : IDrawable
             if (!box.IntersectsWith(dirtyRect)) continue;
 
             bool isSelected = word.IsSelected;
-            if (isSelected || word.IsAdded)
+            // Picked in the other mode (for example single words while phrases are being chosen): still shown,
+            // with a dashed outline, so it is clear what was already taken.
+            bool pickedInOtherMode = !isSelected && (word.IsPhraseMode ? word.IsWordSelected : word.IsPhraseSelected);
+            if (isSelected || pickedInOtherMode || word.IsAdded)
             {
                 canvas.FillColor = isSelected ? selected : added;
                 canvas.FillRoundedRectangle(box, 3);
             }
 
-            float stroke = isSelected ? 2.5f : 1f;
-            canvas.StrokeColor = isSelected ? accent : outline;
+            float stroke = 1f;
+            if (isSelected) stroke = 2.5f;
+            else if (pickedInOtherMode) stroke = 1.5f;
+            canvas.StrokeColor = isSelected || pickedInOtherMode ? accent : outline;
             canvas.StrokeSize = stroke;
+            canvas.StrokeDashPattern = pickedInOtherMode ? new float[] { 4f, 3f } : null;
             canvas.DrawRoundedRectangle(box.Inflate(-stroke / 2, -stroke / 2), 3);
         }
     }

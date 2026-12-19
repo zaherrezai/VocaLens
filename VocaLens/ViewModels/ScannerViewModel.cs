@@ -21,7 +21,7 @@ internal partial class ScannerViewModel : BaseViewModel
     private ImageSource? _selectedImage;
     private bool _areCardsVisible;
     private bool _isPhraseMode;
-    private Guid? currentScanFolderId;
+    private ScanSource? currentScan;
 
     private readonly ICardLibrary cardLibrary;
     private readonly IAppStatus status;
@@ -41,6 +41,7 @@ internal partial class ScannerViewModel : BaseViewModel
         IAppDiagnostics diagnostics, ICardAiQueue aiQueue)
     {
         this.aiQueue = aiQueue;
+        aiQueue.CardUpdated += AiQueueCardUpdated;
         this.translationLanguages = translationLanguages;
         this.scanLanguages = scanLanguages;
         this.imageScanner = imageScanner;
@@ -74,8 +75,19 @@ internal partial class ScannerViewModel : BaseViewModel
             OnPropertyChanged(nameof(CanSelectAllWords));
             OnPropertyChanged(nameof(CanDeselectAllWords));
         };
+        // Remember which image each basket item came from, so its card lands in that image's folder.
+        SelectionBasket.CollectionChanged += (_, change) =>
+        {
+            if (change.NewItems == null) return;
+            foreach (var item in change.NewItems.OfType<SelectionItem>())
+            {
+                if (item.SourceWords.Count > 0 && item.Scan == null) item.Scan = currentScan;
+            }
+        };
         if (!cardLibrary.IsReadable)
             status.Message = "Could not open the saved library. Changes will stay in this session.";
+        else
+            RemoveEmptyScanFolders();
     }
 
     public ICommand SelectImageCommand { get; }
@@ -100,9 +112,38 @@ internal partial class ScannerViewModel : BaseViewModel
     /// <summary>Cards of the current request that still need information.</summary>
     public ObservableCollection<Card> CardsInProgress { get; } = new();
 
-    /// <summary>The folder created for the current image scan, if it still exists.</summary>
+    /// <summary>The folder of the current image scan, if a card was already saved from it.</summary>
     internal Guid? CurrentScanFolderId =>
-        currentScanFolderId is { } id && cardLibrary.FindFolder(id) != null ? id : null;
+        currentScan?.FolderId is { } id && cardLibrary.FindFolder(id) != null ? id : null;
+
+    /// <summary>
+    /// Returns the folder of a scanned image. It is created the first time a card from the image is saved,
+    /// so looking at images without making cards leaves no empty folders behind.
+    /// </summary>
+    private Guid? EnsureScanFolder(ScanSource? scan)
+    {
+        if (scan == null) return null;
+        if (scan.FolderId is { } id && cardLibrary.FindFolder(id) != null) return id;
+        scan.FolderId = cardLibrary.CreateUniqueFolder(CardFolder.RootId, scan.Title, FolderKind.Scan).Id;
+        return scan.FolderId;
+    }
+
+    /// <summary>
+    /// Removes scan folders the app created by itself that hold no cards and no subfolders
+    /// (older versions created the folder as soon as an image was opened). Folders made by the user are never touched.
+    /// </summary>
+    private void RemoveEmptyScanFolders()
+    {
+        var empty = cardLibrary.Descendants(CardFolder.RootId)
+            .Select(entry => entry.Folder)
+            .Where(folder => folder.Kind == FolderKind.Scan && folder.CardIds.Count == 0 &&
+                cardLibrary.ChildFolders(folder.Id).Count == 0)
+            .Select(folder => folder.Id)
+            .ToArray();
+        if (empty.Length == 0) return;
+        cardLibrary.DeleteFolders(empty);
+        SaveLibrary();
+    }
 
     /// <summary>True while a card request is running anywhere in the app.</summary>
     public bool IsBusy => status.IsBusy;
@@ -174,8 +215,47 @@ internal partial class ScannerViewModel : BaseViewModel
     private IEnumerable<WordToken> UnselectedWords()
     {
         var existing = WordBasketKeys();
-        return Words.Where(word => !word.IsWordSelected && !word.IsAdded &&
+        return Words.Where(word => !word.IsWordSelected && !word.IsInWordBasket &&
             !existing.Contains(CardIdentity.Normalize(word.Text)));
+    }
+
+    /// <summary>Basket items picked from the image that is open now.</summary>
+    private IEnumerable<SelectionItem> CurrentImageItems()
+    {
+        var current = Words.ToHashSet();
+        return SelectionBasket.Where(item => item.SourceWords.Any(current.Contains));
+    }
+
+    /// <summary>
+    /// Marks the words of the open image that are in the basket,
+    /// including the same word collected from another image.
+    /// </summary>
+    private void RefreshBasketMarks()
+    {
+        var keys = WordBasketKeys();
+        var wordSources = SelectionBasket.Where(item => item.CardType == CardType.Word)
+            .SelectMany(item => item.SourceWords).ToHashSet();
+        var phraseSources = SelectionBasket.Where(item => item.Phrase != null)
+            .SelectMany(item => item.Phrase!.Words).ToHashSet();
+        foreach (var word in Words)
+        {
+            word.IsInWordBasket = wordSources.Contains(word) || keys.Contains(CardIdentity.Normalize(word.Text));
+            word.IsInPhraseBasket = phraseSources.Contains(word);
+        }
+    }
+
+    /// <summary>
+    /// Removes basket items whose card is saved with a translation.
+    /// Cards that are still waiting or failed stay in the basket for another try.
+    /// </summary>
+    private void RemoveSavedFromBasket()
+    {
+        var done = SelectionBasket.Where(item => item.Draft is { } card && cardLibrary.Cards.Contains(card) &&
+            !string.IsNullOrWhiteSpace(card.Translation)).ToArray();
+        if (done.Length == 0) return;
+        foreach (var item in done) SelectionBasket.Remove(item);
+        RefreshBasketMarks();
+        RefreshSelectionState();
     }
 
     private void SelectAllWords()
@@ -190,17 +270,20 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         if (!CanDeselectAllWords) return;
 
-        foreach (var draft in SelectionBasket.Select(item => item.Draft).OfType<Card>().Distinct())
-            CardsInProgress.Remove(draft);
-        SelectionBasket.Clear();
+        // Only this image is cleared; words and phrases collected from other images stay in the basket.
+        foreach (var item in CurrentImageItems().ToArray())
+        {
+            SelectionBasket.Remove(item);
+            if (item.Draft is { } draft && SelectionBasket.All(entry => entry.Draft != draft))
+                CardsInProgress.Remove(draft);
+        }
 
         foreach (var word in Words)
         {
             word.IsWordSelected = false;
             word.IsPhraseSelected = false;
-            word.IsInWordBasket = false;
-            word.IsInPhraseBasket = false;
         }
+        RefreshBasketMarks();
 
         RefreshSelectionState();
     }
@@ -290,8 +373,7 @@ internal partial class ScannerViewModel : BaseViewModel
         string name = string.IsNullOrWhiteSpace(title)
             ? $"{UiLanguage.Get("Image scan")} · {DateTime.Now:d}"
             : title.Length > 60 ? title[..60].TrimEnd() : title;
-        currentScanFolderId = cardLibrary.CreateUniqueFolder(CardFolder.RootId, name, FolderKind.Scan).Id;
-        SaveLibrary();
+        currentScan = new ScanSource(name);
         LoadWords(string.Empty);
         ScanWidth = scan.Width;
         ScanHeight = scan.Height;
@@ -300,6 +382,7 @@ internal partial class ScannerViewModel : BaseViewModel
             word.IsPhraseMode = IsPhraseMode;
             Words.Add(word);
         }
+        RefreshBasketMarks();
         ExtractedText = scan.Text;
         SelectedImage = ImageSource.FromStream(() => new MemoryStream(scan.Pixels, false));
         OnPropertyChanged(nameof(HasScan));
@@ -321,8 +404,7 @@ internal partial class ScannerViewModel : BaseViewModel
     /// <summary>Creates words in text order.</summary>
     internal void LoadWords(string text)
     {
-        Words.Clear();
-        SelectionBasket.Clear();
+        Words.Clear(); // The basket is kept: it can collect words and phrases from several images.
         RefreshSelectionState();
         CardsInProgress.Clear();
         AreCardsVisible = false;
@@ -376,7 +458,9 @@ internal partial class ScannerViewModel : BaseViewModel
         bool changed = false;
         foreach (var word in words)
         {
-            if (word.IsSelected == selected || word.IsAdded) continue;
+            // A word already in the basket can still become part of a phrase.
+            if (word.IsSelected == selected) continue;
+            if (!_isPhraseMode && word.IsInWordBasket) continue;
             if (_isPhraseMode) word.IsPhraseSelected = selected;
             else word.IsWordSelected = selected;
             changed = true;
@@ -459,9 +543,7 @@ internal partial class ScannerViewModel : BaseViewModel
             word.IsWordSelected = false;
         }
         foreach (WordToken word in selected) word.IsWordSelected = false;
-        foreach (var word in Words)
-            word.IsInWordBasket = SelectionBasket.Any(item => item.CardType == CardType.Word &&
-                item.SourceWords.Contains(word));
+        RefreshBasketMarks();
         StatusMessage = SelectionBasket.Count > 0
             ? $"{UiLanguage.Get("Added to selection")}: {string.Join(", ", selected.Select(word => word.Text))}"
             : UiLanguage.Get("Select at least one word");
@@ -552,19 +634,7 @@ internal partial class ScannerViewModel : BaseViewModel
                 }
                     }
         }
-        if (item.CardType == CardType.Word)
-        {
-            foreach (WordToken sourceWord in item.SourceWords)
-                sourceWord.IsInWordBasket = SelectionBasket.Any(entry => entry.SourceWords.Contains(sourceWord));
-        }
-
-        if (item.Phrase != null)
-        {
-            foreach (WordToken word in item.Phrase.Words)
-            {
-                word.IsInPhraseBasket = SelectionBasket.Any(entry => entry.Phrase?.Words.Contains(word) == true);
-            }
-        }
+        RefreshBasketMarks();
         RefreshSelectionState();
     }
 
@@ -647,6 +717,7 @@ internal partial class ScannerViewModel : BaseViewModel
             }
 
             foreach (var item in items) item.CreatedHere = false;
+            if (fromScan) RemoveSavedFromBasket();
         }
         catch (OperationCanceledException)
         {
@@ -685,7 +756,7 @@ internal partial class ScannerViewModel : BaseViewModel
                 ? new Card(item.CardType, item.Text, item.SourceWords.Select(word => word.Index).ToArray())
                     { SourceLanguage = pair.SourceLanguage, TranslationLanguage = pair.TargetLanguage }
                 : CardIdentity.MostComplete(matches);
-            Guid? scanFolder = fromScan ? CurrentScanFolderId : null;
+            Guid? scanFolder = fromScan ? EnsureScanFolder(item.Scan ?? currentScan) : null;
             if (isNew)
             {
                 cardLibrary.AddCard(card, scanFolder ?? CardFolder.RootId);
@@ -708,6 +779,9 @@ internal partial class ScannerViewModel : BaseViewModel
 
     /// <summary>Sends red cards (not found in the dictionary) to AI again, if an AI is available.</summary>
     internal Task RetryRedCardsAsync() => aiQueue.RetryRedCardsAsync();
+
+    /// <summary>Called when the AI queue finished a card: items with a translated card leave the basket.</summary>
+    private void AiQueueCardUpdated(Card card) => RemoveSavedFromBasket();
 
     /// <summary>Saves the library and shows a message when it fails.</summary>
     private bool SaveLibrary()
