@@ -25,6 +25,10 @@ jobs:
         with:
           dotnet-version: '10.0.302'
 
+      - name: Use .NET 10 SDK for this build
+        # The runner also has a newer SDK; without this file dotnet would use it and the MAUI workload install fails.
+        run: dotnet new globaljson --sdk-version 10.0.302 --roll-forward latestPatch --force
+
       - name: Select Xcode 26.6
         run: sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
 
