@@ -20,6 +20,16 @@ internal interface ICardCompletionService
     /// <param name="token">Cancels the work when the user presses Cancel.</param>
     Task CompleteCardsAsync(Card[] cards, LanguagePair pair, string context, CancellationToken token);
 
+    /// <summary>Step 1 only: fills the cards from the offline dictionary and marks German words that were not found.</summary>
+    Task FillFromDictionaryAsync(Card[] cards, LanguagePair pair, CancellationToken token);
+
+    /// <summary>Steps 2 and 3: fills what is still missing with online AI, Ollama or the local translator.</summary>
+    /// <param name="cards">Cards that were already checked in the dictionary.</param>
+    /// <param name="pair">Source and target language.</param>
+    /// <param name="context">Text around the words, sent to the AI. Can be empty.</param>
+    /// <param name="token">Cancels the work.</param>
+    Task CompleteWithAiAsync(Card[] cards, LanguagePair pair, string context, CancellationToken token);
+
     /// <summary>Tries again to complete a saved card that is still missing information. Returns true when it is complete now.</summary>
     Task<bool> RetryCardAsync(Card card);
 
@@ -39,7 +49,12 @@ internal sealed class CardCompletionService(
     public async Task CompleteCardsAsync(Card[] cards, LanguagePair pair, string context, CancellationToken token)
     {
         await FillFromDictionaryAsync(cards, pair, token);
+        await CompleteWithAiAsync(cards, pair, context, token);
+    }
 
+    /// <inheritdoc/>
+    public async Task CompleteWithAiAsync(Card[] cards, LanguagePair pair, string context, CancellationToken token)
+    {
         var translator = offlineTranslation.ForCards(pair);
         bool useOllama = translator?.Id == "ollama" && translator.Supports(pair);
         var onlineCards = cards.Where(card => !useOllama && (card.NeedsOnlineFields || card.DictionaryEntryMissing)).ToArray();
@@ -96,8 +111,8 @@ internal sealed class CardCompletionService(
         }
     }
 
-    /// <summary>Step 1: looks every card up in the offline dictionary and marks German words that were not found.</summary>
-    private async Task FillFromDictionaryAsync(Card[] cards, LanguagePair pair, CancellationToken token)
+    /// <inheritdoc/>
+    public async Task FillFromDictionaryAsync(Card[] cards, LanguagePair pair, CancellationToken token)
     {
         for (int i = 0; i < cards.Length; i++)
         {

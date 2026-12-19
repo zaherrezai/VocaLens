@@ -161,6 +161,7 @@ internal static class UiLanguage
         ["Refresh Ollama models"] = ("UiOllamaRefresh", "Ollama-Modelle aktualisieren", "به‌روزرسانی فهرست مدل‌های Ollama", "Оновити моделі Ollama", "Ollama modellerini yenile"),
         ["Ollama has no local models."] = ("UiOllamaEmpty", "Ollama hat keine lokalen Modelle.", "Ollama هیچ مدل محلی‌ای گزارش نمی‌کند.", "В Ollama немає локальних моделей.", "Ollama'da yerel model yok."),
         ["Start Ollama and refresh the model list."] = ("UiOllamaStart", "Ollama starten und die Modellliste aktualisieren.", "Ollama را اجرا و فهرست مدل‌ها را به‌روزرسانی کن.", "Запустіть Ollama й оновіть список моделей.", "Ollama'yı başlatıp model listesini yenileyin."),
+        ["Waiting for AI"] = ("UiWaitingForAi", "Wartet auf KI", "در انتظار هوش مصنوعی", "Очікує на ШІ", "Yapay zekâ bekleniyor"),
         ["Starting Ollama…"] = ("UiOllamaStarting", "Ollama wird gestartet…", "در حال اجرای Ollama…", "Запуск Ollama…", "Ollama başlatılıyor…"),
         ["Ollama is installed but could not start. Open it once, then refresh."] = ("UiOllamaNoStart", "Ollama ist installiert, startet aber nicht. Öffnen Sie es einmal und aktualisieren Sie dann.", "Ollama نصب است ولی اجرا نشد. یک بار خودتان بازش کنید و بعد تازه‌سازی را بزنید.", "Ollama встановлено, але він не запустився. Відкрийте його один раз і оновіть.", "Ollama kurulu ama başlamadı. Bir kez açın, sonra yenileyin."),
         ["Update"] = ("UiUpdate", "Aktualisieren", "به‌روزرسانی", "Оновити", "Güncelle"),

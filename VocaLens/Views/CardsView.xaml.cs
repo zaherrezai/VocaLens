@@ -329,9 +329,26 @@ public partial class CardsView : ContentPage
 
     private CancellationTokenSource? speech;
 
-    /// <summary>Stops pronunciation.</summary>
+    /// <summary>Redraws the card, which may have been completed in the background, and listens for more changes.</summary>
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (viewModel.IsPreview) return;
+        viewModel.CardUpdatedInBackground -= RedrawUpdatedCard;
+        viewModel.CardUpdatedInBackground += RedrawUpdatedCard;
+        Render();
+    }
+
+    /// <summary>Redraws the shown card when the background AI queue changed it.</summary>
+    private void RedrawUpdatedCard(Card card)
+    {
+        if (editor == null && viewModel.CurrentCard == card) Render();
+    }
+
+    /// <summary>Stops pronunciation and stops listening for background changes.</summary>
     protected override void OnDisappearing()
     {
+        viewModel.CardUpdatedInBackground -= RedrawUpdatedCard;
         Surface.CancelAnimations();
         speech?.Cancel();
         base.OnDisappearing();

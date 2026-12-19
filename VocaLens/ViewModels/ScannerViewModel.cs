@@ -26,6 +26,7 @@ internal partial class ScannerViewModel : BaseViewModel
     private readonly ICardLibrary cardLibrary;
     private readonly IAppStatus status;
     private readonly ICardCompletionService cardCompletion;
+    private readonly ICardAiQueue aiQueue;
     private readonly IDictionaryService dictionary;
     private readonly ILanguageRegistry languages;
     private readonly ILanguagePackageStatus packageStatus;
@@ -37,8 +38,9 @@ internal partial class ScannerViewModel : BaseViewModel
     public ScannerViewModel(ICardLibrary cardLibrary, IAppStatus status, ICardCompletionService cardCompletion,
         IDictionaryService dictionary, ILanguageRegistry languages, ILanguagePackageStatus packageStatus,
         ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IImageScanner imageScanner,
-        IAppDiagnostics diagnostics)
+        IAppDiagnostics diagnostics, ICardAiQueue aiQueue)
     {
+        this.aiQueue = aiQueue;
         this.translationLanguages = translationLanguages;
         this.scanLanguages = scanLanguages;
         this.imageScanner = imageScanner;
@@ -628,7 +630,11 @@ internal partial class ScannerViewModel : BaseViewModel
             PrepareCards(pair, items, fromScan);
             var batch = CardsInProgress.ToArray();
             if (batch.Length > 0)
-                await cardCompletion.CompleteCardsAsync(batch, pair, fromScan ? ExtractedText : "", token);
+            {
+                // Only the offline dictionary is checked before the cards open; AI fills the rest in the background.
+                await cardCompletion.FillFromDictionaryAsync(batch, pair, token);
+                aiQueue.Add(batch.Where(card => card.NeedsEnrichment), fromScan ? ExtractedText : "");
+            }
             else
                 StatusMessage = UiLanguage.Get("Selected cards already have translations");
             var missingDictionary = items.Select(item => item.Draft).OfType<Card>()
@@ -699,6 +705,9 @@ internal partial class ScannerViewModel : BaseViewModel
             }
         }
     }
+
+    /// <summary>Sends red cards (not found in the dictionary) to AI again, if an AI is available.</summary>
+    internal Task RetryRedCardsAsync() => aiQueue.RetryRedCardsAsync();
 
     /// <summary>Saves the library and shows a message when it fails.</summary>
     private bool SaveLibrary()

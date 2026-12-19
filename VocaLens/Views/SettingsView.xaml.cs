@@ -57,6 +57,7 @@ public partial class SettingsView : ContentPage
     {
         base.OnDisappearing();
         AllowSwipeBack(true);
+        _ = model.RetryRedCardsAsync();
     }
 
     // The option list control is not bindable, so its items and selection are copied here.

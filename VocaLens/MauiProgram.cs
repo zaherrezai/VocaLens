@@ -98,6 +98,7 @@ namespace VocaLens
             services.AddSingleton<IAppStatus, AppStatus>();
             services.AddSingleton<IAiProviderSettings, AiProviderSettings>();
             services.AddSingleton<ICardCompletionService, CardCompletionService>();
+            services.AddSingleton<ICardAiQueue, CardAiQueue>();
 
             // View models and pages.
             services.AddSingleton<ScannerViewModel>();

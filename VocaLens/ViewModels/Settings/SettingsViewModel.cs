@@ -2,6 +2,7 @@ using System.ComponentModel;
 using VocaLens.Models;
 using VocaLens.Services;
 using VocaLens.Services.Ai;
+using VocaLens.Services.Cards;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
@@ -22,6 +23,7 @@ internal sealed class SettingsViewModel : BaseViewModel
     private readonly IAiProviderSettings aiSettings;
     private readonly IAppStatus status;
     private readonly ICardLibrary library;
+    private readonly ICardAiQueue aiQueue;
     private string? openSection;
     private string keyText = "";
     private string keyStatus = "";
@@ -30,8 +32,9 @@ internal sealed class SettingsViewModel : BaseViewModel
         IResourcePackageManager packageManager, IDictionaryPackageInstaller dictionaryInstaller,
         ILanguagePackageStatus packageStatus, IUserDialogs dialogs, IVocaTheme theme,
         ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IOfflineTranslation offlineTranslation,
-        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail)
+        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail, ICardAiQueue aiQueue)
     {
+        this.aiQueue = aiQueue;
         this.aiSettings = aiSettings;
         this.status = status;
         this.library = library;
@@ -168,6 +171,12 @@ internal sealed class SettingsViewModel : BaseViewModel
         await Downloads.RefreshPackagesAsync();
         await Offline.RefreshAsync();
     }
+
+    /// <summary>
+    /// Called when the page closes: Ollama or an API key may have been set up here,
+    /// so red cards are sent to AI again.
+    /// </summary>
+    internal Task RetryRedCardsAsync() => aiQueue.RetryRedCardsAsync();
 
     // ---- Online AI ----
 
