@@ -59,8 +59,8 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Condition="$(TargetFramework.Contains('android')) Or $(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
-		<MauiIcon Condition="!$(TargetFramework.Contains('android')) And !$(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<!-- The same VocaLens icon on every platform (iPhone included). -->
+		<MauiIcon Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
 
 		<!-- Splash Screen -->
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
