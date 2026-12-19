@@ -51,6 +51,11 @@ jobs:
             -r ios-arm64 \
             -p:EnableCodeSigning=false
 
+      - name: Check that the on-device AI library is in the app
+        run: |
+          ls -la VocaLens/bin/Release/net10.0-ios/ios-arm64/VocaLens.app/Frameworks/
+          test -f VocaLens/bin/Release/net10.0-ios/ios-arm64/VocaLens.app/Frameworks/llama.framework/llama
+
       - name: Create unsigned IPA
         run: |
           VERSION=$(sed -n 's:.*<ApplicationDisplayVersion>\(.*\)</ApplicationDisplayVersion>.*:\1:p' VocaLens/VocaLens.csproj)

@@ -50,7 +50,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
     }
 
     /// <inheritdoc/>
-    public async Task DownloadAsync(string model)
+    public async Task DownloadAsync(string model, IProgress<double>? progress)
     {
         if (await IsInstalledAsync(model)) return;
         using var remote = new TranslateRemoteModel.Builder(model).Build();

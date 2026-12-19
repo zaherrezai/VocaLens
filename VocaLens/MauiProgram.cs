@@ -6,6 +6,7 @@ using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
 using VocaLens.Services.Ai;
 using VocaLens.Services.Cards;
+using VocaLens.Services.LocalAi;
 using Microsoft.Extensions.DependencyInjection;
 using VocaLens.ViewModels;
 using VocaLens.ViewModels.Settings;
@@ -68,6 +69,10 @@ namespace VocaLens
 
             // Settings that many screens read: languages, theme and offline translation.
             services.AddSingleton<ITranslationLanguages, TranslationLanguages>();
+            services.AddSingleton<ILocalModelCatalog, LocalModelCatalog>();
+            services.AddSingleton<ILocalModelFiles>(new LocalModelFiles(FileSystem.AppDataDirectory));
+            services.AddSingleton<ILocalModelRunner, LlamaModelRunner>();
+            services.AddSingleton<ILocalModelTranslators, LocalModelTranslators>();
             services.AddSingleton<IOfflineTranslation, OfflineTranslation>();
             services.AddSingleton<IVocaTheme, VocaTheme>();
 

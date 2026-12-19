@@ -74,7 +74,7 @@ internal sealed class IosOfflineTranslator : IOfflineModelProvider
         return true;
     }
 
-    public async Task DownloadAsync(string model)
+    public async Task DownloadAsync(string model, IProgress<double>? progress)
     {
         if (!SupportedLanguages.Contains(model))
             throw new NotSupportedException(model);

@@ -106,4 +106,31 @@
 	  </MauiXaml>
 	</ItemGroup>
 
+	<!--
+	  On-device AI for iPhone: llama.cpp runs the local model (see Services/LocalAi).
+	  The llama.xcframework is downloaded once from the llama.cpp GitHub release into the folder .native next to the
+	  solution. It is only added to iPhone device builds (ios-arm64), because llama.cpp has no simulator build.
+	  When LlamaVersion changes, compare the structs in Services/LocalAi/LlamaNative.cs with the new include/llama.h.
+	-->
+	<PropertyGroup>
+		<LlamaVersion>b13525</LlamaVersion>
+		<LlamaFolder>$(MSBuildProjectDirectory)/../.native/llama-$(LlamaVersion)</LlamaFolder>
+		<LlamaFramework>$(LlamaFolder)/build-apple/llama.xcframework</LlamaFramework>
+		<IncludeLlama Condition="'$(TargetFramework)' == 'net10.0-ios' And $(RuntimeIdentifier.StartsWith('ios-'))">true</IncludeLlama>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IncludeLlama)' == 'true'">
+		<NativeReference Include="$(LlamaFramework)">
+			<Kind>Framework</Kind>
+			<SmartLink>False</SmartLink>
+		</NativeReference>
+	</ItemGroup>
+
+	<Target Name="DownloadLlamaFramework" BeforeTargets="PrepareForBuild" Condition="'$(IncludeLlama)' == 'true' And !Exists('$(LlamaFramework)/Info.plist')">
+		<Message Importance="high" Text="Downloading llama.cpp $(LlamaVersion) for iPhone..." />
+		<DownloadFile SourceUrl="https://github.com/ggml-org/llama.cpp/releases/download/$(LlamaVersion)/llama-$(LlamaVersion)-xcframework.zip" DestinationFolder="$(LlamaFolder)" Retries="3" />
+		<Unzip SourceFiles="$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip" DestinationFolder="$(LlamaFolder)" />
+		<Delete Files="$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip" />
+	</Target>
+
 </Project>

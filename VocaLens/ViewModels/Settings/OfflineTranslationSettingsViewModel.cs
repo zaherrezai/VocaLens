@@ -312,7 +312,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
             foreach (string model in required)
             {
                 Status = $"{UiLanguage.Get("Downloading offline model…")} · {provider.ModelName(model)}";
-                await provider.DownloadAsync(model);
+                await provider.DownloadAsync(model, DownloadProgress(provider, model));
             }
             if (!await provider.IsAvailableAsync(pair)) throw new InvalidOperationException("Offline model download was incomplete.");
             offlineTranslation.SetPreferred(pair, provider);
@@ -332,9 +332,14 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
         if (!await dialogs.ConfirmAsync(provider.ModelName(model), UiLanguage.Get("Download this offline model?"),
             UiLanguage.Get("Download"), UiLanguage.Get("Cancel"))) return;
         Status = $"{UiLanguage.Get("Downloading offline model…")} · {provider.ModelName(model)}";
-        await provider.DownloadAsync(model);
+        await provider.DownloadAsync(model, DownloadProgress(provider, model));
         if (!await provider.IsInstalledAsync(model)) throw new InvalidOperationException("Offline model download was incomplete.");
     });
+
+    /// <summary>Shows the download progress in the status line, for example "Downloading offline model… · Tiny Aya · 42%".</summary>
+    private IProgress<double> DownloadProgress(IOfflineModelProvider provider, string model) =>
+        new Progress<double>(value =>
+            Status = $"{UiLanguage.Get("Downloading offline model…")} · {provider.ModelName(model)} · {value:P0}");
 
     private async Task TranslateTestTextAsync()
     {

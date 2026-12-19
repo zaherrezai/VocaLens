@@ -29,10 +29,15 @@ internal interface ILocalCardDetailsProvider
 }
 
 /// <summary>Request for a definition and examples from a local model.</summary>
+/// <param name="NeedsTranslation">True when the card has no meaning yet. Only the on-device model uses it.</param>
 internal sealed record LocalCardDetailsRequest(LanguagePair Pair, string Text, bool IsPhrase, string Context,
-    string? Definition, bool NeedsExamples);
-/// <summary>Definition and examples from a local model.</summary>
-internal sealed record LocalCardDetails(string? Definition, LocalCardExample[]? Examples);
+    string? Definition, bool NeedsExamples, bool NeedsTranslation = false);
+/// <summary>
+/// Definition and examples from a local model. The on-device model also fills the meaning (Translation),
+/// the part of speech and, for nouns, the article and plural. Ollama leaves these empty.
+/// </summary>
+internal sealed record LocalCardDetails(string? Definition, LocalCardExample[]? Examples, string? Translation = null,
+    string? PartOfSpeech = null, string? Article = null, string? Plural = null);
 /// <summary>One example sentence from a local model.</summary>
 internal sealed record LocalCardExample(string? Text, string? Translation);
 
@@ -44,7 +49,8 @@ internal interface IOfflineModelProvider : ILocalTranslator
     string ModelName(string model);
     string[] RequiredModels(LanguagePair pair);
     Task<bool> IsInstalledAsync(string model);
-    Task DownloadAsync(string model);
+    /// <summary>Downloads a model. Progress (0 to 1) is reported when the provider knows it.</summary>
+    Task DownloadAsync(string model, IProgress<double>? progress);
     Task RemoveAsync(string model);
 }
 
@@ -69,16 +75,20 @@ internal sealed class OfflineTranslation : IOfflineTranslation
 {
     private readonly IPreferences preferences;
 
-    public OfflineTranslation(IPreferences preferences)
+    /// <summary>Collects the offline translators of this platform.</summary>
+    /// <param name="preferences">Where the chosen translator is saved.</param>
+    /// <param name="localModels">The on-device AI models. Only offered on iPhone for now, where llama.cpp is included.</param>
+    public OfflineTranslation(IPreferences preferences, VocaLens.Services.LocalAi.ILocalModelTranslators localModels)
     {
         this.preferences = preferences;
+        var providers = new List<IOfflineModelProvider>();
 #if ANDROID
-        Providers = OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];
+        if (OperatingSystem.IsAndroidVersionAtLeast(23)) providers.Add(AndroidOfflineTranslator.Instance);
 #elif IOS
-        Providers = OperatingSystem.IsIOSVersionAtLeast(18) ? [IosOfflineTranslator.Instance] : [];
-#else
-        Providers = [];
+        if (OperatingSystem.IsIOSVersionAtLeast(18)) providers.Add(IosOfflineTranslator.Instance);
+        if (VocaLens.Services.LocalAi.LlamaNative.IsIncluded) providers.AddRange(localModels.All);
 #endif
+        Providers = providers;
     }
 
     /// <inheritdoc/>

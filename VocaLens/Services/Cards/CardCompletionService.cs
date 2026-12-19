@@ -158,10 +158,12 @@ internal sealed class CardCompletionService(
         {
             token.ThrowIfCancellationRequested();
             var card = cards[i];
-            if (useOllama)
+            bool usesLocalModel = translator is ILocalCardDetailsProvider;
+            if (usesLocalModel)
                 ShowCardStatus(card, $"{UiLanguage.Get("AI is processing")} · {card.CardTitle} ({i + 1}/{cards.Length})");
-            await TranslateTitleAsync(card, pair, translator, token);
+            // The local model fills the meaning too, so it runs before the plain title translation.
             await FillLocalDetailsAsync(card, pair, context, translator, token);
+            await TranslateTitleAsync(card, pair, translator, token);
             await DictionaryCardEnrichment.TranslateFieldsAsync(card, translator, token);
 
             bool askedOnline = onlineCards.Contains(card);
@@ -255,13 +257,15 @@ internal sealed class CardCompletionService(
     {
         bool needsDefinition = string.IsNullOrWhiteSpace(card.Definition);
         bool needsExamples = card.NeedsExamples;
-        if (translator is not ILocalCardDetailsProvider generator || (!needsDefinition && !needsExamples)) return;
+        bool needsTranslation = string.IsNullOrWhiteSpace(card.Translation);
+        if (translator is not ILocalCardDetailsProvider generator || (!needsDefinition && !needsExamples && !needsTranslation))
+            return;
 
         LocalCardDetails? details;
         try
         {
             details = await generator.GenerateDetailsAsync(new(pair, card.DisplayText,
-                card.CardType == CardType.Phrase, context, card.Definition, needsExamples), token);
+                card.CardType == CardType.Phrase, context, card.Definition, needsExamples, needsTranslation), token);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -271,6 +275,7 @@ internal sealed class CardCompletionService(
 
         token.ThrowIfCancellationRequested();
         if (details == null) return;
+        FillGrammarAndMeaning(card, details);
         if (needsDefinition && !string.IsNullOrWhiteSpace(details.Definition))
         {
             card.Definition = details.Definition.Trim();
@@ -290,6 +295,22 @@ internal sealed class CardCompletionService(
             }).ToList();
 
         static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    /// <summary>
+    /// Writes the meaning, part of speech, article and plural from the on-device model into the card,
+    /// but only into fields that are still empty. Ollama does not send these values.
+    /// </summary>
+    private static void FillGrammarAndMeaning(Card card, LocalCardDetails details)
+    {
+        if (string.IsNullOrWhiteSpace(card.Translation) && !string.IsNullOrWhiteSpace(details.Translation))
+            card.Translation = details.Translation.Trim();
+        if (string.IsNullOrWhiteSpace(card.PartOfSpeech) && !string.IsNullOrWhiteSpace(details.PartOfSpeech))
+            card.PartOfSpeech = CardGrammar.Normalize(details.PartOfSpeech);
+        if (string.IsNullOrWhiteSpace(card.Article) && !string.IsNullOrWhiteSpace(details.Article))
+            card.Article = details.Article;
+        if (string.IsNullOrWhiteSpace(card.Plural) && !string.IsNullOrWhiteSpace(details.Plural))
+            card.Plural = details.Plural;
     }
 
     /// <summary>Shows a status on the card and in the app status line.</summary>
