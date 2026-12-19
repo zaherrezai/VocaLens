@@ -100,7 +100,11 @@ internal sealed class Card : INotifyPropertyChanged
             (!example.GeneratedLocally && (example.Language ?? SourceLanguage) != "en" && string.IsNullOrWhiteSpace(example.EnglishTranslation)) ||
             example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation));
     [JsonIgnore]
-    internal bool NeedsAttention => DictionaryEntryMissing || NeedsEnrichment;
+    /// <summary>
+    /// True when the card is shown red: only for words the dictionary could not find (often an OCR misread).
+    /// Missing extras such as translations or examples are filled later and do not make the card red.
+    /// </summary>
+    internal bool NeedsAttention => DictionaryEntryMissing;
     [JsonIgnore]
     internal bool NeedsOnlineFields => string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition) || NeedsExamples;
     [JsonIgnore]
