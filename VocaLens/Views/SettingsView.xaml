@@ -231,6 +231,11 @@
     <Label Text="Zaher Rezai"/>
     <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiAboutProjectPage}" Clicked="OpenProjectPage"/>
     <Label Text="github.com/zaherrezai/VocaLens" FontSize="13" TextColor="{DynamicResource ThemeMuted}"/>
+    <Label Text="{DynamicResource UiAboutPrivacy}" FontAttributes="Bold" Margin="0,6,0,0"/>
+    <Label Text="{DynamicResource UiAboutPrivacyText}" FontSize="13" LineBreakMode="WordWrap"/>
+    <Label Text="vocalens.support@gmail.com" FontSize="13" TextColor="{DynamicResource ThemeMuted}"/>
+    <Label Text="{DynamicResource UiAboutLicense}" FontAttributes="Bold" Margin="0,6,0,0"/>
+    <Label Text="{DynamicResource UiAboutLicenseText}" FontSize="13" LineBreakMode="WordWrap"/>
     <Label Text="{DynamicResource UiAboutCredits}" FontAttributes="Bold" Margin="0,6,0,0"/>
     <Label FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="WordWrap"
            Text="Dictionary data: Wiktionary, via Kaikki.org (CC BY-SA 4.0 / GFDL)&#10;Text recognition: Tesseract OCR (Apache 2.0), Google ML Kit, Apple Vision&#10;Fonts: Open Sans, DM Serif Display, Vazirmatn, Lora, Atkinson Hyperlegible Next (SIL Open Font License 1.1)&#10;Icons: Lucide (ISC License)&#10;Built with .NET MAUI (MIT)"/>
