@@ -62,7 +62,13 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot sim-output/screen.png || true
           cp ~/Library/Logs/DiagnosticReports/*VocaLens* sim-output/ 2>/dev/null || true
           xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process CONTAINS "VocaLens"' > sim-output/system-log.txt 2>&1 || true
+          DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data || true)
+          cat "$DATA/Documents/last-crash.txt" > sim-output/last-crash.txt 2>&1 || echo "no crash file" > sim-output/last-crash.txt
           set +x
+          echo "===== LAST CRASH (from the app) ====="
+          cat sim-output/last-crash.txt
+          echo "===== APP FILES ====="
+          cat sim-output/app-files.txt
           echo "===== CONSOLE ====="
           tail -n 200 sim-output/console.txt
           echo "===== STILL RUNNING ====="
@@ -70,7 +76,9 @@ jobs:
           echo "===== ICON KEYS IN Info.plist ====="
           grep -n -A8 -i "icon" sim-output/Info.plist.txt || true
           echo "===== SYSTEM LOG (errors) ====="
-          grep -i -E "exception|error|fault|terminat" sim-output/system-log.txt | tail -n 120 || true
+          grep -i -E "exception|error|fault|terminat|crash" sim-output/system-log.txt | tail -n 120 || true
+          echo "(system log lines: $(wc -l < sim-output/system-log.txt))"
+          head -n 5 sim-output/system-log.txt
           echo "===== CRASH REPORTS ====="
           for f in sim-output/*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done
 
