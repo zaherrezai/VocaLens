@@ -50,9 +50,39 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages, IOfflin
         package.Bundled || DictionaryPackageInstaller.IsInstalled(package);
 
     /// <inheritdoc/>
-    public bool HasBuiltInSourceDictionary(string sourceLanguage) =>
-        languages.Find(sourceLanguage)?.Packages.Any(package => package.Type == ResourcePackageType.Dictionary &&
-            package.Bundled && package.TargetLanguage == "und") == true;
+    public bool HasBuiltInSourceDictionary(string sourceLanguage)
+    {
+        var language = languages.Find(sourceLanguage);
+        if (language == null) return false;
+        foreach (var package in language.Packages)
+        {
+            bool isSourceDictionary = package.Type == ResourcePackageType.Dictionary &&
+                package.Bundled && package.TargetLanguage == "und";
+            // The big dictionary file is not in the repository, so a build can be missing it.
+            if (isSourceDictionary && AppFileExists(package.BundledAssetPath)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Remembers which files inside the app were already checked.</summary>
+    private readonly Dictionary<string, bool> appFileChecks = new();
+
+    /// <summary>True when the file really is inside the installed app.</summary>
+    private bool AppFileExists(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        if (appFileChecks.TryGetValue(path, out bool exists)) return exists;
+        try
+        {
+            exists = FileSystem.Current.AppPackageFileExistsAsync(path).GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            exists = false;
+        }
+        appFileChecks[path] = exists;
+        return exists;
+    }
 
     /// <inheritdoc/>
     public async Task<string> DescribeAsync(LanguagePair pair)

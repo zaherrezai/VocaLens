@@ -35,6 +35,16 @@ jobs:
       - name: Install MAUI workload
         run: dotnet workload install maui --version 10.0.302.0
 
+      - name: Add the German offline dictionary
+        # The full dictionary is too big for the repository. It is kept in the release "dictionary-data".
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download dictionary-data --repo "${{ github.repository }}" \
+            --pattern kaikki-de.db.gz --dir VocaLens/Resources/Raw/dictionaries --clobber \
+            || echo "::warning::German dictionary not found; the app will only have the small sample dictionary."
+          ls -la VocaLens/Resources/Raw/dictionaries
+
       - name: Check environment
         run: |
           dotnet --version
