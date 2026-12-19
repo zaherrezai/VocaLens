@@ -98,6 +98,8 @@ jobs:
               if t.get('triggered'):
                   print('crashed thread:'); show(t.get('frames',[]))
           " "$f"; done
+          # The check passes only when the app is still open after 45 seconds.
+          grep -q -i vocalens sim-output/still-running.txt
 
       - name: Upload output
         if: always()
