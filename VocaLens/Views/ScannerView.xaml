@@ -28,6 +28,32 @@
             <Setter Property="BorderColor" Value="{DynamicResource ThemeBorder}"/>
             <Setter Property="BorderWidth" Value="1"/>
         </Style>
+        <!-- The "create cards" button. Its colours for the disabled state are set here in the style,
+             because a second list of visual states on the button itself makes the iPhone app crash. -->
+        <Style x:Key="CreateCardsButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{DynamicResource ThemePrimary}"/>
+            <Setter Property="TextColor" Value="White"/>
+            <Setter Property="BorderWidth" Value="0"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinimumHeightRequest" Value="44"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup Name="CommonStates">
+                        <VisualState Name="Normal"/>
+                        <VisualState Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
+                                <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState Name="PointerOver"/>
+                        <VisualState Name="Pressed"/>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
         <Style x:Key="ScanImageControl" TargetType="Button" BasedOn="{StaticResource ScannerToolbarText}">
             <Setter Property="HeightRequest" Value="32"/>
             <Setter Property="MinimumHeightRequest" Value="32"/>
@@ -141,21 +167,7 @@
 
                  </VerticalStackLayout></ScrollView>
                  <Button Grid.Row="2" Text="{DynamicResource UiCreateCards}" Clicked="CreateAndShowCards" IsEnabled="{Binding IsIdle}"
-                         BackgroundColor="{DynamicResource ThemePrimary}" TextColor="White" BorderWidth="0">
-                    <VisualStateManager.VisualStateGroups>
-                        <VisualStateGroup Name="CommonStates">
-                            <VisualState Name="Normal"/>
-                            <VisualState Name="Disabled">
-                                <VisualState.Setters>
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeRaised}"/>
-                                    <Setter Property="TextColor" Value="{DynamicResource ThemeMuted}"/>
-                                </VisualState.Setters>
-                            </VisualState>
-                            <VisualState Name="PointerOver"/>
-                            <VisualState Name="Pressed"/>
-                        </VisualStateGroup>
-                    </VisualStateManager.VisualStateGroups>
-                 </Button>
+                         Style="{StaticResource CreateCardsButton}"/>
                 </Grid>
             </Border>
         </Grid>
