@@ -83,9 +83,9 @@ internal sealed class OfflineTranslation : IOfflineTranslation
         this.preferences = preferences;
         var providers = new List<IOfflineModelProvider>();
 #if ANDROID
-        if (OperatingSystem.IsAndroidVersionAtLeast(23)) providers.Add(AndroidOfflineTranslator.Instance);
+        if (OperatingSystem.IsAndroidVersionAtLeast(23)) providers.Add(new AndroidOfflineTranslator());
 #elif IOS
-        if (OperatingSystem.IsIOSVersionAtLeast(18)) providers.Add(IosOfflineTranslator.Instance);
+        if (OperatingSystem.IsIOSVersionAtLeast(18)) providers.Add(new IosOfflineTranslator());
         if (VocaLens.Services.LocalAi.LlamaNative.IsIncluded) providers.AddRange(localModels.All);
 #endif
         Providers = providers;
