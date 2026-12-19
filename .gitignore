@@ -33,3 +33,7 @@ VocaLens/Resources/Raw/dictionaries/kaikki-de.db.gz
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Windows installer build output
+installer/publish/
+installer/output/
