@@ -55,5 +55,10 @@
 		<string>Save the captured photo.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Select images for text recognition and vocabulary cards.</string>
+		<!-- Shows the app's Documents folder in the Files app (for example the crash note last-crash.txt). -->
+		<key>UIFileSharingEnabled</key>
+		<true/>
+		<key>LSSupportsOpeningDocumentsInPlace</key>
+		<true/>
 	</dict>
 </plist>
