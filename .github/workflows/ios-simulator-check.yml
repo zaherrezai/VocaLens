@@ -1,0 +1,71 @@
+name: VocaLens iOS Simulator Check
+
+# Builds the app for the iOS simulator, starts it and saves the console output,
+# so a crash at start-up can be seen without an iPhone.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/project-thread-e85wzz
+
+permissions:
+  contents: read
+
+jobs:
+  run-in-simulator:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.302'
+
+      - name: Use .NET 10 SDK for this build
+        run: dotnet new globaljson --sdk-version 10.0.302 --roll-forward latestPatch --force
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+
+      - name: Install MAUI workload
+        run: dotnet workload install maui --version 10.0.302.0
+
+      - name: Build for the simulator
+        run: |
+          dotnet build VocaLens/VocaLens.csproj \
+            -f net10.0-ios \
+            -c Release \
+            -r iossimulator-x64 \
+            -p:EnableCodeSigning=false
+
+      - name: Start the app in a simulator
+        run: |
+          set -x
+          APP=$(find VocaLens/bin/Release/net10.0-ios/iossimulator-x64 -maxdepth 1 -name "*.app" | head -1)
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']))")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          mkdir -p sim-output
+          /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" > sim-output/Info.plist.txt || true
+          ls -la "$APP" > sim-output/app-files.txt
+          (timeout 60 xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE" > sim-output/console.txt 2>&1 || true)
+          sleep 5
+          xcrun simctl spawn "$DEVICE" launchctl list | grep -i vocalens > sim-output/still-running.txt || echo "not running" > sim-output/still-running.txt
+          xcrun simctl io "$DEVICE" screenshot sim-output/screen.png || true
+          cp ~/Library/Logs/DiagnosticReports/*VocaLens* sim-output/ 2>/dev/null || true
+          xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process CONTAINS "VocaLens"' > sim-output/system-log.txt 2>&1 || true
+          tail -n 80 sim-output/console.txt
+          cat sim-output/still-running.txt
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-output
+          path: sim-output
