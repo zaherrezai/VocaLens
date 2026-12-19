@@ -29,6 +29,10 @@ namespace VocaLens
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                     fonts.AddFont("DMSerifDisplay-Regular.ttf", "VocaDisplay");
+                    // Readable fonts under the SIL Open Font License (license texts are in Resources/Raw).
+                    fonts.AddFont("Vazirmatn-Regular.ttf", "Vazirmatn");
+                    fonts.AddFont("Lora-Regular.ttf", "Lora");
+                    fonts.AddFont("AtkinsonHyperlegibleNext-Regular.ttf", "Atkinson");
                 });
 
 #if ANDROID

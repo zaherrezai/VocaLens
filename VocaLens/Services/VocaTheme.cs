@@ -37,8 +37,10 @@ internal interface IVocaTheme
 /// <summary>Colors, fonts and card styles of the app, saved in the app preferences.</summary>
 internal sealed class VocaTheme : IVocaTheme
 {
-    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender"];
-    private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace"];
+    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender",
+        "Ocean", "Forest", "Rose", "Graphite"];
+    private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace",
+        "Vazirmatn", "Lora", "Atkinson Hyperlegible"];
     private static readonly string[] CardStyleNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
 
     /// <inheritdoc/>
@@ -100,6 +102,19 @@ internal sealed class VocaTheme : IVocaTheme
     private static readonly Palette Lavender = new("#F5F1FC", "#FDFBFF", "#EFE8FA", "#30223E", "#635271",
         "#6742A5", "#6742A5", "#EADDFA", "#4B3276", "#D8C8EB");
 
+    // Light blue-green.
+    private static readonly Palette Ocean = new("#EAF4F6", "#F7FCFD", "#DDEEF1", "#14313A", "#46636C",
+        "#0F6E80", "#0F6E80", "#D2EBF0", "#0D4A56", "#BFDCE2");
+    // Dark green.
+    private static readonly Palette Forest = new("#121A16", "#1B2620", "#25332B", "#EEF6F0", "#B9CDBF",
+        "#8FD3A8", "#2F6B48", "#26402F", "#E4F6EA", "#3E5548");
+    // Light warm pink.
+    private static readonly Palette Rose = new("#FBF0F2", "#FFF9FA", "#F6E3E8", "#3A1F27", "#71525B",
+        "#A33A5A", "#A33A5A", "#F7DCE4", "#6E2440", "#E5C7D0");
+    // Dark neutral grey.
+    private static readonly Palette Graphite = new("#161718", "#202224", "#2B2E31", "#F2F3F4", "#C3C7CB",
+        "#A9C1D9", "#44607C", "#30363C", "#EEF2F6", "#464B50");
+
     /// <inheritdoc/>
     public int Selection => SavedTheme;
 
@@ -138,8 +153,8 @@ internal sealed class VocaTheme : IVocaTheme
 
     private static AppTheme BaseTheme(int index) => index switch
     {
-        1 or 3 or 5 or 7 or 8 => AppTheme.Light,
-        2 or 4 or 6 => AppTheme.Dark,
+        1 or 3 or 5 or 7 or 8 or 9 or 11 => AppTheme.Light,
+        2 or 4 or 6 or 10 or 12 => AppTheme.Dark,
         _ => AppTheme.Unspecified
     };
 
@@ -175,6 +190,7 @@ internal sealed class VocaTheme : IVocaTheme
     private static Palette PaletteFor(int index, AppTheme system) => index switch
     {
         1 => Light, 2 => Dark, 3 => Paper, 4 => Midnight, 5 => Sage, 6 => Dusk, 7 => Slate, 8 => Lavender,
+        9 => Ocean, 10 => Forest, 11 => Rose, 12 => Graphite,
         _ => system == AppTheme.Dark ? Dark : Light
     };
 
@@ -197,7 +213,7 @@ internal sealed class VocaTheme : IVocaTheme
         });
         resources["ThemeBorder"] = Color.FromArgb(palette.Border);
         resources["ThemeLine"] = new SolidColorBrush(Color.FromArgb(palette.Border));
-        bool dark = palette == Dark || palette == Midnight || palette == Dusk;
+        bool dark = palette == Dark || palette == Midnight || palette == Dusk || palette == Forest || palette == Graphite;
         (string card, string header, string line) = (SavedCardStyle, dark) switch
         {
             (1, false) => ("#F3EAFF", "#E6D8F8", "#B59AD6"),
@@ -231,6 +247,9 @@ internal sealed class VocaTheme : IVocaTheme
             2 => OperatingSystem.IsAndroid() ? "serif" : "Georgia",
             3 => OperatingSystem.IsWindows() ? "Bahnschrift SemiCondensed" : OperatingSystem.IsAndroid() ? "sans-serif-condensed" : "AvenirNext-Regular",
             4 => OperatingSystem.IsWindows() ? "Consolas" : OperatingSystem.IsAndroid() ? "monospace" : "Menlo",
+            5 => "Vazirmatn",
+            6 => "Lora",
+            7 => "Atkinson",
             _ => OperatingSystem.IsWindows() ? "Segoe UI" : OperatingSystem.IsAndroid() ? "sans-serif" : "Helvetica Neue"
         };
     }
