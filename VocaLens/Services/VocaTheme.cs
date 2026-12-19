@@ -37,8 +37,8 @@ internal interface IVocaTheme
 /// <summary>Colors, fonts and card styles of the app, saved in the app preferences.</summary>
 internal sealed class VocaTheme : IVocaTheme
 {
-    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Slate", "Lavender",
-        "Ocean", "Forest", "Rose", "Graphite"];
+    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Olive", "Lavender",
+        "Ocean", "Forest", "Rose", "Graphite", "Navy", "Plum", "Sand"];
     private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace",
         "Vazirmatn", "Lora", "Atkinson Hyperlegible"];
     private static readonly string[] CardStyleNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
@@ -96,8 +96,9 @@ internal sealed class VocaTheme : IVocaTheme
         "#2F6E50", "#346750", "#D5E9DA", "#204D36", "#C4D8C8");
     private static readonly Palette Dusk = new("#241A27", "#302234", "#443148", "#FDF2FA", "#DFC5DC",
         "#F2ADD5", "#853A70", "#583553", "#FDE7F6", "#6F536C");
-    private static readonly Palette Slate = new("#EAF0F5", "#F6F9FC", "#E0EAF2", "#182F42", "#4D6475",
-        "#285F84", "#2B5B78", "#D8E9F5", "#183F5A", "#C2D3E1");
+    // Light olive green. (Number 7 was "Slate", which looked almost the same as Light.)
+    private static readonly Palette Olive = new("#F3F2EA", "#FBFAF4", "#E9E7DA", "#2A2B1E", "#5E604B",
+        "#5F6B2E", "#5F6B2E", "#E3E6CC", "#3F4720", "#D3D2BE");
 
     private static readonly Palette Lavender = new("#F5F1FC", "#FDFBFF", "#EFE8FA", "#30223E", "#635271",
         "#6742A5", "#6742A5", "#EADDFA", "#4B3276", "#D8C8EB");
@@ -114,6 +115,15 @@ internal sealed class VocaTheme : IVocaTheme
     // Dark neutral grey.
     private static readonly Palette Graphite = new("#161718", "#202224", "#2B2E31", "#F2F3F4", "#C3C7CB",
         "#A9C1D9", "#44607C", "#30363C", "#EEF2F6", "#464B50");
+    // Dark navy blue with a warm gold accent.
+    private static readonly Palette Navy = new("#0F1724", "#172234", "#213049", "#EEF3FA", "#B6C4D8",
+        "#E3B66B", "#2D4E80", "#24375A", "#F3E6CF", "#34486A");
+    // Dark plum purple.
+    private static readonly Palette Plum = new("#1C1520", "#271D2C", "#35283B", "#F7EFF8", "#D2C1D6",
+        "#D9A6E6", "#6E3F80", "#3D2A45", "#F6E8FA", "#4F3B57");
+    // Light cream with warm brown.
+    private static readonly Palette Sand = new("#F6F1EA", "#FDFAF6", "#EEE5D9", "#2E2620", "#665A4E",
+        "#8A5A2B", "#8A5A2B", "#F0E0CB", "#5A3A1A", "#DCCDBB");
 
     /// <inheritdoc/>
     public int Selection => SavedTheme;
@@ -153,8 +163,8 @@ internal sealed class VocaTheme : IVocaTheme
 
     private static AppTheme BaseTheme(int index) => index switch
     {
-        1 or 3 or 5 or 7 or 8 or 9 or 11 => AppTheme.Light,
-        2 or 4 or 6 or 10 or 12 => AppTheme.Dark,
+        1 or 3 or 5 or 7 or 8 or 9 or 11 or 15 => AppTheme.Light,
+        2 or 4 or 6 or 10 or 12 or 13 or 14 => AppTheme.Dark,
         _ => AppTheme.Unspecified
     };
 
@@ -189,8 +199,8 @@ internal sealed class VocaTheme : IVocaTheme
 
     private static Palette PaletteFor(int index, AppTheme system) => index switch
     {
-        1 => Light, 2 => Dark, 3 => Paper, 4 => Midnight, 5 => Sage, 6 => Dusk, 7 => Slate, 8 => Lavender,
-        9 => Ocean, 10 => Forest, 11 => Rose, 12 => Graphite,
+        1 => Light, 2 => Dark, 3 => Paper, 4 => Midnight, 5 => Sage, 6 => Dusk, 7 => Olive, 8 => Lavender,
+        9 => Ocean, 10 => Forest, 11 => Rose, 12 => Graphite, 13 => Navy, 14 => Plum, 15 => Sand,
         _ => system == AppTheme.Dark ? Dark : Light
     };
 
@@ -213,7 +223,8 @@ internal sealed class VocaTheme : IVocaTheme
         });
         resources["ThemeBorder"] = Color.FromArgb(palette.Border);
         resources["ThemeLine"] = new SolidColorBrush(Color.FromArgb(palette.Border));
-        bool dark = palette == Dark || palette == Midnight || palette == Dusk || palette == Forest || palette == Graphite;
+        bool dark = palette == Dark || palette == Midnight || palette == Dusk || palette == Forest || palette == Graphite ||
+            palette == Navy || palette == Plum;
         (string card, string header, string line) = (SavedCardStyle, dark) switch
         {
             (1, false) => ("#F3EAFF", "#E6D8F8", "#B59AD6"),
