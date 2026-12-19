@@ -5,13 +5,24 @@ using Microsoft.Maui.ApplicationModel.Communication;
 
 namespace VocaLens.Services;
 
+/// <summary>Sends feedback by email.</summary>
+internal interface IFeedbackEmail
+{
+    /// <summary>The address feedback goes to, or null when none is set in the build.</summary>
+    string? Recipient { get; }
+
+    /// <summary>Opens the mail app with a feedback message to the recipient.</summary>
+    Task ComposeAsync(string recipient, string diagnostics);
+}
+
 /// <summary>Opens the mail app with a feedback message and optional diagnostics.</summary>
-internal static class FeedbackEmail
+internal sealed class FeedbackEmail : IFeedbackEmail
 {
     private const string Subject = "VocaLens feedback";
     private const string AttachmentName = "vocalens-diagnostics.txt";
 
-    internal static string? Recipient
+    /// <inheritdoc/>
+    public string? Recipient
     {
         get
         {
@@ -22,8 +33,8 @@ internal static class FeedbackEmail
         }
     }
 
-    /// <summary>Opens the mail app with a feedback message to the recipient.</summary>
-    internal static async Task ComposeAsync(string recipient, string diagnostics)
+    /// <inheritdoc/>
+    public async Task ComposeAsync(string recipient, string diagnostics)
     {
         string directory = Path.Combine(FileSystem.CacheDirectory, "sharing-root", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

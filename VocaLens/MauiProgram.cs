@@ -9,6 +9,7 @@ using VocaLens.Services.Cards;
 using Microsoft.Extensions.DependencyInjection;
 using VocaLens.ViewModels;
 using VocaLens.ViewModels.Settings;
+using VocaLens.Services.Translation;
 using VocaLens.Views;
 
 namespace VocaLens
@@ -60,6 +61,18 @@ namespace VocaLens
             services.AddSingleton<IDictionaryService, SqliteDictionaryService>();
             services.AddSingleton<DictionaryCardEnrichment>();
             services.AddSingleton<ILanguagePackageStatus, LanguagePackageStatus>();
+
+            // Settings that many screens read: languages, theme and offline translation.
+            services.AddSingleton<ITranslationLanguages, TranslationLanguages>();
+            services.AddSingleton<IOfflineTranslation, OfflineTranslation>();
+            services.AddSingleton<IVocaTheme, VocaTheme>();
+
+            // Reading images, the local event log, feedback and app updates.
+            services.AddSingleton<IScanLanguages, ScanLanguages>();
+            services.AddSingleton<IImageScanner, ImageScanner>();
+            services.AddSingleton<IAppDiagnostics, AppDiagnostics>();
+            services.AddSingleton<IFeedbackEmail, FeedbackEmail>();
+            services.AddSingleton<IAppUpdates, AppUpdates>();
 
             // Messages to the user and reading words aloud.
             services.AddSingleton<IUserDialogs, UserDialogs>();

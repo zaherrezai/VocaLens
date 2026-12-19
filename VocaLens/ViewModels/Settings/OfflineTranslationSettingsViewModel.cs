@@ -39,8 +39,16 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
     private string testText = "";
     private bool showProviders, showDownload, showUseOffline, showTestRow, isWorking, canRefresh = true;
 
-    internal OfflineTranslationSettingsViewModel(ILanguageRegistry languages, IUserDialogs dialogs, SettingsWork work)
+    private readonly ITranslationLanguages translationLanguages;
+    private readonly IOfflineTranslation offlineTranslation;
+    private readonly IAppDiagnostics diagnostics;
+
+    internal OfflineTranslationSettingsViewModel(ILanguageRegistry languages, ITranslationLanguages translationLanguages,
+        IOfflineTranslation offlineTranslation, IAppDiagnostics diagnostics, IUserDialogs dialogs, SettingsWork work)
     {
+        this.translationLanguages = translationLanguages;
+        this.offlineTranslation = offlineTranslation;
+        this.diagnostics = diagnostics;
         this.dialogs = dialogs;
         this.work = work;
         offlineLanguages = languages.All.Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationSource) ||
@@ -51,7 +59,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
         UpdateSuggestions();
     }
 
-    private static LanguagePair Pair => TranslationLanguages.Current;
+    private LanguagePair Pair => translationLanguages.Current;
 
     private IOfflineModelProvider? SelectedProvider =>
         providerIndex >= 0 && providerIndex < suggestions.Length ? suggestions[providerIndex] : null;
@@ -119,7 +127,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
             if (useOffline == value) return;
             useOffline = value;
             OnPropertyChanged(nameof(UseOffline));
-            if (SelectedProvider is { } provider) OfflineTranslation.SetPreferred(Pair, value ? provider : null);
+            if (SelectedProvider is { } provider) offlineTranslation.SetPreferred(Pair, value ? provider : null);
         }
     }
 
@@ -175,8 +183,8 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
     {
 #if !WINDOWS
         var pair = Pair;
-        suggestions = OfflineTranslation.Providers.Where(provider => provider.Supports(pair)).ToArray();
-        var preferred = OfflineTranslation.Preferred(pair);
+        suggestions = offlineTranslation.Providers.Where(provider => provider.Supports(pair)).ToArray();
+        var preferred = offlineTranslation.Preferred(pair);
         providerIndex = preferred != null ? Array.IndexOf(suggestions, preferred) : suggestions.Length == 0 ? -1 : 0;
         ProviderNames = suggestions.Select(provider => $"{provider.Name} · {UiLanguage.Get(provider.Profile)}").ToArray();
         ShowProviders = suggestions.Length > 0;
@@ -205,7 +213,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
                 Status = installed ? $"{provider.Name} · {UiLanguage.Get("Ready offline")}"
                     : $"{provider.Name} · {string.Join(", ", provider.RequiredModels(pair).Select(provider.ModelName))}";
                 ShowDownload = !installed;
-                useOffline = OfflineTranslation.Preferred(pair) == provider;
+                useOffline = offlineTranslation.Preferred(pair) == provider;
                 OnPropertyChanged(nameof(UseOffline));
                 ShowUseOffline = ShowTestRow = installed;
             }
@@ -269,7 +277,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
     private async Task RefreshModelsAsync(int current)
     {
         var rows = new List<OfflineModelRow>();
-        foreach (var provider in OfflineTranslation.Providers)
+        foreach (var provider in offlineTranslation.Providers)
         {
             var required = provider.RequiredModels(Pair);
             var models = required.Concat(offlineLanguages.SelectMany(source => offlineLanguages.SelectMany(target =>
@@ -307,7 +315,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
                 await provider.DownloadAsync(model);
             }
             if (!await provider.IsAvailableAsync(pair)) throw new InvalidOperationException("Offline model download was incomplete.");
-            OfflineTranslation.SetPreferred(pair, provider);
+            offlineTranslation.SetPreferred(pair, provider);
         });
 #endif
     }
@@ -354,7 +362,7 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
         try { await action(); }
         catch (TimeoutException)
         {
-            await AppDiagnostics.RecordAsync(DiagnosticEvent.OfflineModelDownloadTimedOut);
+            await diagnostics.RecordAsync(DiagnosticEvent.OfflineModelDownloadTimedOut);
             await dialogs.ShowMessageAsync(Heading, UiLanguage.Get("Offline model download timed out. Try again."));
         }
         catch (Exception ex)

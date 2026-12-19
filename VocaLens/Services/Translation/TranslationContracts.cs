@@ -49,10 +49,43 @@ internal interface IOfflineModelProvider : ILocalTranslator
 }
 
 /// <summary>Chooses the local translator for a language pair (ML Kit or Ollama).</summary>
-internal static class OfflineTranslation
+internal interface IOfflineTranslation
 {
+    /// <summary>The offline model providers of this platform.</summary>
+    IReadOnlyList<IOfflineModelProvider> Providers { get; }
+
     /// <summary>The local translator to use for cards in this language pair, or null.</summary>
-    internal static ILocalTranslator? ForCards(LanguagePair pair)
+    ILocalTranslator? ForCards(LanguagePair pair);
+
+    /// <summary>The offline model provider the user chose for this language pair.</summary>
+    IOfflineModelProvider? Preferred(LanguagePair pair);
+
+    /// <summary>Saves the offline model provider for this language pair.</summary>
+    void SetPreferred(LanguagePair pair, IOfflineModelProvider? provider);
+}
+
+/// <summary>Chooses the local translator for a language pair and keeps the choice in the app preferences.</summary>
+internal sealed class OfflineTranslation : IOfflineTranslation
+{
+    private readonly IPreferences preferences;
+
+    public OfflineTranslation(IPreferences preferences)
+    {
+        this.preferences = preferences;
+#if ANDROID
+        Providers = OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];
+#elif IOS
+        Providers = OperatingSystem.IsIOSVersionAtLeast(18) ? [IosOfflineTranslator.Instance] : [];
+#else
+        Providers = [];
+#endif
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<IOfflineModelProvider> Providers { get; }
+
+    /// <inheritdoc/>
+    public ILocalTranslator? ForCards(LanguagePair pair)
     {
 #if WINDOWS
         if (OllamaTranslator.SelectedModel is { Length: > 0 } model)
@@ -61,24 +94,21 @@ internal static class OfflineTranslation
         return Preferred(pair);
     }
 
-    internal static IReadOnlyList<IOfflineModelProvider> Providers { get; } =
-#if ANDROID
-        OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];
-#else
-        [];
-#endif
-
-    /// <summary>The offline model provider the user chose for this language pair.</summary>
-    internal static IOfflineModelProvider? Preferred(LanguagePair pair)
+    /// <inheritdoc/>
+    public IOfflineModelProvider? Preferred(LanguagePair pair)
     {
-        string selected = Preferences.Default.Get(Key(pair), "");
-        return Providers.FirstOrDefault(provider => provider.Supports(pair) &&
-            (selected.Length == 0 || provider.Id == selected));
+        string selected = preferences.Get(Key(pair), "");
+        foreach (var provider in Providers)
+        {
+            if (provider.Supports(pair) && (selected.Length == 0 || provider.Id == selected))
+                return provider;
+        }
+        return null;
     }
 
-    /// <summary>Saves the offline model provider for this language pair.</summary>
-    internal static void SetPreferred(LanguagePair pair, IOfflineModelProvider? provider) =>
-        Preferences.Default.Set(Key(pair), provider?.Id ?? "off");
+    /// <inheritdoc/>
+    public void SetPreferred(LanguagePair pair, IOfflineModelProvider? provider) =>
+        preferences.Set(Key(pair), provider?.Id ?? "off");
 
     private static string Key(LanguagePair pair) => $"translation.offline.{pair.SourceLanguage}.{pair.TargetLanguage}";
 }

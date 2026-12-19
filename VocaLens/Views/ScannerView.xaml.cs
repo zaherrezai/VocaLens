@@ -122,7 +122,7 @@ public partial class ScannerView : ContentPage
 
     private async void CreateTextCard(object? sender, EventArgs e)
     {
-        var input = new TextCardInputPage(TranslationLanguages.Current.SourceLanguage);
+        var input = new TextCardInputPage(model.SourceLanguageCode);
         await Navigation.PushModalAsync(input);
         string? text = await input.Result;
         if (string.IsNullOrWhiteSpace(text)) return;

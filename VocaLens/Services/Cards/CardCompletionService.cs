@@ -32,14 +32,15 @@ internal sealed class CardCompletionService(
     IAppStatus status,
     IAiProviderSettings aiSettings,
     ICardLibrary library,
-    DictionaryCardEnrichment dictionaryFields) : ICardCompletionService
+    DictionaryCardEnrichment dictionaryFields,
+    IOfflineTranslation offlineTranslation) : ICardCompletionService
 {
     /// <inheritdoc/>
     public async Task CompleteCardsAsync(Card[] cards, LanguagePair pair, string context, CancellationToken token)
     {
         await FillFromDictionaryAsync(cards, pair, token);
 
-        var translator = OfflineTranslation.ForCards(pair);
+        var translator = offlineTranslation.ForCards(pair);
         bool useOllama = translator?.Id == "ollama" && translator.Supports(pair);
         var onlineCards = cards.Where(card => !useOllama && (card.NeedsOnlineFields || card.DictionaryEntryMissing)).ToArray();
         string? onlineFailure = await CompleteOnlineAsync(onlineCards, pair, context, token);

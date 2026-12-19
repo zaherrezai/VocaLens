@@ -29,10 +29,20 @@ internal partial class ScannerViewModel : BaseViewModel
     private readonly IDictionaryService dictionary;
     private readonly ILanguageRegistry languages;
     private readonly ILanguagePackageStatus packageStatus;
+    private readonly ITranslationLanguages translationLanguages;
+    private readonly IScanLanguages scanLanguages;
+    private readonly IImageScanner imageScanner;
+    private readonly IAppDiagnostics diagnostics;
 
     public ScannerViewModel(ICardLibrary cardLibrary, IAppStatus status, ICardCompletionService cardCompletion,
-        IDictionaryService dictionary, ILanguageRegistry languages, ILanguagePackageStatus packageStatus)
+        IDictionaryService dictionary, ILanguageRegistry languages, ILanguagePackageStatus packageStatus,
+        ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IImageScanner imageScanner,
+        IAppDiagnostics diagnostics)
     {
+        this.translationLanguages = translationLanguages;
+        this.scanLanguages = scanLanguages;
+        this.imageScanner = imageScanner;
+        this.diagnostics = diagnostics;
         this.languages = languages;
         this.packageStatus = packageStatus;
         this.cardLibrary = cardLibrary;
@@ -196,7 +206,7 @@ internal partial class ScannerViewModel : BaseViewModel
     /// <summary>Reads text from an image.</summary>
     public async Task SelectImage()
     {
-        var source = ScanLanguages.Current;
+        var source = scanLanguages.Current;
         if (source == null)
         {
             StatusMessage = UiLanguage.Get("Image recognition is unavailable for this source language");
@@ -219,7 +229,7 @@ internal partial class ScannerViewModel : BaseViewModel
         catch (OperationCanceledException) { }
         catch (Exception)
         {
-            _ = AppDiagnostics.RecordAsync(DiagnosticEvent.ImageRecognitionFailed);
+            _ = diagnostics.RecordAsync(DiagnosticEvent.ImageRecognitionFailed);
             StatusMessage = "Could not read this image. Try a JPEG or PNG.";
         }
     }
@@ -227,7 +237,7 @@ internal partial class ScannerViewModel : BaseViewModel
     /// <summary>Opens a picked photo.</summary>
     internal async Task ScanImage(FileResult file)
     {
-        var source = ScanLanguages.Current;
+        var source = scanLanguages.Current;
         if (source == null)
         {
             StatusMessage = UiLanguage.Get("Image recognition is unavailable for this source language");
@@ -240,23 +250,23 @@ internal partial class ScannerViewModel : BaseViewModel
     /// <summary>Loads the recognized words.</summary>
     private async Task ScanStream(Stream stream, ScanLanguage language)
     {
-        if (!ScanLanguages.Available(language))
+        if (!scanLanguages.Available(language))
         {
             var page = Application.Current?.Windows.FirstOrDefault()?.Page;
             if (page == null || !await page.DisplayAlertAsync(language.Name, UiLanguage.Get("Download OCR package"),
                 UiLanguage.Get("Download"), UiLanguage.Get("Cancel"))) return;
             StatusMessage = UiLanguage.Get("Preparing language…");
-            try { await ScanLanguages.PrepareAsync(language, download: true); }
+            try { await scanLanguages.PrepareAsync(language, download: true); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _ = AppDiagnostics.RecordAsync(DiagnosticEvent.OcrDownloadFailed);
+                _ = diagnostics.RecordAsync(DiagnosticEvent.OcrDownloadFailed);
                 System.Diagnostics.Debug.WriteLine(ex);
                 StatusMessage = UiLanguage.Get("Language download failed. Try again.");
                 return;
             }
         }
-        var scan = await ImageScanner.ReadAsync(stream, language);
-        _ = AppDiagnostics.RecordAsync(DiagnosticEvent.ImageRecognitionCompleted);
+        var scan = await imageScanner.ReadAsync(stream, language);
+        _ = diagnostics.RecordAsync(DiagnosticEvent.ImageRecognitionCompleted);
         var firstWord = scan.Words.FirstOrDefault();
         string title = firstWord == null ? "" : string.Join(" ", scan.Words.TakeWhile(word =>
             Math.Abs(word.Bounds.Center.Y - firstWord.Bounds.Center.Y) <= Math.Max(1, firstWord.Bounds.Height / 2))
@@ -378,7 +388,7 @@ internal partial class ScannerViewModel : BaseViewModel
     {
         var existing = WordBasketKeys();
         WordToken[] selected = Words.Where(word => word.IsWordSelected).OrderBy(word => word.Index).ToArray();
-        var pair = TranslationLanguages.Current;
+        var pair = translationLanguages.Current;
         var merged = new Dictionary<WordToken, (string Text, WordToken[] Sources)>();
         var consumed = new HashSet<WordToken>();
 
@@ -598,7 +608,7 @@ internal partial class ScannerViewModel : BaseViewModel
         }
         if (status.TryStartWork() is not { } token) return;
 
-        var pair = TranslationLanguages.Current;
+        var pair = translationLanguages.Current;
         try
         {
             PrepareCards(pair, items, fromScan);
@@ -626,7 +636,7 @@ internal partial class ScannerViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            _ = AppDiagnostics.RecordAsync(DiagnosticEvent.CardCompletionFailed);
+            _ = diagnostics.RecordAsync(DiagnosticEvent.CardCompletionFailed);
             System.Diagnostics.Debug.WriteLine(ex);
             StatusMessage = UiLanguage.Get("Could not check the offline dictionary.");
             foreach (var card in items.Select(item => item.Draft).OfType<Card>().Where(card => card.NeedsEnrichment))

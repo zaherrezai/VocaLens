@@ -6,7 +6,7 @@ using System.Text;
 namespace VocaLens.ViewModels
 {
     /// <summary>Base class for view models: raises PropertyChanged so bindings update.</summary>
-    public class BaseViewModel : INotifyPropertyChanged
+    public abstract class BaseViewModel : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;
         /// <summary>Tells bindings that a property changed.</summary>

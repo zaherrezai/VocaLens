@@ -66,11 +66,26 @@ Simple names that say what the thing is or does. Names stored in JSON files are 
 Check after renames: every `{Binding …}` in XAML, every `#if WINDOWS` / `#if ANDROID` block and `Platforms/`,
 because the Linux compile check cannot see them.
 
-## 5. Kept static on purpose ○
+## 5. Static classes ✓
 
-`UiLanguage`, `VocaTheme`, `ScanLanguages`, `TranslationLanguages`, `OfflineTranslation`, `AppDiagnostics`, `AppUpdates`.
-They are app-wide lookups used in 20+ files (`UiLanguage.Get` alone ~290 times). Turning them into injected
-services changes almost every file for little gain right now. They are documented and can move to DI later.
+Moved behind an interface and registered in `MauiProgram` (they keep their old class names):
+`VocaTheme` (`IVocaTheme`), `ScanLanguages` (`IScanLanguages`), `TranslationLanguages` (`ITranslationLanguages`),
+`OfflineTranslation` (`IOfflineTranslation`), `ImageScanner` (`IImageScanner`), `AppDiagnostics` (`IAppDiagnostics`),
+`FeedbackEmail` (`IFeedbackEmail`), `AppUpdates` (`IAppUpdates`).
+View models get them through the constructor. Unused `ScanLanguages.German` and `ScanLanguages.DirectoryPath` were removed.
+
+`BaseViewModel` is now `abstract`.
+
+Still static, on purpose:
+
+| Class | Why |
+|---|---|
+| `UiLanguage` | Text lookup used about 275 times in 30 files, also from XAML. Injecting it everywhere makes the code harder to read, not easier. |
+| `CardIdentity`, `CardResponse`, `CardGrammar`, `CardDetails` | Pure functions: same input, same output, no saved state. |
+| `CardLibraryExtensions` | Extension methods must be static in C#. |
+| `LegacyLibraryMigration` | Pure conversion of the old cards.json format. |
+| `PageHeader` | Small view helper that gets `IPageFactory` as a parameter. |
+| `MauiProgram`, `AndroidImageScanner` | App start-up and an Android-only image helper. |
 
 ## 6. Documentation ✓
 

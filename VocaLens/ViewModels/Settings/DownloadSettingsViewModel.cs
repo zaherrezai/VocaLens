@@ -41,9 +41,15 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     private double dictionaryProgress;
     private bool showDictionaryProgress;
 
+    private readonly ITranslationLanguages translationLanguages;
+    private readonly IScanLanguages scanLanguages;
+
     internal DownloadSettingsViewModel(ILanguageRegistry languages, IResourcePackageManager packageManager,
-        IDictionaryPackageInstaller dictionaryInstaller, ILanguagePackageStatus packageStatus, IUserDialogs dialogs, SettingsWork work)
+        IDictionaryPackageInstaller dictionaryInstaller, ILanguagePackageStatus packageStatus,
+        ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IUserDialogs dialogs, SettingsWork work)
     {
+        this.translationLanguages = translationLanguages;
+        this.scanLanguages = scanLanguages;
         this.languages = languages;
         this.packageManager = packageManager;
         this.dictionaryInstaller = dictionaryInstaller;
@@ -160,13 +166,13 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     /// <summary>Updates the OCR box for the current source language.</summary>
     internal void UpdateScanChoice()
     {
-        var language = ScanLanguages.Current;
+        var language = scanLanguages.Current;
 #if ANDROID
         ShowScanSection = language == null;
 #else
         ShowScanSection = language == null || !language.Package.Bundled || ScanPackages.Count > 0;
 #endif
-        bool installed = language != null && ScanLanguages.Available(language);
+        bool installed = language != null && scanLanguages.Available(language);
         ShowScanDownload = language != null && !installed;
         if (language == null)
             ScanStatus = UiLanguage.Get("Image recognition is unavailable for this source language");
@@ -183,7 +189,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     /// <summary>Updates the dictionary box for the current language pair.</summary>
     internal void UpdateDictionaryChoice()
     {
-        var pair = TranslationLanguages.Current;
+        var pair = translationLanguages.Current;
         var package = packageStatus.DictionaryFor(pair);
         bool installed = package != null && packageStatus.IsDictionaryReady(package);
         ShowDictionaryButton = package is { Bundled: false } && !installed;
@@ -202,7 +208,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
 
     private async Task InstallOrRemoveDictionaryAsync()
     {
-        if (packageStatus.DictionaryFor(TranslationLanguages.Current) is not { Bundled: false } package) return;
+        if (packageStatus.DictionaryFor(translationLanguages.Current) is not { Bundled: false } package) return;
         if (DictionaryPackageInstaller.IsInstalled(package))
             await RemovePackageAsync(package, packageStatus.DictionaryName(package));
         else await DownloadDictionaryAsync(package);
@@ -253,10 +259,10 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
 
     private async Task DownloadScanPackageAsync()
     {
-        if (ScanLanguages.Current is not { } language || work.IsBusy) return;
+        if (scanLanguages.Current is not { } language || work.IsBusy) return;
         work.IsDownloading = true;
         ScanProgress = 0;
-        ShowScanProgress = !ScanLanguages.Available(language);
+        ShowScanProgress = !scanLanguages.Available(language);
         ScanStatus = UiLanguage.Get("Preparing language…");
         try
         {
@@ -269,7 +275,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
                 }
                 else ScanStatus = LanguagePackageStatus.FormatBytes(value.BytesReceived);
             });
-            await ScanLanguages.PrepareAsync(language, true, progress);
+            await scanLanguages.PrepareAsync(language, true, progress);
             UpdateScanChoice();
             UpdateDictionaryChoice();
         }
