@@ -179,6 +179,7 @@
    <VerticalStackLayout Spacing="8">
     <Label Text="{Binding Downloads.DictionaryHeading}" FontAttributes="Bold"/>
     <VerticalStackLayout Spacing="8">
+     <Button Text="{Binding Downloads.SourceDictionaryButtonText}" Command="{Binding Downloads.SourceDictionaryCommand}" IsVisible="{Binding Downloads.ShowSourceDictionaryButton}" IsEnabled="{Binding Downloads.IsIdle}"/>
      <Button Text="{Binding Downloads.DictionaryButtonText}" Command="{Binding Downloads.DictionaryCommand}" IsVisible="{Binding Downloads.ShowDictionaryButton}" IsEnabled="{Binding Downloads.IsIdle}"/>
      <ProgressBar IsVisible="{Binding Downloads.ShowDictionaryProgress}" Progress="{Binding Downloads.DictionaryProgress}"/>
      <Label Text="{Binding Downloads.DictionaryStatus}"/>

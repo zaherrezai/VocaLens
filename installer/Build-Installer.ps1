@@ -25,9 +25,7 @@ $version = ($projectXml.Project.PropertyGroup | Where-Object { $_.ApplicationDis
 if (-not $version) { throw 'ApplicationDisplayVersion was not found in VocaLens.csproj.' }
 Write-Host "VocaLens version: $version"
 
-# The full German dictionary is not in git. Without it the app only has a small sample dictionary.
-$dictionary = Join-Path $repositoryFolder 'VocaLens\Resources\Raw\dictionaries\kaikki-de.db.gz'
-if (-not (Test-Path $dictionary)) { Write-Warning 'kaikki-de.db.gz is missing: the build will only have the sample dictionary.' }
+# The German dictionary is not packed into the app: users download it in Settings.
 
 # Find the Inno Setup compiler before the long build starts.
 $compiler = @(

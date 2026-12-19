@@ -27,8 +27,15 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
     internal static bool IsInstalled(ResourcePackageDefinition package)
     {
         string source = ResourcePackageManager.GetPackagePath(package);
-        return File.Exists(source) && File.Exists(Path.Combine(Path.GetDirectoryName(source)!, "dictionary.db"));
+        string database = Path.Combine(Path.GetDirectoryName(source)!, "dictionary.db");
+        // A packed database (dictionary.db.gz) is deleted after unpacking, so only the database counts.
+        if (IsPackedDatabase(package)) return File.Exists(database);
+        return File.Exists(source) && File.Exists(database);
     }
+
+    /// <summary>True when the package file is a gzip-packed SQLite database instead of word lines.</summary>
+    private static bool IsPackedDatabase(ResourcePackageDefinition package) =>
+        package.FileName.Equals("dictionary.db.gz", StringComparison.OrdinalIgnoreCase);
 
     public DictionaryPackageInstaller(IResourcePackageManager packages, IDictionaryInstaller importer)
     {
@@ -45,8 +52,8 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
             string.IsNullOrWhiteSpace(package.TargetLanguage))
             throw new ArgumentException("A dictionary package requires source and target languages.", nameof(package));
 
-        if (package.Bundled && package.FileName.Equals("dictionary.db.gz", StringComparison.OrdinalIgnoreCase))
-            return await Task.Run(() => ExtractBundledDatabaseAsync(package, cancellationToken), cancellationToken);
+        if (IsPackedDatabase(package))
+            return await InstallPackedDatabaseAsync(package, downloadProgress, cancellationToken);
 
         string source = await packages.EnsureInstalledAsync(package, downloadProgress, cancellationToken);
         if (package.FileName.Equals("dictionary.db", StringComparison.OrdinalIgnoreCase))
@@ -76,28 +83,43 @@ internal sealed class DictionaryPackageInstaller : IDictionaryPackageInstaller
         return database;
     }
 
-    private static async Task<string> ExtractBundledDatabaseAsync(ResourcePackageDefinition package, CancellationToken token)
+    /// <summary>
+    /// Downloads a gzip-packed database (or copies it from the app files when bundled),
+    /// unpacks it to dictionary.db, checks it, and deletes the packed file to save space.
+    /// </summary>
+    private async Task<string> InstallPackedDatabaseAsync(ResourcePackageDefinition package,
+        IProgress<PackageProgress>? downloadProgress, CancellationToken token)
     {
         string database = Path.Combine(Path.GetDirectoryName(ResourcePackageManager.GetPackagePath(package))!, "dictionary.db");
         if (File.Exists(database) && await IsValidDatabaseAsync(database, package, token, checkAllPages: false)) return database;
-        Directory.CreateDirectory(Path.GetDirectoryName(database)!);
+
+        // Step 1: get the packed file (the download is checked with SHA-256).
+        string packed = await packages.EnsureInstalledAsync(package, downloadProgress, token);
+
+        // Step 2: unpack it next to the packed file.
         string partial = database + ".partial";
         try
         {
-            await using var bundled = await FileSystem.OpenAppPackageFileAsync(package.BundledAssetPath ?? package.FileName);
-            await using var gzip = new GZipStream(bundled, CompressionMode.Decompress);
-            await using (var output = File.Create(partial))
+            await Task.Run(async () =>
+            {
+                await using var input = File.OpenRead(packed);
+                await using var gzip = new GZipStream(input, CompressionMode.Decompress);
+                await using var output = File.Create(partial);
                 await gzip.CopyToAsync(output, token);
-            // The bundled database passed a full SQLite check before packaging.
+            }, token);
+            // The database passed a full SQLite check before it was packed.
             if (!await IsValidDatabaseAsync(partial, package, token, checkAllPages: false))
-                throw new InvalidDataException("Bundled dictionary failed SQLite validation.");
+                throw new InvalidDataException("The dictionary failed SQLite validation.");
             File.Move(partial, database, overwrite: true);
-            return database;
         }
         finally
         {
             if (File.Exists(partial)) File.Delete(partial);
         }
+
+        // Step 3: the packed file is not needed any more.
+        File.Delete(packed);
+        return database;
     }
 
     private static async Task<bool> IsValidDatabaseAsync(string path, ResourcePackageDefinition package,

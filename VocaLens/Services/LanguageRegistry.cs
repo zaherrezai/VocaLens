@@ -30,10 +30,13 @@ internal sealed class LanguageRegistry : ILanguageRegistry
             Bundled: true, SourceLanguage: "de", TargetLanguage: "fa",
             BundledAssetPath: "dictionaries/sample-de-fa.jsonl");
 
+    // The German dictionary (word types, forms, definitions) is downloaded in Settings.
+    // It is too big for the app files and the repository, so it lives in the GitHub release "dictionary-data".
     private static readonly ResourcePackageDefinition GermanKaikki =
-        new("dictionary-kaikki-de", ResourcePackageType.Dictionary, "1", "dictionary.db.gz", null, "",
-            Bundled: true, SourceLanguage: "de", TargetLanguage: "und",
-            BundledAssetPath: "dictionaries/kaikki-de.db.gz");
+        new("dictionary-kaikki-de", ResourcePackageType.Dictionary, "1", "dictionary.db.gz",
+            "https://github.com/zaherrezai/VocaLens/releases/download/dictionary-data/kaikki-de.db.gz",
+            "24AFF3D4EBFE1663E10B157612DDB206D96A68A0F0838AEE68BEE60FF2B025E4", 130994824,
+            SourceLanguage: "de", TargetLanguage: "und");
 
     private static readonly ResourcePackageDefinition GermanUkrainian =
         new("dictionary-de-uk", ResourcePackageType.Dictionary, "2", "vocalens-de-uk-v2.jsonl.gz",

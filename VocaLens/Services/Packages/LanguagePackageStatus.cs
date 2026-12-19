@@ -19,8 +19,11 @@ internal interface ILanguagePackageStatus
     /// <summary>True when the dictionary can be used now (it comes with the app or is downloaded).</summary>
     bool IsDictionaryReady(ResourcePackageDefinition package);
 
-    /// <summary>True when the app includes a one-language dictionary for this source language.</summary>
+    /// <summary>True when a one-language dictionary for this source language is installed and can be used.</summary>
     bool HasBuiltInSourceDictionary(string sourceLanguage);
+
+    /// <summary>The one-language dictionary (word types, forms, definitions) of the source language, or null.</summary>
+    ResourcePackageDefinition? SourceDictionaryFor(string sourceLanguage);
 
     /// <summary>Two lines for the user: dictionary state, then offline translation model state.</summary>
     Task<string> DescribeAsync(LanguagePair pair);
@@ -41,9 +44,14 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages, IOfflin
             package.Type == ResourcePackageType.Dictionary && package.TargetLanguage == pair.TargetLanguage);
 
     /// <inheritdoc/>
-    public string DictionaryName(ResourcePackageDefinition package) =>
-        $"{(package.Id == "dictionary-de-uk" ? "Kaikki / Wiktionary · " : "")}" +
-        $"{languages.Find(package.SourceLanguage!)?.Name} → {languages.Find(package.TargetLanguage!)?.Name}";
+    public string DictionaryName(ResourcePackageDefinition package)
+    {
+        string? sourceName = languages.Find(package.SourceLanguage!)?.Name;
+        // A one-language dictionary has no target language ("und").
+        if (package.TargetLanguage == "und") return $"Kaikki / Wiktionary · {sourceName}";
+        return $"{(package.Id == "dictionary-de-uk" ? "Kaikki / Wiktionary · " : "")}" +
+            $"{sourceName} → {languages.Find(package.TargetLanguage!)?.Name}";
+    }
 
     /// <inheritdoc/>
     public bool IsDictionaryReady(ResourcePackageDefinition package) =>
@@ -56,13 +64,18 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages, IOfflin
         if (language == null) return false;
         foreach (var package in language.Packages)
         {
-            bool isSourceDictionary = package.Type == ResourcePackageType.Dictionary &&
-                package.Bundled && package.TargetLanguage == "und";
-            // The big dictionary file is not in the repository, so a build can be missing it.
-            if (isSourceDictionary && AppFileExists(package.BundledAssetPath)) return true;
+            bool isSourceDictionary = package.Type == ResourcePackageType.Dictionary && package.TargetLanguage == "und";
+            if (!isSourceDictionary) continue;
+            if (package.Bundled && AppFileExists(package.BundledAssetPath)) return true;
+            if (DictionaryPackageInstaller.IsInstalled(package)) return true;
         }
         return false;
     }
+
+    /// <inheritdoc/>
+    public ResourcePackageDefinition? SourceDictionaryFor(string sourceLanguage) =>
+        languages.Find(sourceLanguage)?.Packages.FirstOrDefault(package =>
+            package.Type == ResourcePackageType.Dictionary && package.TargetLanguage == "und");
 
     /// <summary>Remembers which files inside the app were already checked.</summary>
     private readonly Dictionary<string, bool> appFileChecks = new();
@@ -90,7 +103,7 @@ internal sealed class LanguagePackageStatus(ILanguageRegistry languages, IOfflin
         var dictionary = DictionaryFor(pair);
         string dictionaryStatus = dictionary is { Bundled: true } ? UiLanguage.Get("Included in app")
             : dictionary != null ? UiLanguage.Get(DictionaryPackageInstaller.IsInstalled(dictionary) ? "Installed" : "Not downloaded")
-            : HasBuiltInSourceDictionary(pair.SourceLanguage) ? "Kaikki · " + UiLanguage.Get("Included in app")
+            : HasBuiltInSourceDictionary(pair.SourceLanguage) ? "Kaikki · " + UiLanguage.Get("Installed")
             : UiLanguage.Get("No bilingual dictionary for this language pair");
 #if WINDOWS
         if (pair.SourceLanguage == pair.TargetLanguage) return dictionaryStatus;

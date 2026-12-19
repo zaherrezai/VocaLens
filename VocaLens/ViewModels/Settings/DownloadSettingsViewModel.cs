@@ -58,6 +58,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
         this.work = work;
         DownloadScanPackageCommand = new RelayCommand(DownloadScanPackageAsync);
         DictionaryCommand = new RelayCommand(InstallOrRemoveDictionaryAsync);
+        SourceDictionaryCommand = new RelayCommand(InstallOrRemoveSourceDictionaryAsync);
         work.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsIdle));
         UpdateScanChoice();
         UpdateDictionaryChoice();
@@ -117,6 +118,15 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
 
     /// <summary>Downloads or removes the dictionary of the language pair.</summary>
     public ICommand DictionaryCommand { get; }
+
+    /// <summary>True when the source language has a one-language dictionary (word types, forms, definitions).</summary>
+    public bool ShowSourceDictionaryButton { get; private set; }
+
+    /// <summary>Text of the button for the one-language dictionary: download (with size) or remove.</summary>
+    public string SourceDictionaryButtonText { get; private set; } = "";
+
+    /// <summary>Downloads or removes the one-language dictionary of the source language.</summary>
+    public ICommand SourceDictionaryCommand { get; }
 
     // ---- Downloaded packages ----
 
@@ -199,11 +209,36 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
             : installed ? $"{packageStatus.DictionaryName(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
             : packageStatus.DictionaryName(package);
         var source = languages.Find(pair.SourceLanguage);
-        DictionaryStatus = packageStatus.HasBuiltInSourceDictionary(pair.SourceLanguage)
-            ? $"Kaikki / Wiktionary · {source!.Name} · {UiLanguage.Get("Included in app")}\n{pairStatus}"
-            : pairStatus;
+        var sourceDictionary = packageStatus.SourceDictionaryFor(pair.SourceLanguage);
+        bool sourceReady = packageStatus.HasBuiltInSourceDictionary(pair.SourceLanguage);
+        string sourceName = $"Kaikki / Wiktionary · {source?.Name}";
+        if (sourceDictionary == null)
+            DictionaryStatus = pairStatus;
+        else
+            DictionaryStatus = $"{sourceName} · {UiLanguage.Get(sourceReady ? "Installed" : "Not downloaded")}\n{pairStatus}";
+
+        // The one-language dictionary can be downloaded or removed. A copy inside the app cannot be removed.
+        ShowSourceDictionaryButton = sourceDictionary is { Bundled: false };
+        if (sourceReady)
+            SourceDictionaryButtonText = $"{UiLanguage.Get("Remove dictionary")} · {sourceName}";
+        else
+            SourceDictionaryButtonText = $"{UiLanguage.Get("Download dictionary")} · {sourceName} · " +
+                LanguagePackageStatus.FormatBytes(sourceDictionary?.SizeBytes ?? 0);
         OnPropertyChanged(nameof(ShowDictionaryButton));
         OnPropertyChanged(nameof(DictionaryButtonText));
+        OnPropertyChanged(nameof(ShowSourceDictionaryButton));
+        OnPropertyChanged(nameof(SourceDictionaryButtonText));
+    }
+
+    private async Task InstallOrRemoveSourceDictionaryAsync()
+    {
+        var package = packageStatus.SourceDictionaryFor(translationLanguages.Current.SourceLanguage);
+        if (package is not { Bundled: false }) return;
+        string name = $"Kaikki / Wiktionary · {languages.Find(package.SourceLanguage!)?.Name}";
+        if (DictionaryPackageInstaller.IsInstalled(package))
+            await RemovePackageAsync(package, name);
+        else
+            await DownloadDictionaryAsync(package);
     }
 
     private async Task InstallOrRemoveDictionaryAsync()
