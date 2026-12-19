@@ -89,7 +89,7 @@ internal sealed class IosOfflineTranslator : IOfflineModelProvider
         using var conditions =
             new MLKModelDownloadConditions(false, false);
 
-        using var progress =
+        using var downloadTask =
             await MainThread.InvokeOnMainThreadAsync(() =>
                 Models.DownloadModel(remote, conditions));
 
