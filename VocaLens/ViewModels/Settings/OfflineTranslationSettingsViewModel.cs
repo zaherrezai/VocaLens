@@ -243,10 +243,10 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
         int current = ++revision;
         ShowProviders = ShowTestRow = false;
         CanRefresh = false;
-        Status = UiLanguage.Get("Checking offline models…");
+        Status = UiLanguage.Get(OllamaTranslator.IsInstalled ? "Starting Ollama…" : "Checking offline models…");
         try
         {
-            string[] models = await OllamaTranslator.ListModelsAsync();
+            string[] models = await OllamaTranslator.ListModelsStartingAsync();
             if (current != revision) return;
             if (models.Length == 0)
             {
@@ -265,7 +265,12 @@ internal sealed class OfflineTranslationSettingsViewModel : BaseViewModel
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
-            if (current == revision) Status = UiLanguage.Get("Start Ollama and refresh the model list.");
+            if (current == revision)
+            {
+                Status = UiLanguage.Get(OllamaTranslator.IsInstalled
+                    ? "Ollama is installed but could not start. Open it once, then refresh."
+                    : "Start Ollama and refresh the model list.");
+            }
         }
         finally
         {

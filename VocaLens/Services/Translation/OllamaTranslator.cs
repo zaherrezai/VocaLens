@@ -49,6 +49,97 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         LanguageRegistry.Default.Find(pair.SourceLanguage) != null &&
         LanguageRegistry.Default.Find(pair.TargetLanguage) != null;
 
+    private static Task<bool>? starting;
+
+    /// <summary>
+    /// Lists the local Ollama models. When Ollama is installed but not running, it is started first,
+    /// so the user does not have to open Ollama by hand.
+    /// </summary>
+    internal static async Task<string[]> ListModelsStartingAsync(CancellationToken token = default)
+    {
+        try
+        {
+            return await ListModelsAsync(token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException ||
+            (ex is OperationCanceledException && !token.IsCancellationRequested))
+        {
+            // Not running: try to start it below.
+        }
+
+        if (starting == null || starting.IsCompleted) starting = StartInstalledAsync();
+        bool started = await starting.WaitAsync(token);
+        if (!started) throw new HttpRequestException("Ollama is not installed or did not start.");
+        return await ListModelsAsync(token);
+    }
+
+    /// <summary>True when Ollama is installed on this computer.</summary>
+    internal static bool IsInstalled => FindInstalled() != null;
+
+    /// <summary>Returns the path of ollama.exe, or null when it is not installed.</summary>
+    private static string? FindInstalled()
+    {
+        var folders = new List<string>
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Ollama")
+        };
+        string pathVariable = Environment.GetEnvironmentVariable("PATH") ?? "";
+        folders.AddRange(pathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
+
+        foreach (string folder in folders)
+        {
+            try
+            {
+                string path = Path.Combine(folder.Trim('"'), "ollama.exe");
+                if (File.Exists(path)) return path;
+            }
+            catch (ArgumentException)
+            {
+                // A broken PATH entry: skip it.
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Starts the installed Ollama and waits up to 15 seconds until it answers.</summary>
+    private static async Task<bool> StartInstalledAsync()
+    {
+        string? server = FindInstalled();
+        if (server == null) return false;
+        try
+        {
+            // Prefer the Ollama app (tray icon, same as opening it by hand); otherwise start a hidden server.
+            string tray = Path.Combine(Path.GetDirectoryName(server)!, "ollama app.exe");
+            System.Diagnostics.ProcessStartInfo start;
+            if (File.Exists(tray))
+                start = new System.Diagnostics.ProcessStartInfo(tray) { UseShellExecute = true };
+            else
+                start = new System.Diagnostics.ProcessStartInfo(server, "serve") { UseShellExecute = false, CreateNoWindow = true };
+            using var process = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return false;
+        }
+
+        for (int attempt = 0; attempt < 30; attempt++)
+        {
+            await Task.Delay(500);
+            try
+            {
+                await ListModelsAsync();
+                return true;
+            }
+            catch (Exception)
+            {
+                // Still starting.
+            }
+        }
+        return false;
+    }
+
     /// <summary>Lists the models installed in the local Ollama server.</summary>
     internal static async Task<string[]> ListModelsAsync(CancellationToken token = default)
     {
@@ -76,7 +167,7 @@ internal sealed class OllamaTranslator(string model) : ILocalTranslator, ILocalC
         if (!Supports(pair)) return false;
         try
         {
-            availableModels ??= ListModelsAsync(cancellationToken);
+            availableModels ??= ListModelsStartingAsync(cancellationToken);
             return (await availableModels).Contains(model, StringComparer.Ordinal);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

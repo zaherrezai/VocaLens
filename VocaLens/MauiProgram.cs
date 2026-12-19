@@ -82,6 +82,7 @@ namespace VocaLens
             services.AddSingleton<IAppDiagnostics, AppDiagnostics>();
             services.AddSingleton<IFeedbackEmail, FeedbackEmail>();
             services.AddSingleton<IAppUpdates, AppUpdates>();
+            services.AddSingleton<IUpdatePrompt, UpdatePrompt>();
 
             // Messages to the user and reading words aloud.
             services.AddSingleton<IUserDialogs, UserDialogs>();

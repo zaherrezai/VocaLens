@@ -31,6 +31,9 @@ namespace VocaLens
 #if WINDOWS && !DEBUG
             window.Activated += OpenInstalledUpdate;
 #endif
+#if !DEBUG
+            window.Activated += CheckForUpdateOnStart;
+#endif
             return window;
         }
 #if WINDOWS
@@ -78,6 +81,15 @@ namespace VocaLens
             window.Activated -= SetWindowsIcon;
             string icon = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
             if (File.Exists(icon)) nativeWindow.AppWindow?.SetIcon(icon);
+        }
+#endif
+#if !DEBUG
+        /// <summary>Asks once per start whether to install a newer release, after the first page has settled.</summary>
+        private async void CheckForUpdateOnStart(object? sender, EventArgs e)
+        {
+            if (sender is Window window) window.Activated -= CheckForUpdateOnStart;
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            await services.GetRequiredService<Services.IUpdatePrompt>().CheckOnStartAsync();
         }
 #endif
 #if WINDOWS && !DEBUG
