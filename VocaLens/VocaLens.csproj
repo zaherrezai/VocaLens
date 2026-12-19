@@ -129,7 +129,8 @@
 	<Target Name="DownloadLlamaFramework" BeforeTargets="PrepareForBuild" Condition="'$(IncludeLlama)' == 'true' And !Exists('$(LlamaFramework)/Info.plist')">
 		<Message Importance="high" Text="Downloading llama.cpp $(LlamaVersion) for iPhone..." />
 		<DownloadFile SourceUrl="https://github.com/ggml-org/llama.cpp/releases/download/$(LlamaVersion)/llama-$(LlamaVersion)-xcframework.zip" DestinationFolder="$(LlamaFolder)" Retries="3" />
-		<Unzip SourceFiles="$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip" DestinationFolder="$(LlamaFolder)" />
+		<!-- tar can unpack zip files on macOS and Windows. The MSBuild Unzip task is replaced by another one in iOS builds. -->
+		<Exec Command="tar -xf &quot;$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip&quot; -C &quot;$(LlamaFolder)&quot;" />
 		<Delete Files="$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip" />
 	</Target>
 
