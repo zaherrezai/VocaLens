@@ -115,9 +115,20 @@ public partial class ScannerView : ContentPage
         SelectionModeButton.UpdateCaption(UiLanguage.Get(model.IsPhraseMode ? "Phrase" : "Word"));
     }
 
-    private void OpenGallery(object? sender, EventArgs e)
+    private async void OpenGallery(object? sender, EventArgs e)
     {
-        if (model.SelectImageCommand.CanExecute(null)) model.SelectImageCommand.Execute(null);
+        if (!model.SelectImageCommand.CanExecute(null)) return;
+        if (OperatingSystem.IsIOS())
+        {
+            // On iPhone the user chooses between the photo library and the files app.
+            string photos = UiLanguage.Get("Photos");
+            string files = UiLanguage.Get("Files");
+            string? choice = await DisplayActionSheetAsync(UiLanguage.Get("Open image"), UiLanguage.Get("Cancel"), null, photos, files);
+            if (choice == photos) await model.SelectImageFromPhotos();
+            else if (choice == files) await model.SelectImage();
+            return;
+        }
+        model.SelectImageCommand.Execute(null);
     }
 
     private async void CreateTextCard(object? sender, EventArgs e)

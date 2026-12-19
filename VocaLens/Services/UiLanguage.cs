@@ -265,6 +265,8 @@ internal static class UiLanguage
         ["Cards practiced"] = ("UiCardspracticed", "Geübte Karten", "کارت‌های تمرین‌شده", "Опрацьовано карток", "Çalışılan kartlar"),
         ["Cards practiced today"] = ("UiCardspracticedtoday", "Heute geübte Karten", "کارت‌های تمرین‌شدهٔ امروز", "Опрацьовано сьогодні", "Bugün çalışılan kartlar"),
         ["Total reviews"] = ("UiTotalreviews", "Wiederholungen insgesamt", "مجموع مرورها", "Усього повторень", "Toplam tekrar"),
+        ["Photos"] = ("UiPhotos", "Fotos", "گالری عکس‌ها", "Фото", "Fotoğraflar"),
+        ["Files"] = ("UiFiles", "Dateien", "فایل‌ها", "Файли", "Dosyalar"),
         ["Open image"] = ("UiOpenimage", "Bild öffnen", "باز کردن عکس", "Відкрити зображення", "Görsel aç"),
         ["Scan an image"] = ("UiScananimage", "Bild scannen", "اسکن عکس", "Сканувати зображення", "Görsel tara"),
         ["Choose a photo, then tap words to make cards."] = ("UiChooseaphotothentapwordstomakecards", "Wähle ein Foto und tippe auf Wörter, um Karten zu erstellen.", "یک عکس باز کن و برای ساخت کارت روی کلمه‌ها بزن.", "Виберіть фото й торкніться слів, щоб створити картки.", "Fotoğraf seçin ve kart oluşturmak için sözcüklere dokunun."),

@@ -203,8 +203,15 @@ internal partial class ScannerViewModel : BaseViewModel
         RefreshSelectionState();
     }
 
-    /// <summary>Reads text from an image.</summary>
-    public async Task SelectImage()
+    /// <summary>Reads text from an image chosen in the files app (on Android: the photo picker).</summary>
+    public Task SelectImage() => SelectImage(fromPhotos: false);
+
+    /// <summary>Reads text from an image chosen in the photo library (used on iPhone).</summary>
+    public Task SelectImageFromPhotos() => SelectImage(fromPhotos: true);
+
+    /// <summary>Lets the user pick an image and reads its text.</summary>
+    /// <param name="fromPhotos">True opens the photo library, false opens the files app.</param>
+    private async Task SelectImage(bool fromPhotos)
     {
         var source = scanLanguages.Current;
         if (source == null)
@@ -222,7 +229,14 @@ internal partial class ScannerViewModel : BaseViewModel
                 await ScanStream(image, source);
             }
 #else
-            var file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
+            FileResult? file;
+            if (fromPhotos)
+            {
+                var photos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions { SelectionLimit = 1 });
+                file = photos?.FirstOrDefault();
+            }
+            else
+                file = await FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images });
             if (file != null) await ScanImage(file);
 #endif
         }
