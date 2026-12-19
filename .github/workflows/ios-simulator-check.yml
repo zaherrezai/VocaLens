@@ -54,10 +54,8 @@ jobs:
           mkdir -p sim-output
           /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" > sim-output/Info.plist.txt || true
           ls -la "$APP" > sim-output/app-files.txt
-          xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE" > sim-output/console.txt 2>&1 &
-          LAUNCH=$!
+          xcrun simctl launch --stdout="$PWD/sim-output/stdout.txt" --stderr="$PWD/sim-output/stderr.txt" "$DEVICE" "$BUNDLE" > sim-output/console.txt 2>&1 || true
           sleep 45
-          kill $LAUNCH 2>/dev/null || true
           xcrun simctl spawn "$DEVICE" launchctl list | grep -i vocalens > sim-output/still-running.txt || echo "not running" > sim-output/still-running.txt
           xcrun simctl io "$DEVICE" screenshot sim-output/screen.png || true
           cp ~/Library/Logs/DiagnosticReports/*VocaLens* sim-output/ 2>/dev/null || true
@@ -67,10 +65,14 @@ jobs:
           set +x
           echo "===== LAST CRASH (from the app) ====="
           cat sim-output/last-crash.txt
-          echo "===== APP FILES ====="
-          cat sim-output/app-files.txt
+          echo "===== APP STDERR ====="
+          tail -n 150 sim-output/stderr.txt || true
+          echo "===== APP STDOUT ====="
+          tail -n 80 sim-output/stdout.txt || true
           echo "===== CONSOLE ====="
-          tail -n 200 sim-output/console.txt
+          cat sim-output/console.txt
+          echo "===== ICON FILES IN APP ====="
+          grep -i -E "assets.car|appicon" sim-output/app-files.txt || echo "none"
           echo "===== STILL RUNNING ====="
           cat sim-output/still-running.txt
           echo "===== ICON KEYS IN Info.plist ====="
@@ -80,7 +82,23 @@ jobs:
           echo "(system log lines: $(wc -l < sim-output/system-log.txt))"
           head -n 5 sim-output/system-log.txt
           echo "===== CRASH REPORTS ====="
-          for f in sim-output/*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done
+          for f in sim-output/*.ips; do [ -f "$f" ] && python3 -c "
+          import json,sys
+          text=open(sys.argv[1]).read()
+          body=json.loads(text[text.index(chr(10))+1:])
+          print('exception:', body.get('exception'))
+          print('asi:', body.get('asi'))
+          images=body.get('usedImages',[])
+          def show(frames):
+              for fr in frames[:40]:
+                  img=images[fr.get('imageIndex',0)].get('name','?') if images else '?'
+                  print('   ', img, fr.get('symbol','?'), fr.get('imageOffset'))
+          if body.get('lastExceptionBacktrace'):
+              print('last exception backtrace:'); show(body['lastExceptionBacktrace'])
+          for t in body.get('threads',[]):
+              if t.get('triggered'):
+                  print('crashed thread:'); show(t.get('frames',[]))
+          " "$f"; done
 
       - name: Upload output
         if: always()
