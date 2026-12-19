@@ -87,8 +87,11 @@ internal sealed class IosOcrService : IOcrService
     {
         try
         {
-            string[] supported = request.GetSupportedRecognitionLanguages(out NSError? error) ?? [];
+            NSString[] languages = request.GetSupportedRecognitionLanguages(out NSError? error) ?? [];
             if (error != null) return;
+            List<string> supported = new List<string>();
+            foreach (NSString language in languages)
+                supported.Add(language.ToString());
             string? match = supported.FirstOrDefault(code =>
                 code.Equals(languageCode, StringComparison.OrdinalIgnoreCase) ||
                 code.StartsWith(languageCode + "-", StringComparison.OrdinalIgnoreCase));
