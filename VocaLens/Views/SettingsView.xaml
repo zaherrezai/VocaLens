@@ -69,6 +69,17 @@
      <Button Grid.ColumnSpan="3" Margin="-12,-9" BackgroundColor="Transparent" Clicked="OpenCategory"
              CommandParameter="Support" SemanticProperties.Description="{DynamicResource UiSettingsSupport}"/>
     </Grid>
+    <BoxView HeightRequest="1" Color="{DynamicResource ThemeBorder}" Margin="0"/>
+    <Grid x:Name="AboutCategory" ColumnDefinitions="24,*,14" ColumnSpacing="6" Padding="12,9" MinimumHeightRequest="58">
+     <Image Source="{DynamicResource V9Icon_star}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
+     <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+      <Label Text="{DynamicResource UiSettingsAbout}" FontSize="16" FontAttributes="Bold"/>
+      <Label Text="{Binding AboutVersion}" FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="TailTruncation"/>
+     </VerticalStackLayout>
+     <Image Grid.Column="2" Source="{DynamicResource V9Icon_chevron}" WidthRequest="14" HeightRequest="14"/>
+     <Button Grid.ColumnSpan="3" Margin="-12,-9" BackgroundColor="Transparent" Clicked="OpenCategory"
+             CommandParameter="About" SemanticProperties.Description="{DynamicResource UiSettingsAbout}"/>
+    </Grid>
    </VerticalStackLayout>
   </Border>
   <Grid x:Name="MobileSectionHeader" IsVisible="False" ColumnDefinitions="Auto,*" Padding="8,0">
@@ -207,6 +218,22 @@
                               IsReadOnly="True"
                               AutoSize="TextChanges"
                               MaximumHeightRequest="240" />
+   </VerticalStackLayout>
+  </Border>
+  <!-- About: what the app is, who made it, and the free data, fonts and icons it uses. -->
+  <Border x:Name="AboutPane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
+          IsVisible="{Binding Source={x:Reference AboutDetails}, Path=IsVisible}">
+   <VerticalStackLayout x:Name="AboutDetails" Spacing="10" IsVisible="{Binding IsAboutOpen}">
+    <Label Text="VocaLens" FontSize="24" FontAttributes="Bold"/>
+    <Label Text="{Binding AboutVersion}" TextColor="{DynamicResource ThemeMuted}"/>
+    <Label Text="{DynamicResource UiAboutText}" LineBreakMode="WordWrap"/>
+    <Label Text="{DynamicResource UiAboutDeveloper}" FontAttributes="Bold" Margin="0,6,0,0"/>
+    <Label Text="Zaher Rezai"/>
+    <Button Style="{StaticResource SettingsSupportButton}" Text="{DynamicResource UiAboutProjectPage}" Clicked="OpenProjectPage"/>
+    <Label Text="github.com/zaherrezai/VocaLens" FontSize="13" TextColor="{DynamicResource ThemeMuted}"/>
+    <Label Text="{DynamicResource UiAboutCredits}" FontAttributes="Bold" Margin="0,6,0,0"/>
+    <Label FontSize="13" TextColor="{DynamicResource ThemeMuted}" LineBreakMode="WordWrap"
+           Text="Dictionary data: Wiktionary, via Kaikki.org (CC BY-SA 4.0 / GFDL)&#10;Text recognition: Tesseract OCR (Apache 2.0), Google ML Kit, Apple Vision&#10;Fonts: Open Sans, DM Serif Display, Vazirmatn, Lora, Atkinson Hyperlegible Next (SIL Open Font License 1.1)&#10;Icons: Lucide (ISC License)&#10;Built with .NET MAUI (MIT)"/>
    </VerticalStackLayout>
   </Border>
    </Grid>

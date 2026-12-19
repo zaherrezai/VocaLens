@@ -77,6 +77,8 @@ public partial class SettingsView : ContentPage
 
     private async void SaveKey(object? sender, EventArgs e) => await model.SaveApiKeyAsync();
 
+    private async void OpenProjectPage(object? sender, EventArgs e) => await model.OpenProjectPageAsync();
+
     private void ForgetKey(object? sender, EventArgs e) => model.RemoveApiKey();
 
     // On Windows the sections are listed in a side menu instead of the phone list.
@@ -88,7 +90,8 @@ public partial class SettingsView : ContentPage
             ("Appearance", "edit", "UiSettingsAppearance"),
             ("Languages", "language", "UiSettingsLanguages"),
             ("Translation", "text", "UiCardTranslation"),
-            ("Support", "settings", "UiSettingsSupport")
+            ("Support", "settings", "UiSettingsSupport"),
+            ("About", "star", "UiSettingsAbout")
         })
         {
             var item = PageHeader.CreateMenuItem(icon, key, desktop: true);

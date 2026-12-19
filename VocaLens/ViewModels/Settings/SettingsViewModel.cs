@@ -17,7 +17,7 @@ namespace VocaLens.ViewModels.Settings;
 internal sealed class SettingsViewModel : BaseViewModel
 {
     /// <summary>Names of the settings sections.</summary>
-    internal static readonly string[] Sections = ["Appearance", "Languages", "Translation", "Support"];
+    internal static readonly string[] Sections = ["Appearance", "Languages", "Translation", "Support", "About"];
 
     private readonly IAiProviderSettings aiSettings;
     private readonly IAppStatus status;
@@ -80,7 +80,7 @@ internal sealed class SettingsViewModel : BaseViewModel
 
     // ---- Open section ----
 
-    /// <summary>The open section ("Appearance", "Languages", "Translation" or "Support"), or null for the section list on phones.</summary>
+    /// <summary>The open section ("Appearance", "Languages", "Translation", "Support" or "About"), or null for the section list on phones.</summary>
     internal string? OpenSection
     {
         get => openSection;
@@ -93,6 +93,7 @@ internal sealed class SettingsViewModel : BaseViewModel
             OnPropertyChanged(nameof(IsLanguagesOpen));
             OnPropertyChanged(nameof(IsTranslationOpen));
             OnPropertyChanged(nameof(IsSupportOpen));
+            OnPropertyChanged(nameof(IsAboutOpen));
             OnPropertyChanged(nameof(IsAnySectionOpen));
         }
     }
@@ -101,6 +102,28 @@ internal sealed class SettingsViewModel : BaseViewModel
     public bool IsLanguagesOpen => OpenSection == "Languages";
     public bool IsTranslationOpen => OpenSection == "Translation";
     public bool IsSupportOpen => OpenSection == "Support";
+    public bool IsAboutOpen => OpenSection == "About";
+
+    // ---- About ----
+
+    /// <summary>The installed app version, for example "Version 1.0.16".</summary>
+    public string AboutVersion => $"{UiLanguage.Get("Version")} {AppInfo.Current.VersionString}";
+
+    /// <summary>Address of the project page on GitHub.</summary>
+    internal const string ProjectAddress = "https://github.com/zaherrezai/VocaLens";
+
+    /// <summary>Opens the project page on GitHub in the browser.</summary>
+    internal async Task OpenProjectPageAsync()
+    {
+        try
+        {
+            await Launcher.Default.OpenAsync(new Uri(ProjectAddress));
+        }
+        catch (Exception)
+        {
+            // No browser available: the address is also shown as text on the page.
+        }
+    }
     public bool IsAnySectionOpen => OpenSection != null;
 
     /// <summary>Short line under "Translation" in the section list: the chosen AI provider.</summary>
