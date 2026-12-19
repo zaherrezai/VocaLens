@@ -54,14 +54,25 @@ jobs:
           mkdir -p sim-output
           /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" > sim-output/Info.plist.txt || true
           ls -la "$APP" > sim-output/app-files.txt
-          (timeout 60 xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE" > sim-output/console.txt 2>&1 || true)
-          sleep 5
+          xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE" > sim-output/console.txt 2>&1 &
+          LAUNCH=$!
+          sleep 45
+          kill $LAUNCH 2>/dev/null || true
           xcrun simctl spawn "$DEVICE" launchctl list | grep -i vocalens > sim-output/still-running.txt || echo "not running" > sim-output/still-running.txt
           xcrun simctl io "$DEVICE" screenshot sim-output/screen.png || true
           cp ~/Library/Logs/DiagnosticReports/*VocaLens* sim-output/ 2>/dev/null || true
           xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process CONTAINS "VocaLens"' > sim-output/system-log.txt 2>&1 || true
-          tail -n 80 sim-output/console.txt
+          set +x
+          echo "===== CONSOLE ====="
+          tail -n 200 sim-output/console.txt
+          echo "===== STILL RUNNING ====="
           cat sim-output/still-running.txt
+          echo "===== ICON KEYS IN Info.plist ====="
+          grep -n -A8 -i "icon" sim-output/Info.plist.txt || true
+          echo "===== SYSTEM LOG (errors) ====="
+          grep -i -E "exception|error|fault|terminat" sim-output/system-log.txt | tail -n 120 || true
+          echo "===== CRASH REPORTS ====="
+          for f in sim-output/*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done
 
       - name: Upload output
         if: always()
