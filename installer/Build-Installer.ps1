@@ -39,8 +39,9 @@ if (-not $compiler) { throw 'Inno Setup 6 was not found. Install it with: winget
 
 # 1. Publish
 if (Test-Path $publishFolder) { Remove-Item $publishFolder -Recurse -Force }
+# TargetFrameworks is set too, so the restore does not also look for Android/iOS packages for win-x64.
 dotnet publish $project -f net10.0-windows10.0.19041.0 -c Release -r win-x64 `
-    -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -o $publishFolder
+    -p:TargetFrameworks=net10.0-windows10.0.19041.0 -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -o $publishFolder
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 if (-not (Test-Path (Join-Path $publishFolder 'VocaLens.exe'))) { throw 'VocaLens.exe is missing in the publish folder.' }
 
