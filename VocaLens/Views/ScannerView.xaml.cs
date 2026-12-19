@@ -40,45 +40,76 @@ public partial class ScannerView : ContentPage
             if (change.PropertyName == nameof(model.IsPhraseMode)) UpdateSelectionMode();
             if (change.PropertyName != nameof(model.HasScan)) return;
             zoom = 1;
-            while (Canvas.Children.Count > 1) Canvas.Children.RemoveAt(Canvas.Children.Count - 1);
-            foreach (var word in model.Words)
-            {
-                var button = new Button { BindingContext = word, BackgroundColor = Colors.Transparent,
-                    Padding = 0, MinimumHeightRequest = 0, MinimumWidthRequest = 0, BorderWidth = 1, ZIndex = 2,
-                    CornerRadius = 3 };
-                button.Clicked += (_, _) =>
-                {
-                    if (scanDragging) return;
-                    model.ToggleTokenCommand.Execute(word);
-                };
-#if ANDROID
-                button.HandlerChanged += AttachTouchSelection;
-#endif
-                SemanticProperties.SetDescription(button, word.Text);
-                void Paint() // Highlights the active selection
-                {
-                    button.BorderWidth = word.IsSelected ? 2.5 : 1;
-                    button.SetDynamicResource(Button.BorderColorProperty, word.IsSelected ? "ThemeAccent"
-                        : "ThemeScanOutline");
-                    if (word.IsSelected || word.IsAdded)
-                        button.SetDynamicResource(BackgroundColorProperty, word.IsSelected ? "ThemeScanSelected" : "ThemeScanAdded");
-                    else
-                    {
-                        button.RemoveDynamicResource(BackgroundColorProperty);
-                        button.BackgroundColor = Colors.Transparent;
-                    }
-                }
-                word.PropertyChanged += (_, change) =>
-                {
-                    if (change.PropertyName is nameof(WordToken.IsSelected) or nameof(WordToken.IsAdded))
-                        Paint();
-                };
-                Paint();
-                Canvas.Children.Add(button);
-            }
-            ResizePhoto();
+            ShowWords();
         };
+        WordLayer.Drawable = wordsDrawable;
+        Canvas.SizeChanged += (_, _) => RepaintWords();
+#if ANDROID
+        WordHitLayer.HandlerChanged += AttachTouchSelection;
+#else
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, e) =>
+        {
+            if (scanDragging || e.GetPosition(Canvas) is not { } point) return;
+            ToggleWordAt(point);
+        };
+        WordHitLayer.GestureRecognizers.Add(tap);
+#endif
 	}
+
+    private readonly ScanWordsDrawable wordsDrawable = new();
+    private WordToken[] shownWords = [];
+    private bool wordRepaintQueued;
+
+    /// <summary>Swaps the painted word boxes for the words of a new scan.</summary>
+    private void ShowWords()
+    {
+        foreach (var word in shownWords) word.PropertyChanged -= WordChanged;
+        shownWords = model.Words.ToArray();
+        foreach (var word in shownWords) word.PropertyChanged += WordChanged;
+        wordsDrawable.Words = shownWords;
+        ResizePhoto();
+        WordLayer.Invalidate();
+    }
+
+    /// <summary>Repaints the word boxes once per frame when a word is selected or added.</summary>
+    private void WordChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs change)
+    {
+        if (change.PropertyName is not (nameof(WordToken.IsSelected) or nameof(WordToken.IsAdded))) return;
+        // "Select all" can flip hundreds of words at once; paint them in one frame.
+        if (wordRepaintQueued) return;
+        wordRepaintQueued = true;
+        Dispatcher.Dispatch(() =>
+        {
+            wordRepaintQueued = false;
+            WordLayer.Invalidate();
+        });
+    }
+
+    /// <summary>Finds the word under a point of the canvas.</summary>
+    private WordToken? WordAt(Point point)
+    {
+        double scale = Canvas.WidthRequest / model.ScanWidth;
+        if (!model.HasScan || scale <= 0) return null;
+        return shownWords.LastOrDefault(word => word.Bounds.Contains(point.X / scale, point.Y / scale));
+    }
+
+    /// <summary>Selects or unselects the word under a point of the canvas.</summary>
+    private void ToggleWordAt(Point point)
+    {
+        if (WordAt(point) is { } word) model.ToggleTokenCommand.Execute(word);
+    }
+
+    /// <summary>Keeps the word boxes aligned while the photo scrolls.</summary>
+    private void ViewportScrolled(object? sender, ScrolledEventArgs e) => RepaintWords();
+
+    /// <summary>Moves the painted boxes to the scrolled position of the photo and repaints them.</summary>
+    private void RepaintWords()
+    {
+        wordsDrawable.OffsetX = Viewport.ScrollX;
+        wordsDrawable.OffsetY = Viewport.ScrollY;
+        WordLayer.Invalidate();
+    }
 
     // The basket takes about a third of the width (between 280 and 420), the scan gets the rest.
     private const double BasketShare = 0.32, MinBasketWidth = 280, MaxBasketWidth = 420;
@@ -158,6 +189,7 @@ public partial class ScannerView : ContentPage
         base.OnAppearing();
         isOnScreen = true;
         UpdateTargetButton();
+        WordLayer.Invalidate(); // Picks up a theme change made in Settings
     }
 
     /// <inheritdoc/>
@@ -276,11 +308,10 @@ public partial class ScannerView : ContentPage
         double scale = zoom * Math.Min(Viewport.Width / model.ScanWidth, Viewport.Height / model.ScanHeight);
         Canvas.WidthRequest = model.ScanWidth * scale;
         Canvas.HeightRequest = model.ScanHeight * scale;
-        AbsoluteLayout.SetLayoutBounds(Photo, new Rect(0, 0, Canvas.WidthRequest, Canvas.HeightRequest));
-        foreach (var button in Canvas.Children.OfType<Button>())
-        {
-            var r = ((WordToken)button.BindingContext).Bounds;
-            AbsoluteLayout.SetLayoutBounds(button, new Rect(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale));
-        }
+        var bounds = new Rect(0, 0, Canvas.WidthRequest, Canvas.HeightRequest);
+        AbsoluteLayout.SetLayoutBounds(Photo, bounds);
+        AbsoluteLayout.SetLayoutBounds(WordHitLayer, bounds);
+        wordsDrawable.Scale = scale;
+        RepaintWords();
     }
 }
