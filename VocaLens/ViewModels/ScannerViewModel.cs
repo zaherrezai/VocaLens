@@ -196,7 +196,7 @@ internal partial class ScannerViewModel : BaseViewModel
     public bool CanAddSelection => !IsBusy && SelectionAddState == "Pending";
     public bool ShowSelectAllWords => IsWordMode && HasScan && Words.Count > 0;
     public bool CanSelectAllWords => ShowSelectAllWords && !IsBusy && UnselectedWords().Any();
-    public bool CanDeselectAllWords => HasScan && !IsBusy && (SelectionBasket.Count > 0 ||
+    public bool CanDeselectAllWords => HasScan && !IsBusy && (CurrentImageItems().Any() ||
         Words.Any(word => word.IsWordSelected || word.IsPhraseSelected));
 
     private void RefreshSelectionState()
