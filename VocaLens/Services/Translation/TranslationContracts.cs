@@ -74,6 +74,8 @@ internal sealed class OfflineTranslation : IOfflineTranslation
         this.preferences = preferences;
 #if ANDROID
         Providers = OperatingSystem.IsAndroidVersionAtLeast(23) ? [AndroidOfflineTranslator.Instance] : [];
+#elif IOS
+        Providers = OperatingSystem.IsIOSVersionAtLeast(18) ? [IosOfflineTranslator.Instance] : [];
 #else
         Providers = [];
 #endif

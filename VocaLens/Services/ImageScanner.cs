@@ -19,6 +19,8 @@ internal sealed class ImageScanner : IImageScanner
     private readonly IOcrService ocr =
 #if ANDROID
         new AndroidOcrService();
+#elif IOS
+        new IosOcrService();
 #else
         new TesseractOcrService();
 #endif

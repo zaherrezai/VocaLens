@@ -1,3 +1,4 @@
+#if !IOS
 using Tesseract;
 using VocaLens.Services.Packages;
 
@@ -78,3 +79,4 @@ internal sealed class TesseractOcrService : IOcrService
     }
 #endif
 }
+#endif
