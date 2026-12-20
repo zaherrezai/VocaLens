@@ -4,9 +4,10 @@
  <ContentPage.Resources>
   <Style TargetType="Border" x:Key="SettingsSection">
    <Setter Property="Stroke" Value="{DynamicResource ThemeLine}"/>
-   <Setter Property="StrokeShape" Value="RoundRectangle 7"/>
+   <Setter Property="StrokeShape" Value="RoundRectangle 12"/>
    <Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}"/>
    <Setter Property="Padding" Value="16,14"/>
+   <Setter Property="Shadow" Value="{DynamicResource ThemeGlow}"/>
   </Style>
   <!-- One downloaded package with a Remove button. -->
   <DataTemplate x:Key="PackageRowTemplate">

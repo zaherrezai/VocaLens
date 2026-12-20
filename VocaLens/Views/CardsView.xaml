@@ -15,7 +15,7 @@
   </Grid>
   <Label x:Name="OperationStatus" Grid.Row="1" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" IsVisible="False"/>
   <Border x:Name="CardFrame" Grid.Row="2" Padding="0" Stroke="{DynamicResource ThemeCardLine}" StrokeThickness="1"
-          StrokeShape="RoundRectangle 7" BackgroundColor="{DynamicResource ThemeCard}">
+          StrokeShape="RoundRectangle 12" Shadow="{DynamicResource ThemeGlow}" BackgroundColor="{DynamicResource ThemeCard}">
    <Grid RowDefinitions="Auto,*" RowSpacing="4">
      <Grid x:Name="CardActions" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="2" Padding="9,0">
      <views:DifficultyBar x:Name="Difficulty" HorizontalOptions="Start" RatingRequested="ChangeDifficulty"/>

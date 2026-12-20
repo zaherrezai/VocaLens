@@ -37,8 +37,8 @@ internal interface IVocaTheme
 /// <summary>Colors, fonts and card styles of the app, saved in the app preferences.</summary>
 internal sealed class VocaTheme : IVocaTheme
 {
-    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Paper", "Midnight", "Sage", "Dusk", "Olive", "Lavender",
-        "Ocean", "Forest", "Rose", "Graphite", "Navy", "Plum", "Sand"];
+    private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Midnight Amber", "Espresso Cashmere",
+        "Navy Sage", "Nordic Rust", "Hextech", "Under-City"];
     private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace",
         "Vazirmatn", "Lora", "Atkinson Hyperlegible"];
     private static readonly string[] CardStyleNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
@@ -51,7 +51,9 @@ internal sealed class VocaTheme : IVocaTheme
 
     /// <inheritdoc/>
     public string[] CardNames => CardStyleNames;
-    private const string Preference = "app.palette";
+    private const string Preference = "app.palette.v2";
+    // The theme list was replaced; the old setting is only used for System, Light and Dark.
+    private const string OldPreference = "app.palette";
     private const string FontPreference = "app.font";
     private const string CardPreference = "app.card-color";
     /// <inheritdoc/>
@@ -87,43 +89,26 @@ internal sealed class VocaTheme : IVocaTheme
         "#1763AA", "#1763AA", "#DCEBFA", "#174B78", "#C9D9E7");
     private static readonly Palette Dark = new("#141B24", "#202A36", "#293747", "#F4F8FC", "#C1CFDD",
         "#9AC8F4", "#285E91", "#274764", "#EAF5FF", "#42566B");
-    private static readonly Palette Paper = new("#F7F1E5", "#FFFAF1", "#F1E7D6", "#30251D", "#695646",
-        "#774324", "#864C2B", "#F4DFCA", "#512E1B", "#DAC5AA");
-    private static readonly Palette Midnight = new("#10131E", "#181D2B", "#252C40", "#F1F4FF", "#BDCAE5",
-        "#BBCDFF", "#394D92", "#303A5E", "#EDF2FF", "#495572");
-
-    private static readonly Palette Sage = new("#EEF3EE", "#F8FBF7", "#E1EDE3", "#1D3127", "#486152",
-        "#2F6E50", "#346750", "#D5E9DA", "#204D36", "#C4D8C8");
-    private static readonly Palette Dusk = new("#241A27", "#302234", "#443148", "#FDF2FA", "#DFC5DC",
-        "#F2ADD5", "#853A70", "#583553", "#FDE7F6", "#6F536C");
-    // Light olive green. (Number 7 was "Slate", which looked almost the same as Light.)
-    private static readonly Palette Olive = new("#F3F2EA", "#FBFAF4", "#E9E7DA", "#2A2B1E", "#5E604B",
-        "#5F6B2E", "#5F6B2E", "#E3E6CC", "#3F4720", "#D3D2BE");
-
-    private static readonly Palette Lavender = new("#F5F1FC", "#FDFBFF", "#EFE8FA", "#30223E", "#635271",
-        "#6742A5", "#6742A5", "#EADDFA", "#4B3276", "#D8C8EB");
-
-    // Light blue-green.
-    private static readonly Palette Ocean = new("#EAF4F6", "#F7FCFD", "#DDEEF1", "#14313A", "#46636C",
-        "#0F6E80", "#0F6E80", "#D2EBF0", "#0D4A56", "#BFDCE2");
-    // Dark green.
-    private static readonly Palette Forest = new("#121A16", "#1B2620", "#25332B", "#EEF6F0", "#B9CDBF",
-        "#8FD3A8", "#2F6B48", "#26402F", "#E4F6EA", "#3E5548");
-    // Light warm pink.
-    private static readonly Palette Rose = new("#FBF0F2", "#FFF9FA", "#F6E3E8", "#3A1F27", "#71525B",
-        "#A33A5A", "#A33A5A", "#F7DCE4", "#6E2440", "#E5C7D0");
-    // Dark neutral grey.
-    private static readonly Palette Graphite = new("#161718", "#202224", "#2B2E31", "#F2F3F4", "#C3C7CB",
-        "#A9C1D9", "#44607C", "#30363C", "#EEF2F6", "#464B50");
-    // Dark navy blue with a warm gold accent.
-    private static readonly Palette Navy = new("#0F1724", "#172234", "#213049", "#EEF3FA", "#B6C4D8",
-        "#E3B66B", "#2D4E80", "#24375A", "#F3E6CF", "#34486A");
-    // Dark plum purple.
-    private static readonly Palette Plum = new("#1C1520", "#271D2C", "#35283B", "#F7EFF8", "#D2C1D6",
-        "#D9A6E6", "#6E3F80", "#3D2A45", "#F6E8FA", "#4F3B57");
-    // Light cream with warm brown.
-    private static readonly Palette Sand = new("#F6F1EA", "#FDFAF6", "#EEE5D9", "#2E2620", "#665A4E",
-        "#8A5A2B", "#8A5A2B", "#F0E0CB", "#5A3A1A", "#DCCDBB");
+    // The six themes below use the exact colors of the chosen reference image.
+    // Raised, Soft and Border are the surface color mixed a little with the text or primary color.
+    // Midnight Slate & Amber: deep blue-black with warm gold.
+    private static readonly Palette MidnightAmber = new("#0B0F19", "#1B2232", "#262D3C", "#F8FAFC", "#94A3B8",
+        "#E58E26", "#D4AF37", "#444133", "#F8FAFC", "#4F4933");
+    // Espresso & Cashmere: warm dark brown with cashmere gold.
+    private static readonly Palette EspressoCashmere = new("#181210", "#2B1F1B", "#352925", "#F5F0EB", "#A89587",
+        "#8E5A36", "#C29E74", "#4C3B2F", "#F5F0EB", "#554334");
+    // Deep Navy & Sage: dark navy with muted sage green.
+    private static readonly Palette NavySage = new("#0B1320", "#162235", "#212C3F", "#EDF2F4", "#7A8B9E",
+        "#BFA280", "#5B846E", "#253842", "#EDF2F4", "#293D45");
+    // Nordic Mineral & Rust: steel grey with terracotta.
+    private static readonly Palette NordicRust = new("#141A22", "#232C37", "#2D3641", "#F1F5F9", "#8A9AA8",
+        "#638596", "#C85A32", "#473636", "#F1F5F9", "#513936");
+    // Hextech Electric: deep violet night with electric cyan.
+    private static readonly Palette Hextech = new("#0A081A", "#151133", "#1F1D3D", "#E2F9FF", "#505988",
+        "#B026FF", "#00F0FF", "#104260", "#E2F9FF", "#0F4F6C");
+    // Under-City Shimmer: near black with phosphor green.
+    private static readonly Palette UnderCity = new("#070912", "#131224", "#1E1E2E", "#EBFDF2", "#10B981",
+        "#8B5CF6", "#39FF14", "#1B4620", "#EBFDF2", "#1E5420");
 
     /// <inheritdoc/>
     public int Selection => SavedTheme;
@@ -138,7 +123,10 @@ internal sealed class VocaTheme : IVocaTheme
                 AppTheme.Dark => 2,
                 _ => 0
             };
-            return Math.Clamp(Preferences.Default.Get(Preference, legacy), 0, ThemeNames.Length - 1);
+            int oldTheme = Preferences.Default.Get(OldPreference, legacy);
+            if (oldTheme > 2)
+                oldTheme = 0;
+            return Math.Clamp(Preferences.Default.Get(Preference, oldTheme), 0, ThemeNames.Length - 1);
         }
     }
 
@@ -163,8 +151,8 @@ internal sealed class VocaTheme : IVocaTheme
 
     private static AppTheme BaseTheme(int index) => index switch
     {
-        1 or 3 or 5 or 7 or 8 or 9 or 11 or 15 => AppTheme.Light,
-        2 or 4 or 6 or 10 or 12 or 13 or 14 => AppTheme.Dark,
+        1 => AppTheme.Light,
+        2 or 3 or 4 or 5 or 6 or 7 or 8 => AppTheme.Dark,
         _ => AppTheme.Unspecified
     };
 
@@ -178,20 +166,41 @@ internal sealed class VocaTheme : IVocaTheme
         }
     }
 
+    /// <summary>
+    /// Returns white or the dark canvas color, whichever is easier to read on <paramref name="background"/>.
+    /// Light buttons (gold, cyan, green) get dark text, dark buttons get white text.
+    /// </summary>
+    private static Color TextColorOn(string background, string darkText)
+    {
+        Color button = Color.FromArgb(background);
+        Color white = Colors.White;
+        Color dark = Color.FromArgb(darkText);
+        return Contrast(white, button) >= Contrast(dark, button) ? white : dark;
+    }
+
+    /// <summary>Luminance of a color, as used for the contrast ratio.</summary>
+    private static double Luminance(Color color)
+    {
+        return 0.2126 * Linear(color.Red) + 0.7152 * Linear(color.Green) + 0.0722 * Linear(color.Blue);
+    }
+
+    private static double Linear(float channel)
+    {
+        if (channel <= 0.04045)
+            return channel / 12.92;
+        return Math.Pow((channel + 0.055) / 1.055, 2.4);
+    }
+
+    /// <summary>Contrast ratio between two colors (1 = same, 21 = black on white).</summary>
+    private static double Contrast(Color left, Color right)
+    {
+        double a = Luminance(left);
+        double b = Luminance(right);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
     private static Color ReadableCardInk(string preferred, string fallback, string surface, string raised)
     {
-        static double Luminance(Color color)
-        {
-            static double Linear(float channel) => channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
-            return 0.2126 * Linear(color.Red) + 0.7152 * Linear(color.Green) + 0.0722 * Linear(color.Blue);
-        }
-
-        static double Contrast(Color left, Color right)
-        {
-            double a = Luminance(left), b = Luminance(right);
-            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-        }
-
         var ink = Color.FromArgb(preferred);
         return new[] { surface, raised }.All(background => Contrast(ink, Color.FromArgb(background)) >= 4.5)
             ? ink : Color.FromArgb(fallback);
@@ -199,8 +208,8 @@ internal sealed class VocaTheme : IVocaTheme
 
     private static Palette PaletteFor(int index, AppTheme system) => index switch
     {
-        1 => Light, 2 => Dark, 3 => Paper, 4 => Midnight, 5 => Sage, 6 => Dusk, 7 => Olive, 8 => Lavender,
-        9 => Ocean, 10 => Forest, 11 => Rose, 12 => Graphite, 13 => Navy, 14 => Plum, 15 => Sand,
+        1 => Light, 2 => Dark, 3 => MidnightAmber, 4 => EspressoCashmere, 5 => NavySage, 6 => NordicRust,
+        7 => Hextech, 8 => UnderCity,
         _ => system == AppTheme.Dark ? Dark : Light
     };
 
@@ -217,14 +226,21 @@ internal sealed class VocaTheme : IVocaTheme
         resources["ThemePrimary"] = Color.FromArgb(palette.Primary);
         resources["ThemeSoft"] = Color.FromArgb(palette.Soft);
         resources["ThemeOnSoft"] = Color.FromArgb(palette.OnSoft);
-        resources["ThemeIconSurface"] = Color.FromArgb(SavedTheme switch
+        resources["ThemeIconSurface"] = Color.FromArgb("#EFE7FF");
+        resources["ThemeOnPrimary"] = TextColorOn(palette.Primary, palette.Canvas);
+        // Soft glow of the primary color around the main panels, like in the reference image.
+        // The plain System, Light and Dark themes have no glow.
+        bool glow = palette != Light && palette != Dark;
+        resources["ThemeGlow"] = new Shadow
         {
-            3 => "#F4DFCA", 4 => "#DFE7FF", _ => "#EFE7FF"
-        });
+            Brush = new SolidColorBrush(Color.FromArgb(palette.Primary)),
+            Offset = new Point(0, 0),
+            Radius = 18,
+            Opacity = glow ? 0.28f : 0f
+        };
         resources["ThemeBorder"] = Color.FromArgb(palette.Border);
         resources["ThemeLine"] = new SolidColorBrush(Color.FromArgb(palette.Border));
-        bool dark = palette == Dark || palette == Midnight || palette == Dusk || palette == Forest || palette == Graphite ||
-            palette == Navy || palette == Plum;
+        bool dark = palette != Light;
         (string card, string header, string line) = (SavedCardStyle, dark) switch
         {
             (1, false) => ("#F3EAFF", "#E6D8F8", "#B59AD6"),

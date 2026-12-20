@@ -32,8 +32,9 @@ internal sealed class CardEditPage : ContentPage
     internal CardEditPage(CardEditViewModel model)
     {
         this.model = model;
-        save = new Button { Text = UiLanguage.Get("Save"), TextColor = Colors.White };
+        save = new Button { Text = UiLanguage.Get("Save") };
         save.SetDynamicResource(BackgroundColorProperty, "ThemePrimary");
+        save.SetDynamicResource(Button.TextColorProperty, "ThemeOnPrimary");
         var cancel = SecondaryButton(UiLanguage.Get("Cancel"));
         Title = UiLanguage.Get("Edit card");
         SetDynamicResource(FlowDirectionProperty, "UiFlow");
