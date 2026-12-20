@@ -38,7 +38,7 @@ internal interface IVocaTheme
 internal sealed class VocaTheme : IVocaTheme
 {
     private static readonly string[] ThemeNames = ["System", "Light", "Dark", "Midnight Amber", "Espresso Cashmere",
-        "Navy Sage", "Nordic Rust", "Hextech", "Under-City"];
+        "Navy Sage", "Nordic Rust", "Electric Cyan", "Neon Green"];
     private static readonly string[] InterfaceFontNames = ["System", "Open Sans", "Serif", "Condensed", "Monospace",
         "Vazirmatn", "Lora", "Atkinson Hyperlegible"];
     private static readonly string[] CardStyleNames = ["Match theme", "Lavender", "Mint", "Sand", "Ocean"];
@@ -103,11 +103,11 @@ internal sealed class VocaTheme : IVocaTheme
     // Nordic Mineral & Rust: steel grey with terracotta.
     private static readonly Palette NordicRust = new("#141A22", "#232C37", "#2D3641", "#F1F5F9", "#8A9AA8",
         "#638596", "#C85A32", "#473636", "#F1F5F9", "#513936");
-    // Hextech Electric: deep violet night with electric cyan.
-    private static readonly Palette Hextech = new("#0A081A", "#151133", "#1F1D3D", "#E2F9FF", "#505988",
+    // Electric Cyan: deep violet night with electric cyan.
+    private static readonly Palette ElectricCyan = new("#0A081A", "#151133", "#1F1D3D", "#E2F9FF", "#505988",
         "#B026FF", "#00F0FF", "#104260", "#E2F9FF", "#0F4F6C");
-    // Under-City Shimmer: near black with phosphor green.
-    private static readonly Palette UnderCity = new("#070912", "#131224", "#1E1E2E", "#EBFDF2", "#10B981",
+    // Neon Green: near black with phosphor green.
+    private static readonly Palette NeonGreen = new("#070912", "#131224", "#1E1E2E", "#EBFDF2", "#10B981",
         "#8B5CF6", "#39FF14", "#1B4620", "#EBFDF2", "#1E5420");
 
     /// <inheritdoc/>
@@ -209,7 +209,7 @@ internal sealed class VocaTheme : IVocaTheme
     private static Palette PaletteFor(int index, AppTheme system) => index switch
     {
         1 => Light, 2 => Dark, 3 => MidnightAmber, 4 => EspressoCashmere, 5 => NavySage, 6 => NordicRust,
-        7 => Hextech, 8 => UnderCity,
+        7 => ElectricCyan, 8 => NeonGreen,
         _ => system == AppTheme.Dark ? Dark : Light
     };
 
