@@ -14,6 +14,14 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 
+  <!-- The app's AI app settings writers have no MAUI dependency, so they are tested here. -->
+  <ItemGroup Label="Shared with the app">
+    <Compile Include="..\..\VocaLens\Services\AiApps\AiAppConfig.cs" Link="Shared\AiAppConfig.cs" />
+    <Compile Include="..\..\VocaLens\Services\AiApps\JsonServerListConfig.cs" Link="Shared\JsonServerListConfig.cs" />
+    <Compile Include="..\..\VocaLens\Services\AiApps\CodexConfig.cs" Link="Shared\CodexConfig.cs" />
+    <Compile Include="..\..\VocaLens\Services\AiApps\AiAppFinder.cs" Link="Shared\AiAppFinder.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\VocaLens.Mcp\VocaLens.Mcp.csproj" />
   </ItemGroup>

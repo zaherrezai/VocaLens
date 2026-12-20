@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Local MCP server for the VocaLens card library.
-    It runs only on this computer (stdio), reads and writes the same files as the app
-    and is not part of the app or of any public release.
+    Local MCP server for the VocaLens card library ("card tools for AI apps").
+    It runs only on this computer (stdio) and reads and writes the same files as the app.
+    The Windows release ships it in the app folder under mcp\ (see installer\Build-Installer.ps1).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -12,7 +12,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>VocaLens.Mcp</RootNamespace>
     <AssemblyName>VocaLens.Mcp</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using VocaLens.Services.AiApps;
 using System.ComponentModel;
 using VocaLens.Models;
 using VocaLens.Services;
@@ -32,7 +33,8 @@ internal sealed class SettingsViewModel : BaseViewModel
         IResourcePackageManager packageManager, IDictionaryPackageInstaller dictionaryInstaller,
         ILanguagePackageStatus packageStatus, IUserDialogs dialogs, IVocaTheme theme,
         ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IOfflineTranslation offlineTranslation,
-        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail, ICardAiQueue aiQueue)
+        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail, ICardAiQueue aiQueue,
+        IAiAppConnector aiAppConnector)
     {
         this.aiQueue = aiQueue;
         this.aiSettings = aiSettings;
@@ -46,6 +48,7 @@ internal sealed class SettingsViewModel : BaseViewModel
         Offline = new OfflineTranslationSettingsViewModel(languages, translationLanguages, offlineTranslation, diagnostics,
             dialogs, Work);
         Support = new SupportSettingsViewModel(dialogs, appUpdates, diagnostics, feedbackEmail);
+        AiApps = new AiAppsSettingsViewModel(aiAppConnector, dialogs);
         aiSettings.PropertyChanged += Forward;
         status.PropertyChanged += Forward;
         Languages.PairChanged += async (_, sourceChanged) =>
@@ -59,6 +62,7 @@ internal sealed class SettingsViewModel : BaseViewModel
             Appearance.Localize();
             Downloads.Localize();
             Offline.Localize();
+            AiApps.Localize();
             OnPropertyChanged(nameof(AiProvidersHeading));
         };
     }
@@ -80,6 +84,9 @@ internal sealed class SettingsViewModel : BaseViewModel
 
     /// <summary>Updates, diagnostic log and feedback.</summary>
     public SupportSettingsViewModel Support { get; }
+
+    /// <summary>Connection of AI apps on this computer to the card tools (Windows only).</summary>
+    public AiAppsSettingsViewModel AiApps { get; }
 
     // ---- Open section ----
 

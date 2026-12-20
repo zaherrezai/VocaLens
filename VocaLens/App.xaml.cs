@@ -31,6 +31,10 @@ namespace VocaLens
 #if WINDOWS && !DEBUG
             window.Activated += OpenInstalledUpdate;
 #endif
+#if WINDOWS
+            // After an app update, the card tools that AI apps start are replaced with the new version.
+            Task.Run(() => services.GetRequiredService<Services.AiApps.IAiAppConnector>().UpdateInstalledServer());
+#endif
 #if !DEBUG
             window.Activated += CheckForUpdateOnStart;
 #endif

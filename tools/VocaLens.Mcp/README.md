@@ -1,8 +1,22 @@
-# VocaLens.Mcp (local, private)
+# VocaLens.Mcp: card tools for AI apps
 
 A small MCP server that lets a desktop AI app read and edit the VocaLens card library
 **on this computer**. It runs over stdio only: no network port, no server, no keys.
-It is not part of the app and is not shipped in any release.
+Cards never leave the computer through this server; an AI app only receives the cards it asks for
+when the user asks it something about their cards.
+
+The Windows release ships it as `mcp\VocaLens.Mcp.exe` in the app folder. In VocaLens,
+**Settings > Translation > AI apps on this computer > Connect AI apps** copies it to
+`<app data>\mcp\` and registers it in every AI app it finds:
+
+| AI app | Settings file |
+|---|---|
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`, the Microsoft Store folder `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\`, and `%LOCALAPPDATA%\Claude-Data\claude_*\` |
+| ChatGPT desktop / Codex | `%USERPROFILE%\.codex\config.toml` (section `[mcp_servers.vocalens]`) |
+| Gemini CLI | `%USERPROFILE%\.gemini\settings.json` |
+
+Each settings file is copied once to `<file>.before-vocalens` before it is changed; other entries are kept.
+"Disconnect AI apps" removes only the `vocalens` entry.
 
 ## Tools
 
@@ -27,7 +41,7 @@ It is not part of the app and is not shipped in any release.
 - The server uses the app's own `FileCardStore` and `CardLibrary` code (linked source files), so the
   file format is always the same as the app's.
 
-## Build and run
+## Build and run by hand
 
 ```powershell
 dotnet publish tools\VocaLens.Mcp -c Release -o C:\Tools\VocaLens.Mcp
@@ -40,7 +54,7 @@ The data folder is found automatically (`%LOCALAPPDATA%\<publisher>\com.companyn
 To use another folder: `--data "<folder that contains library\folders.json>"` or the `VOCALENS_DATA`
 environment variable.
 
-## Connect to Claude Desktop
+## Connect to Claude Desktop by hand
 
 Edit `%APPDATA%\Claude\claude_desktop_config.json`:
 

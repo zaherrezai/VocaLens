@@ -37,7 +37,7 @@ internal sealed class LibraryPaths
 
     /// <summary>
     /// Finds the data folder. Order: the "--data" argument, the VOCALENS_DATA environment variable,
-    /// then the app's usual folder under %LOCALAPPDATA%.
+    /// the folder above the server (where the app installs it), then the app's usual folder under %LOCALAPPDATA%.
     /// </summary>
     public static LibraryPaths Find(string[] args)
     {
@@ -55,7 +55,25 @@ internal sealed class LibraryPaths
             return new LibraryPaths(fromEnvironment);
         }
 
+        // The app copies this server into "<data folder>\mcp\", so the data folder is usually one level up.
+        string? besideApp = FindDataFolderAboveServer();
+        if (besideApp != null)
+        {
+            return new LibraryPaths(besideApp);
+        }
+
         return new LibraryPaths(FindAppDataFolder());
+    }
+
+    /// <summary>Returns the parent of the server's own folder when it holds a VocaLens library.</summary>
+    private static string? FindDataFolderAboveServer()
+    {
+        DirectoryInfo? parent = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (parent == null)
+        {
+            return null;
+        }
+        return File.Exists(Path.Combine(parent.FullName, "library", "folders.json")) ? parent.FullName : null;
     }
 
     /// <summary>Throws a clear error when the library cannot be used.</summary>

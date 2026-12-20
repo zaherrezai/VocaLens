@@ -3,7 +3,8 @@
     Builds the Windows release of VocaLens: the update zip and the installer (setup .exe).
 
 .DESCRIPTION
-    1. Publishes the Windows app (self-contained, x64) into installer\publish.
+    1. Publishes the Windows app (self-contained, x64) into installer\publish, and the card tools for
+       AI apps (tools\VocaLens.Mcp) into installer\publish\mcp.
     2. Zips it as VocaLens-<version>-Windows-x64.zip (the in-app updater needs exactly this name).
     3. Builds VocaLens-<version>-Windows-Setup.exe with Inno Setup.
     All results are written to installer\output.
@@ -42,6 +43,14 @@ dotnet publish $project -f net10.0-windows10.0.19041.0 -c Release -r win-x64 `
     -p:TargetFrameworks=net10.0-windows10.0.19041.0 -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -o $publishFolder
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 if (-not (Test-Path (Join-Path $publishFolder 'VocaLens.exe'))) { throw 'VocaLens.exe is missing in the publish folder.' }
+
+# Card tools for AI apps on this computer (local MCP server, one self-contained file in publish\mcp).
+# Settings > "Connect AI apps" copies it next to the library and registers it in the AI apps.
+$mcpProject = Join-Path $repositoryFolder 'tools\VocaLens.Mcp\VocaLens.Mcp.csproj'
+dotnet publish $mcpProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+    -p:EnableCompressionInSingleFile=true -p:DebugType=None -o (Join-Path $publishFolder 'mcp')
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish of the card tools (VocaLens.Mcp) failed.' }
+if (-not (Test-Path (Join-Path $publishFolder 'mcp\VocaLens.Mcp.exe'))) { throw 'mcp\VocaLens.Mcp.exe is missing in the publish folder.' }
 
 # 2. Update zip
 New-Item -ItemType Directory -Force $outputFolder | Out-Null

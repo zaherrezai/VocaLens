@@ -205,6 +205,17 @@
     <Label Text="{Binding KeyStatus}"/>
      </VerticalStackLayout>
     </Border>
+    <Border Style="{StaticResource SettingsSection}" IsVisible="{Binding AiApps.IsVisible}">
+     <VerticalStackLayout Spacing="8">
+      <Label Text="{Binding AiApps.Heading}" FontAttributes="Bold"/>
+      <Label Text="{Binding AiApps.Description}" TextColor="{DynamicResource ThemeMuted}"/>
+      <FlexLayout Wrap="Wrap">
+       <Button Text="{Binding AiApps.ConnectText}" Command="{Binding AiApps.ConnectCommand}" IsEnabled="{Binding AiApps.IsIdle}" Margin="0,0,8,6"/>
+       <Button Text="{Binding AiApps.DisconnectText}" Command="{Binding AiApps.DisconnectCommand}" IsEnabled="{Binding AiApps.IsIdle}" Style="{StaticResource SettingsSupportButton}" Margin="0,0,0,6"/>
+      </FlexLayout>
+      <Label Text="{Binding AiApps.Status}"/>
+     </VerticalStackLayout>
+    </Border>
    </VerticalStackLayout>
   </Border>
   <Border x:Name="SupportPane" VerticalOptions="Start" Style="{StaticResource SettingsSection}"
