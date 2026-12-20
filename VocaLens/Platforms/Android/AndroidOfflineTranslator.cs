@@ -7,7 +7,6 @@ namespace VocaLens.Services.Translation;
 /// <summary>Offline translation with Google ML Kit models on Android.</summary>
 internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
 {
-    internal static readonly AndroidOfflineTranslator Instance = new();
     private static RemoteModelManager Models => RemoteModelManager.Instance!;
     /// <inheritdoc/>
     public string Id => "mlkit-translate";
@@ -50,7 +49,7 @@ internal sealed class AndroidOfflineTranslator : IOfflineModelProvider
     }
 
     /// <inheritdoc/>
-    public async Task DownloadAsync(string model)
+    public async Task DownloadAsync(string model, IProgress<double>? progress)
     {
         if (await IsInstalledAsync(model)) return;
         using var remote = new TranslateRemoteModel.Builder(model).Build();

@@ -15,6 +15,7 @@ internal sealed class CardsViewModel
     private readonly ICardLibrary library;
     private readonly IAppStatus status;
     private readonly ICardCompletionService cardCompletion;
+    private readonly ICardAiQueue aiQueue;
     private readonly IDictionaryService dictionary;
     private readonly ISpeechService speech;
     private readonly List<Card> cards;
@@ -26,6 +27,7 @@ internal sealed class CardsViewModel
     /// <param name="library">Where cards are saved.</param>
     /// <param name="status">The shared status line.</param>
     /// <param name="cardCompletion">Completes cards that are missing information.</param>
+    /// <param name="aiQueue">Fills new cards with AI in the background.</param>
     /// <param name="dictionary">Offline dictionary, used to find related words.</param>
     /// <param name="speech">Reads words aloud.</param>
     /// <param name="cards">The cards to show.</param>
@@ -34,13 +36,14 @@ internal sealed class CardsViewModel
     /// <param name="startIndex">Which card to show first.</param>
     /// <param name="variants">Optional language variants per position; the shown card is the most complete variant.</param>
     internal CardsViewModel(ICardLibrary library, IAppStatus status, ICardCompletionService cardCompletion,
-        IDictionaryService dictionary, ISpeechService speech, IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
+        ICardAiQueue aiQueue, IDictionaryService dictionary, ISpeechService speech, IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
         int startIndex = 0, Card[][]? variants = null)
     {
         this.speech = speech;
         this.library = library;
         this.status = status;
         this.cardCompletion = cardCompletion;
+        this.aiQueue = aiQueue;
         this.dictionary = dictionary;
         this.cards = cards.ToList();
         this.variants = variants;
@@ -155,7 +158,15 @@ internal sealed class CardsViewModel
     internal bool SaveEditedCard(Card card) => CanEdit(card) && library.TrySave();
 
     /// <summary>True when the retry button should be shown for the card.</summary>
-    internal bool CanRetry(Card card) => !IsPreview && !IsPractice && card.NeedsEnrichment && IsSaved(card);
+    internal bool CanRetry(Card card) => !IsPreview && !IsPractice && card.NeedsEnrichment && IsSaved(card) &&
+        !aiQueue.IsWaiting(card);
+
+    /// <summary>Raised when the background AI queue changed a card, so the page can redraw it.</summary>
+    internal event Action<Card>? CardUpdatedInBackground
+    {
+        add => aiQueue.CardUpdated += value;
+        remove => aiQueue.CardUpdated -= value;
+    }
 
     /// <summary>Asks the dictionary and AI again for a card that is still missing information.</summary>
     internal async Task RetryAsync(Card card)

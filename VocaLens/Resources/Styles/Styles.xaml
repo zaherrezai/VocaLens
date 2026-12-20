@@ -51,7 +51,7 @@
 
     <Style TargetType="Button">
         <Setter Property="FontFamily" Value="{DynamicResource ThemeFont}" />
-        <Setter Property="TextColor" Value="{StaticResource White}" />
+        <Setter Property="TextColor" Value="{DynamicResource ThemeOnPrimary}" />
         <Setter Property="BackgroundColor" Value="{DynamicResource ThemePrimary}" />
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="BorderWidth" Value="0"/>
@@ -76,7 +76,7 @@
     </Style>
 
     <Style TargetType="CheckBox">
-        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="Color" Value="{DynamicResource ThemePrimary}" />
         <Setter Property="MinimumHeightRequest" Value="44"/>
         <Setter Property="MinimumWidthRequest" Value="44"/>
         <Setter Property="VisualStateManager.VisualStateGroups">
@@ -185,6 +185,8 @@
         <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="15" />
+        <!-- More space between lines, so longer texts (especially Persian) are not cramped. -->
+        <Setter Property="LineHeight" Value="1.35" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -347,8 +349,9 @@
                     </VisualState>
                     <VisualState x:Name="On">
                         <VisualState.Setters>
-                            <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray200}}" />
-                            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+                            <!-- Like the reference image: tinted track, thumb in the primary color. -->
+                            <Setter Property="OnColor" Value="{DynamicResource ThemeBorder}" />
+                            <Setter Property="ThumbColor" Value="{DynamicResource ThemePrimary}" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Off">

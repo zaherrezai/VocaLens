@@ -93,14 +93,20 @@ internal sealed class Card : INotifyPropertyChanged
         Antonyms.Any(value => !string.IsNullOrWhiteSpace(value)) ||
         !string.IsNullOrWhiteSpace(GrammarNotes);
     [JsonIgnore]
-    internal bool NeedsEnrichment => NeedsOnlineFields || DictionaryEntryMissing ||
+    internal bool NeedsEnrichment => NeedsOnlineFields ||
         (!string.IsNullOrWhiteSpace(Definition) && string.IsNullOrWhiteSpace(DefinitionTranslation) &&
             (DefinitionLanguage ?? SourceLanguage) != TranslationLanguage) ||
         DictionaryExamples.Take(3).Any(example =>
             (!example.GeneratedLocally && (example.Language ?? SourceLanguage) != "en" && string.IsNullOrWhiteSpace(example.EnglishTranslation)) ||
             example.TranslationLanguage != TranslationLanguage || string.IsNullOrWhiteSpace(example.Translation));
+    /// <summary>
+    /// True when the card is shown red: a word the dictionary could not find (often an OCR misread)
+    /// that no AI has filled yet. Once AI adds a translation and a meaning, the card stops being red.
+    /// Missing extras such as examples do not make a card red.
+    /// </summary>
     [JsonIgnore]
-    internal bool NeedsAttention => DictionaryEntryMissing || NeedsEnrichment;
+    internal bool NeedsAttention => DictionaryEntryMissing &&
+        (string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition));
     [JsonIgnore]
     internal bool NeedsOnlineFields => string.IsNullOrWhiteSpace(Translation) || string.IsNullOrWhiteSpace(Definition) || NeedsExamples;
     [JsonIgnore]

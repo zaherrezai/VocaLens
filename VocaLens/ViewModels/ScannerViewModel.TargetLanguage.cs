@@ -11,8 +11,11 @@ internal partial class ScannerViewModel
     internal LanguageDefinition[] TargetLanguages =>
         languages.All.Where(language => language.Capabilities.HasFlag(LanguageCapability.TranslationTarget)).ToArray();
 
-    /// <summary>Code of the current target language, for example "fa".</summary>
-    internal string TargetLanguageCode => TranslationLanguages.Current.TargetLanguage;
+    /// <summary>Code of the language that is scanned, for example "de".</summary>
+    internal string SourceLanguageCode => translationLanguages.Current.SourceLanguage;
+
+    /// <summary>Code of the translation language, for example "fa".</summary>
+    internal string TargetLanguageCode => translationLanguages.Current.TargetLanguage;
 
     /// <summary>Text of the target language button: the code on phones, with a caption on Windows.</summary>
     internal string TargetButtonText
@@ -25,12 +28,12 @@ internal partial class ScannerViewModel
     }
 
     /// <summary>What is installed for the current language pair (dictionary and offline model).</summary>
-    internal Task<string> DescribeTargetLanguageAsync() => packageStatus.DescribeAsync(TranslationLanguages.Current);
+    internal Task<string> DescribeTargetLanguageAsync() => packageStatus.DescribeAsync(translationLanguages.Current);
 
     /// <summary>Changes the target language and shows what is installed for the new pair in the status line.</summary>
     internal async Task SetTargetLanguageAsync(LanguageDefinition target)
     {
-        TranslationLanguages.SetTarget(target.Code);
+        translationLanguages.SetTarget(target.Code);
         StatusMessage = $"{target.Name} · {await DescribeTargetLanguageAsync()}";
     }
 }

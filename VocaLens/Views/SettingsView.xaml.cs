@@ -40,6 +40,7 @@ public partial class SettingsView : ContentPage
         {
             if (change.PropertyName == nameof(SettingsViewModel.OpenSection)) ShowSection();
         };
+        AddSwipeToCloseSection();
         ready = true;
         ShowSection();
     }
@@ -49,6 +50,14 @@ public partial class SettingsView : ContentPage
     {
         base.OnAppearing();
         await model.RefreshAsync();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        AllowSwipeBack(true);
+        _ = model.RetryRedCardsAsync();
     }
 
     // The option list control is not bindable, so its items and selection are copied here.
@@ -69,6 +78,8 @@ public partial class SettingsView : ContentPage
 
     private async void SaveKey(object? sender, EventArgs e) => await model.SaveApiKeyAsync();
 
+    private async void OpenProjectPage(object? sender, EventArgs e) => await model.OpenProjectPageAsync();
+
     private void ForgetKey(object? sender, EventArgs e) => model.RemoveApiKey();
 
     // On Windows the sections are listed in a side menu instead of the phone list.
@@ -80,7 +91,8 @@ public partial class SettingsView : ContentPage
             ("Appearance", "edit", "UiSettingsAppearance"),
             ("Languages", "language", "UiSettingsLanguages"),
             ("Translation", "text", "UiCardTranslation"),
-            ("Support", "settings", "UiSettingsSupport")
+            ("Support", "settings", "UiSettingsSupport"),
+            ("About", "star", "UiSettingsAbout")
         })
         {
             var item = PageHeader.CreateMenuItem(icon, key, desktop: true);
@@ -135,6 +147,32 @@ public partial class SettingsView : ContentPage
         foreach (var item in sectionItems.Values) item.Caption.IsVisible = expanded;
     }
 
+    /// <summary>
+    /// On iPhone, turns the system gesture "swipe from the left edge to go back" on or off.
+    /// When it is off, a swipe to the right closes the open section instead (see AddSwipeToCloseSection).
+    /// </summary>
+    private void AllowSwipeBack(bool allowed)
+    {
+#if IOS
+        // Find the iOS view controller of this page, then its navigation controller.
+        UIKit.UIResponder? responder = Handler?.PlatformView as UIKit.UIView;
+        while (responder != null && responder is not UIKit.UIViewController)
+            responder = responder.NextResponder;
+        var navigation = (responder as UIKit.UIViewController)?.NavigationController;
+        if (navigation?.InteractivePopGestureRecognizer != null)
+            navigation.InteractivePopGestureRecognizer.Enabled = allowed;
+#endif
+    }
+
+    /// <summary>On iPhone, a swipe to the right inside a section goes back to the section list.</summary>
+    private void AddSwipeToCloseSection()
+    {
+        if (!OperatingSystem.IsIOS()) return;
+        var swipe = new SwipeGestureRecognizer { Direction = SwipeDirection.Right };
+        swipe.Swiped += (_, _) => CloseMobileSection();
+        SettingsScroll.GestureRecognizers.Add(swipe);
+    }
+
     private void ShowSection()
     {
         string? section = model.OpenSection;
@@ -143,6 +181,8 @@ public partial class SettingsView : ContentPage
         {
             CategoryList.IsVisible = section == null;
             MobileSectionHeader.IsVisible = section != null;
+            // While a section is open, a swipe must not leave the settings page.
+            AllowSwipeBack(section == null);
             if (section != null)
                 MobileSectionTitle.SetDynamicResource(Label.TextProperty,
                     section == "Translation" ? "UiCardTranslation" : $"UiSettings{section}");

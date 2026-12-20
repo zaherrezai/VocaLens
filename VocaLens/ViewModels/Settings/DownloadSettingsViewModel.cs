@@ -41,9 +41,15 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     private double dictionaryProgress;
     private bool showDictionaryProgress;
 
+    private readonly ITranslationLanguages translationLanguages;
+    private readonly IScanLanguages scanLanguages;
+
     internal DownloadSettingsViewModel(ILanguageRegistry languages, IResourcePackageManager packageManager,
-        IDictionaryPackageInstaller dictionaryInstaller, ILanguagePackageStatus packageStatus, IUserDialogs dialogs, SettingsWork work)
+        IDictionaryPackageInstaller dictionaryInstaller, ILanguagePackageStatus packageStatus,
+        ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IUserDialogs dialogs, SettingsWork work)
     {
+        this.translationLanguages = translationLanguages;
+        this.scanLanguages = scanLanguages;
         this.languages = languages;
         this.packageManager = packageManager;
         this.dictionaryInstaller = dictionaryInstaller;
@@ -52,6 +58,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
         this.work = work;
         DownloadScanPackageCommand = new RelayCommand(DownloadScanPackageAsync);
         DictionaryCommand = new RelayCommand(InstallOrRemoveDictionaryAsync);
+        SourceDictionaryCommand = new RelayCommand(InstallOrRemoveSourceDictionaryAsync);
         work.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsIdle));
         UpdateScanChoice();
         UpdateDictionaryChoice();
@@ -112,6 +119,15 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     /// <summary>Downloads or removes the dictionary of the language pair.</summary>
     public ICommand DictionaryCommand { get; }
 
+    /// <summary>True when the source language has a one-language dictionary (word types, forms, definitions).</summary>
+    public bool ShowSourceDictionaryButton { get; private set; }
+
+    /// <summary>Text of the button for the one-language dictionary: download (with size) or remove.</summary>
+    public string SourceDictionaryButtonText { get; private set; } = "";
+
+    /// <summary>Downloads or removes the one-language dictionary of the source language.</summary>
+    public ICommand SourceDictionaryCommand { get; }
+
     // ---- Downloaded packages ----
 
     /// <summary>Heading above the list of downloaded packages.</summary>
@@ -160,13 +176,13 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     /// <summary>Updates the OCR box for the current source language.</summary>
     internal void UpdateScanChoice()
     {
-        var language = ScanLanguages.Current;
+        var language = scanLanguages.Current;
 #if ANDROID
         ShowScanSection = language == null;
 #else
         ShowScanSection = language == null || !language.Package.Bundled || ScanPackages.Count > 0;
 #endif
-        bool installed = language != null && ScanLanguages.Available(language);
+        bool installed = language != null && scanLanguages.Available(language);
         ShowScanDownload = language != null && !installed;
         if (language == null)
             ScanStatus = UiLanguage.Get("Image recognition is unavailable for this source language");
@@ -183,7 +199,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
     /// <summary>Updates the dictionary box for the current language pair.</summary>
     internal void UpdateDictionaryChoice()
     {
-        var pair = TranslationLanguages.Current;
+        var pair = translationLanguages.Current;
         var package = packageStatus.DictionaryFor(pair);
         bool installed = package != null && packageStatus.IsDictionaryReady(package);
         ShowDictionaryButton = package is { Bundled: false } && !installed;
@@ -193,16 +209,41 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
             : installed ? $"{packageStatus.DictionaryName(package)} · {UiLanguage.Get(package.Bundled ? "Sample dictionary included" : "Dictionary installed")}"
             : packageStatus.DictionaryName(package);
         var source = languages.Find(pair.SourceLanguage);
-        DictionaryStatus = packageStatus.HasBuiltInSourceDictionary(pair.SourceLanguage)
-            ? $"Kaikki / Wiktionary · {source!.Name} · {UiLanguage.Get("Included in app")}\n{pairStatus}"
-            : pairStatus;
+        var sourceDictionary = packageStatus.SourceDictionaryFor(pair.SourceLanguage);
+        bool sourceReady = packageStatus.HasBuiltInSourceDictionary(pair.SourceLanguage);
+        string sourceName = $"Kaikki / Wiktionary · {source?.Name}";
+        if (sourceDictionary == null)
+            DictionaryStatus = pairStatus;
+        else
+            DictionaryStatus = $"{sourceName} · {UiLanguage.Get(sourceReady ? "Installed" : "Not downloaded")}\n{pairStatus}";
+
+        // The one-language dictionary can be downloaded or removed. A copy inside the app cannot be removed.
+        ShowSourceDictionaryButton = sourceDictionary is { Bundled: false };
+        if (sourceReady)
+            SourceDictionaryButtonText = $"{UiLanguage.Get("Remove dictionary")} · {sourceName}";
+        else
+            SourceDictionaryButtonText = $"{UiLanguage.Get("Download dictionary")} · {sourceName} · " +
+                LanguagePackageStatus.FormatBytes(sourceDictionary?.SizeBytes ?? 0);
         OnPropertyChanged(nameof(ShowDictionaryButton));
         OnPropertyChanged(nameof(DictionaryButtonText));
+        OnPropertyChanged(nameof(ShowSourceDictionaryButton));
+        OnPropertyChanged(nameof(SourceDictionaryButtonText));
+    }
+
+    private async Task InstallOrRemoveSourceDictionaryAsync()
+    {
+        var package = packageStatus.SourceDictionaryFor(translationLanguages.Current.SourceLanguage);
+        if (package is not { Bundled: false }) return;
+        string name = $"Kaikki / Wiktionary · {languages.Find(package.SourceLanguage!)?.Name}";
+        if (DictionaryPackageInstaller.IsInstalled(package))
+            await RemovePackageAsync(package, name);
+        else
+            await DownloadDictionaryAsync(package);
     }
 
     private async Task InstallOrRemoveDictionaryAsync()
     {
-        if (packageStatus.DictionaryFor(TranslationLanguages.Current) is not { Bundled: false } package) return;
+        if (packageStatus.DictionaryFor(translationLanguages.Current) is not { Bundled: false } package) return;
         if (DictionaryPackageInstaller.IsInstalled(package))
             await RemovePackageAsync(package, packageStatus.DictionaryName(package));
         else await DownloadDictionaryAsync(package);
@@ -253,10 +294,10 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
 
     private async Task DownloadScanPackageAsync()
     {
-        if (ScanLanguages.Current is not { } language || work.IsBusy) return;
+        if (scanLanguages.Current is not { } language || work.IsBusy) return;
         work.IsDownloading = true;
         ScanProgress = 0;
-        ShowScanProgress = !ScanLanguages.Available(language);
+        ShowScanProgress = !scanLanguages.Available(language);
         ScanStatus = UiLanguage.Get("Preparing language…");
         try
         {
@@ -269,7 +310,7 @@ internal sealed class DownloadSettingsViewModel : BaseViewModel
                 }
                 else ScanStatus = LanguagePackageStatus.FormatBytes(value.BytesReceived);
             });
-            await ScanLanguages.PrepareAsync(language, true, progress);
+            await scanLanguages.PrepareAsync(language, true, progress);
             UpdateScanChoice();
             UpdateDictionaryChoice();
         }

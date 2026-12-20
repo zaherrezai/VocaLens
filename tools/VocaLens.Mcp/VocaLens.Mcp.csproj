@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Local MCP server for the VocaLens card library ("card tools for AI apps").
+    It runs only on this computer (stdio) and reads and writes the same files as the app.
+    The Windows release ships it in the app folder under mcp\ (see installer\Build-Installer.ps1).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>VocaLens.Mcp</RootNamespace>
+    <AssemblyName>VocaLens.Mcp</AssemblyName>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <!-- Only for the Rect type in the shared Selection.cs model; no MAUI UI is used. -->
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="10.0.20" />
+  </ItemGroup>
+
+  <!-- The card model and the file storage are shared with the app, so both always use the same format. -->
+  <ItemGroup Label="Shared with the app">
+    <Compile Include="..\..\VocaLens\Models\Card.cs" Link="Shared\Card.cs" />
+    <Compile Include="..\..\VocaLens\Models\CardFolder.cs" Link="Shared\CardFolder.cs" />
+    <Compile Include="..\..\VocaLens\Models\DictionaryModels.cs" Link="Shared\DictionaryModels.cs" />
+    <Compile Include="..\..\VocaLens\Models\ProviderModels.cs" Link="Shared\ProviderModels.cs" />
+    <Compile Include="..\..\VocaLens\Models\Selection.cs" Link="Shared\Selection.cs" />
+    <Compile Include="..\..\VocaLens\Services\CardIdentity.cs" Link="Shared\CardIdentity.cs" />
+    <Compile Include="..\..\VocaLens\Services\Storage\ICardStore.cs" Link="Shared\ICardStore.cs" />
+    <Compile Include="..\..\VocaLens\Services\Storage\FileCardStore.cs" Link="Shared\FileCardStore.cs" />
+    <Compile Include="..\..\VocaLens\Services\Storage\LegacyLibraryMigration.cs" Link="Shared\LegacyLibraryMigration.cs" />
+    <Compile Include="..\..\VocaLens\Services\Storage\ICardLibrary.cs" Link="Shared\ICardLibrary.cs" />
+    <Compile Include="..\..\VocaLens\Services\Storage\CardLibrary.cs" Link="Shared\CardLibrary.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VocaLens.Mcp.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -82,6 +82,6 @@ internal sealed class PageFactory(IServiceProvider services) : IPageFactory
     private CardsViewModel CardsModel(IEnumerable<Card> cards, CardsMode mode, Guid? folderId = null,
         int startIndex = 0, Card[][]? variants = null) =>
         new(Library, services.GetRequiredService<IAppStatus>(), services.GetRequiredService<ICardCompletionService>(),
-            services.GetRequiredService<IDictionaryService>(), services.GetRequiredService<ISpeechService>(),
+            services.GetRequiredService<ICardAiQueue>(), services.GetRequiredService<IDictionaryService>(), services.GetRequiredService<ISpeechService>(),
             cards, mode, folderId, startIndex, variants);
 }

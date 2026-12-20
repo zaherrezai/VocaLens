@@ -11,8 +11,8 @@ namespace VocaLens
         {
             this.services = services;
             InitializeComponent();
-            _ = Services.AppDiagnostics.RecordAsync(Services.DiagnosticEvent.AppStarted);
-            Services.VocaTheme.Initialize(this);
+            _ = services.GetRequiredService<Services.IAppDiagnostics>().RecordAsync(Services.DiagnosticEvent.AppStarted);
+            services.GetRequiredService<Services.IVocaTheme>().Initialize(this);
             Services.UiLanguage.Apply(this);
         }
 
@@ -30,6 +30,13 @@ namespace VocaLens
 #endif
 #if WINDOWS && !DEBUG
             window.Activated += OpenInstalledUpdate;
+#endif
+#if WINDOWS
+            // After an app update, the card tools that AI apps start are replaced with the new version.
+            Task.Run(() => services.GetRequiredService<Services.AiApps.IAiAppConnector>().UpdateInstalledServer());
+#endif
+#if !DEBUG
+            window.Activated += CheckForUpdateOnStart;
 #endif
             return window;
         }
@@ -80,11 +87,20 @@ namespace VocaLens
             if (File.Exists(icon)) nativeWindow.AppWindow?.SetIcon(icon);
         }
 #endif
+#if !DEBUG
+        /// <summary>Asks once per start whether to install a newer release, after the first page has settled.</summary>
+        private async void CheckForUpdateOnStart(object? sender, EventArgs e)
+        {
+            if (sender is Window window) window.Activated -= CheckForUpdateOnStart;
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            await services.GetRequiredService<Services.IUpdatePrompt>().CheckOnStartAsync();
+        }
+#endif
 #if WINDOWS && !DEBUG
         private async void OpenInstalledUpdate(object? sender, EventArgs e)
         {
             if (sender is Window window) window.Activated -= OpenInstalledUpdate;
-            if (await Services.AppUpdates.OpenNewerInstalledVersionAsync()) Quit();
+            if (await services.GetRequiredService<Services.IAppUpdates>().OpenNewerInstalledVersionAsync()) Quit();
         }
 #endif
     }

@@ -1,10 +1,13 @@
+using VocaLens.Services.AiApps;
 using System.ComponentModel;
 using VocaLens.Models;
 using VocaLens.Services;
 using VocaLens.Services.Ai;
+using VocaLens.Services.Cards;
 using VocaLens.Services.Dictionaries;
 using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
+using VocaLens.Services.Translation;
 using VocaLens.ViewModels;
 
 namespace VocaLens.ViewModels.Settings;
@@ -16,28 +19,36 @@ namespace VocaLens.ViewModels.Settings;
 internal sealed class SettingsViewModel : BaseViewModel
 {
     /// <summary>Names of the settings sections.</summary>
-    internal static readonly string[] Sections = ["Appearance", "Languages", "Translation", "Support"];
+    internal static readonly string[] Sections = ["Appearance", "Languages", "Translation", "Support", "About"];
 
     private readonly IAiProviderSettings aiSettings;
     private readonly IAppStatus status;
     private readonly ICardLibrary library;
+    private readonly ICardAiQueue aiQueue;
     private string? openSection;
     private string keyText = "";
     private string keyStatus = "";
 
     public SettingsViewModel(IAiProviderSettings aiSettings, IAppStatus status, ICardLibrary library, ILanguageRegistry languages,
         IResourcePackageManager packageManager, IDictionaryPackageInstaller dictionaryInstaller,
-        ILanguagePackageStatus packageStatus, IUserDialogs dialogs)
+        ILanguagePackageStatus packageStatus, IUserDialogs dialogs, IVocaTheme theme,
+        ITranslationLanguages translationLanguages, IScanLanguages scanLanguages, IOfflineTranslation offlineTranslation,
+        IAppDiagnostics diagnostics, IAppUpdates appUpdates, IFeedbackEmail feedbackEmail, ICardAiQueue aiQueue,
+        IAiAppConnector aiAppConnector)
     {
+        this.aiQueue = aiQueue;
         this.aiSettings = aiSettings;
         this.status = status;
         this.library = library;
         Work = new SettingsWork();
-        Appearance = new AppearanceSettingsViewModel();
-        Languages = new LanguageSettingsViewModel(languages, Work);
-        Downloads = new DownloadSettingsViewModel(languages, packageManager, dictionaryInstaller, packageStatus, dialogs, Work);
-        Offline = new OfflineTranslationSettingsViewModel(languages, dialogs, Work);
-        Support = new SupportSettingsViewModel(dialogs);
+        Appearance = new AppearanceSettingsViewModel(theme);
+        Languages = new LanguageSettingsViewModel(languages, translationLanguages, Work);
+        Downloads = new DownloadSettingsViewModel(languages, packageManager, dictionaryInstaller, packageStatus,
+            translationLanguages, scanLanguages, dialogs, Work);
+        Offline = new OfflineTranslationSettingsViewModel(languages, translationLanguages, offlineTranslation, diagnostics,
+            dialogs, Work);
+        Support = new SupportSettingsViewModel(dialogs, appUpdates, diagnostics, feedbackEmail);
+        AiApps = new AiAppsSettingsViewModel(aiAppConnector, dialogs);
         aiSettings.PropertyChanged += Forward;
         status.PropertyChanged += Forward;
         Languages.PairChanged += async (_, sourceChanged) =>
@@ -51,6 +62,7 @@ internal sealed class SettingsViewModel : BaseViewModel
             Appearance.Localize();
             Downloads.Localize();
             Offline.Localize();
+            AiApps.Localize();
             OnPropertyChanged(nameof(AiProvidersHeading));
         };
     }
@@ -73,9 +85,12 @@ internal sealed class SettingsViewModel : BaseViewModel
     /// <summary>Updates, diagnostic log and feedback.</summary>
     public SupportSettingsViewModel Support { get; }
 
+    /// <summary>Connection of AI apps on this computer to the card tools (Windows only).</summary>
+    public AiAppsSettingsViewModel AiApps { get; }
+
     // ---- Open section ----
 
-    /// <summary>The open section ("Appearance", "Languages", "Translation" or "Support"), or null for the section list on phones.</summary>
+    /// <summary>The open section ("Appearance", "Languages", "Translation", "Support" or "About"), or null for the section list on phones.</summary>
     internal string? OpenSection
     {
         get => openSection;
@@ -88,6 +103,7 @@ internal sealed class SettingsViewModel : BaseViewModel
             OnPropertyChanged(nameof(IsLanguagesOpen));
             OnPropertyChanged(nameof(IsTranslationOpen));
             OnPropertyChanged(nameof(IsSupportOpen));
+            OnPropertyChanged(nameof(IsAboutOpen));
             OnPropertyChanged(nameof(IsAnySectionOpen));
         }
     }
@@ -96,6 +112,28 @@ internal sealed class SettingsViewModel : BaseViewModel
     public bool IsLanguagesOpen => OpenSection == "Languages";
     public bool IsTranslationOpen => OpenSection == "Translation";
     public bool IsSupportOpen => OpenSection == "Support";
+    public bool IsAboutOpen => OpenSection == "About";
+
+    // ---- About ----
+
+    /// <summary>The installed app version, for example "Version 1.0.16".</summary>
+    public string AboutVersion => $"{UiLanguage.Get("Version")} {AppInfo.Current.VersionString}";
+
+    /// <summary>Address of the project page on GitHub.</summary>
+    internal const string ProjectAddress = "https://github.com/zaherrezai/VocaLens";
+
+    /// <summary>Opens the project page on GitHub in the browser.</summary>
+    internal async Task OpenProjectPageAsync()
+    {
+        try
+        {
+            await Launcher.Default.OpenAsync(new Uri(ProjectAddress));
+        }
+        catch (Exception)
+        {
+            // No browser available: the address is also shown as text on the page.
+        }
+    }
     public bool IsAnySectionOpen => OpenSection != null;
 
     /// <summary>Short line under "Translation" in the section list: the chosen AI provider.</summary>
@@ -140,6 +178,12 @@ internal sealed class SettingsViewModel : BaseViewModel
         await Downloads.RefreshPackagesAsync();
         await Offline.RefreshAsync();
     }
+
+    /// <summary>
+    /// Called when the page closes: Ollama or an API key may have been set up here,
+    /// so red cards are sent to AI again.
+    /// </summary>
+    internal Task RetryRedCardsAsync() => aiQueue.RetryRedCardsAsync();
 
     // ---- Online AI ----
 

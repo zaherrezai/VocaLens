@@ -6,9 +6,11 @@ using VocaLens.Services.Packages;
 using VocaLens.Services.Storage;
 using VocaLens.Services.Ai;
 using VocaLens.Services.Cards;
+using VocaLens.Services.LocalAi;
 using Microsoft.Extensions.DependencyInjection;
 using VocaLens.ViewModels;
 using VocaLens.ViewModels.Settings;
+using VocaLens.Services.Translation;
 using VocaLens.Views;
 
 namespace VocaLens
@@ -28,6 +30,10 @@ namespace VocaLens
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                     fonts.AddFont("DMSerifDisplay-Regular.ttf", "VocaDisplay");
+                    // Readable fonts under the SIL Open Font License (license texts are in Resources/Raw).
+                    fonts.AddFont("Vazirmatn-Regular.ttf", "Vazirmatn");
+                    fonts.AddFont("Lora-Regular.ttf", "Lora");
+                    fonts.AddFont("AtkinsonHyperlegibleNext-Regular.ttf", "Atkinson");
                 });
 
 #if ANDROID
@@ -61,6 +67,24 @@ namespace VocaLens
             services.AddSingleton<DictionaryCardEnrichment>();
             services.AddSingleton<ILanguagePackageStatus, LanguagePackageStatus>();
 
+            // Settings that many screens read: languages, theme and offline translation.
+            services.AddSingleton<ITranslationLanguages, TranslationLanguages>();
+            services.AddSingleton<ILocalModelCatalog, LocalModelCatalog>();
+            services.AddSingleton<ILocalModelFiles>(new LocalModelFiles(FileSystem.AppDataDirectory));
+            services.AddSingleton<ILocalModelRunner, LlamaModelRunner>();
+            services.AddSingleton<ILocalModelTranslators, LocalModelTranslators>();
+            services.AddSingleton<IOfflineTranslation, OfflineTranslation>();
+            services.AddSingleton<IVocaTheme, VocaTheme>();
+
+            // Reading images, the local event log, feedback and app updates.
+            services.AddSingleton<IScanLanguages, ScanLanguages>();
+            services.AddSingleton<IImageScanner, ImageScanner>();
+            services.AddSingleton<IAppDiagnostics, AppDiagnostics>();
+            services.AddSingleton<IFeedbackEmail, FeedbackEmail>();
+            services.AddSingleton<IAppUpdates, AppUpdates>();
+            services.AddSingleton<IUpdatePrompt, UpdatePrompt>();
+            services.AddSingleton<VocaLens.Services.AiApps.IAiAppConnector, VocaLens.Services.AiApps.AiAppConnector>();
+
             // Messages to the user and reading words aloud.
             services.AddSingleton<IUserDialogs, UserDialogs>();
             services.AddSingleton<ISpeechService, SpeechService>();
@@ -75,6 +99,7 @@ namespace VocaLens
             services.AddSingleton<IAppStatus, AppStatus>();
             services.AddSingleton<IAiProviderSettings, AiProviderSettings>();
             services.AddSingleton<ICardCompletionService, CardCompletionService>();
+            services.AddSingleton<ICardAiQueue, CardAiQueue>();
 
             // View models and pages.
             services.AddSingleton<ScannerViewModel>();

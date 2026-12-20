@@ -33,6 +33,14 @@ Rules of thumb:
 - `IUserDialogs` → `UserDialogs` (messages and yes/no questions, so view models do not need a page)
 - `ISpeechService` → `SpeechService` (reads words aloud)
 - `IPageFactory` → `PageFactory` (creates every page with its view model)
+- `ITranslationLanguages` → `TranslationLanguages` (the chosen source and translation language)
+- `IOfflineTranslation` → `OfflineTranslation` (which local translator a language pair uses)
+- `IVocaTheme` → `VocaTheme` (colors, font and card style)
+- `IScanLanguages` → `ScanLanguages` (OCR languages and their downloads)
+- `IImageScanner` → `ImageScanner` (reads text from an image with the OCR of the platform)
+- `IAppDiagnostics` → `AppDiagnostics` (small local event log for feedback)
+- `IFeedbackEmail` → `FeedbackEmail` (opens the mail app)
+- `IAppUpdates` → `AppUpdates` (finds and installs new releases)
 - `ScannerViewModel` (one instance for the app session), `SettingsViewModel`
 - `ScannerView`, `AppShell`
 
@@ -40,7 +48,9 @@ Pages never create other pages with `new`. They ask `IPageFactory`, so a page on
 Each page has its own view model; the table in `docs/Refactor-Map.md` (section 3) lists them.
 The settings view model is split into one view model per section in `ViewModels/Settings/`.
 
-Some helpers stay static on purpose (UI texts, theme, language lists); see `docs/Refactor-Map.md`.
+`BaseViewModel` is abstract: every view model inherits from it, nobody creates it directly.
+
+A few helpers stay static on purpose (UI texts and small pure functions); see `docs/Refactor-Map.md`, section 5.
 
 ## Card library storage
 

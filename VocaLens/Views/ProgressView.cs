@@ -80,7 +80,8 @@ internal sealed class ProgressView : ContentPage
 
     private static Border Panel(View content, Thickness padding)
     {
-        var panel = new Border { Content = content, Padding = padding, StrokeShape = new RoundRectangle { CornerRadius = 7 } };
+        var panel = new Border { Content = content, Padding = padding, StrokeShape = new RoundRectangle { CornerRadius = 12 } };
+        panel.SetDynamicResource(VisualElement.ShadowProperty, "ThemeGlow");
         panel.SetDynamicResource(BackgroundColorProperty, "ThemeSurface");
         panel.SetDynamicResource(Border.StrokeProperty, "ThemeLine");
         return panel;

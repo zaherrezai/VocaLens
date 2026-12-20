@@ -9,8 +9,27 @@ namespace VocaLens.Services;
 /// <summary>A newer app version found on GitHub releases.</summary>
 internal sealed record AppUpdate(Version Version, Uri Download, long Size, string Sha256);
 
+/// <summary>Finds, downloads and installs newer app versions.</summary>
+internal interface IAppUpdates
+{
+    /// <summary>True on platforms where the app can update itself.</summary>
+    bool Supported { get; }
+
+    /// <summary>Looks for a newer release. Returns null when the app is up to date.</summary>
+    Task<AppUpdate?> CheckAsync();
+
+    /// <summary>Downloads the update and checks its SHA-256. Returns the file path.</summary>
+    Task<string> DownloadAsync(AppUpdate update, IProgress<double> progress);
+
+    /// <summary>Opens the downloaded installer or unpacks the Windows build. Returns false on failure.</summary>
+    Task<bool> OpenInstallAsync(AppUpdate update, string path);
+
+    /// <summary>On Windows, starts a newer installed version if one exists. Returns true when it did.</summary>
+    Task<bool> OpenNewerInstalledVersionAsync();
+}
+
 /// <summary>Checks GitHub releases for a newer version, downloads and verifies it, and opens the installer.</summary>
-internal static class AppUpdates
+internal sealed class AppUpdates : IAppUpdates
 {
     private const string Repository = "zaherrezai/VocaLens";
     private const long MaxDownload = 1024L * 1024 * 1024;
@@ -23,11 +42,19 @@ internal static class AppUpdates
         Client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     }
 
-    internal static bool Supported => OperatingSystem.IsAndroid() ||
+    private readonly IAppDiagnostics diagnostics;
+
+    public AppUpdates(IAppDiagnostics diagnostics)
+    {
+        this.diagnostics = diagnostics;
+    }
+
+    /// <inheritdoc/>
+    public bool Supported => OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64);
 
-    /// <summary>Looks for a newer release on GitHub. Returns null when the app is up to date or offline.</summary>
-    internal static async Task<AppUpdate?> CheckAsync()
+    /// <inheritdoc/>
+    public async Task<AppUpdate?> CheckAsync()
     {
         if (!Supported) return null;
         var release = await Client.GetFromJsonAsync(
@@ -64,8 +91,8 @@ internal static class AppUpdates
         return WithMissingPartsAsZero(left).CompareTo(WithMissingPartsAsZero(right));
     }
 
-    /// <summary>Downloads the update and checks its SHA-256. Returns the file path.</summary>
-    internal static async Task<string> DownloadAsync(AppUpdate update, IProgress<double> progress)
+    /// <inheritdoc/>
+    public async Task<string> DownloadAsync(AppUpdate update, IProgress<double> progress)
     {
         Directory.CreateDirectory(Cache);
         string path = Path.Combine(Cache, Path.GetFileName(update.Download.LocalPath));
@@ -118,8 +145,8 @@ internal static class AppUpdates
     private static bool Matches(byte[] hash, AppUpdate update) =>
         Convert.ToHexString(hash).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Opens the downloaded installer or unpacks the Windows build. Returns false on failure.</summary>
-    internal static async Task<bool> OpenInstallAsync(AppUpdate update, string path)
+    /// <inheritdoc/>
+    public async Task<bool> OpenInstallAsync(AppUpdate update, string path)
     {
 #if ANDROID
         var activity = Platform.CurrentActivity ?? throw new InvalidOperationException("The app window is unavailable.");
@@ -150,8 +177,8 @@ internal static class AppUpdates
     private static string InstallRoot => Path.Combine(FileSystem.AppDataDirectory, "installed-updates");
     private static string ActiveVersionPath => Path.Combine(InstallRoot, "current-version");
 
-    /// <summary>On Windows, starts a newer installed version if one exists. Returns true when it did.</summary>
-    internal static async Task<bool> OpenNewerInstalledVersionAsync()
+    /// <inheritdoc/>
+    public async Task<bool> OpenNewerInstalledVersionAsync()
     {
         try
         {
@@ -164,7 +191,7 @@ internal static class AppUpdates
         }
         catch (Exception)
         {
-            await AppDiagnostics.RecordAsync(DiagnosticEvent.UpdateFailed);
+            await diagnostics.RecordAsync(DiagnosticEvent.UpdateFailed);
             return false;
         }
     }
@@ -215,6 +242,9 @@ internal static class AppUpdates
             throw new IOException("Windows could not start the new version.");
         return true;
     }
+#else
+    /// <inheritdoc/>
+    public Task<bool> OpenNewerInstalledVersionAsync() => Task.FromResult(false);
 #endif
 }
 

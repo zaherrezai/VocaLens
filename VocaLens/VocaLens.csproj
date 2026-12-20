@@ -34,8 +34,8 @@
 		<ApplicationId>com.companyname.vocalens</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0.15</ApplicationDisplayVersion>
-		<ApplicationVersion>16</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0.19</ApplicationDisplayVersion>
+		<ApplicationVersion>20</ApplicationVersion>
 		<PackageVersion>$(ApplicationDisplayVersion)</PackageVersion>
 		<VocaLensFeedbackEmail Condition="'$(VocaLensFeedbackEmail)' == ''">vocalens.support@gmail.com</VocaLensFeedbackEmail>
 
@@ -59,8 +59,13 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Condition="$(TargetFramework.Contains('android')) Or $(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
-		<MauiIcon Condition="!$(TargetFramework.Contains('android')) And !$(TargetFramework.Contains('windows'))" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<!-- The VocaLens logo without the white square around it. -->
+		<!-- Windows: the round logo on a transparent background. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
+		<!-- iPhone: icons may not be transparent, so the logo sits on white; iOS rounds the corners itself. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'" Include="Resources\AppIcon\iOS\appicon.png" Resize="true" BaseSize="432,432" />
+		<!-- Android: white background layer, logo as foreground, smaller so the launcher mask does not cut it. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" Include="Resources\AppIcon\Android\appicon.svg" ForegroundFile="Resources\AppIcon\appicon.png" ForegroundScale="0.62" Resize="true" BaseSize="432,432" />
 
 		<!-- Splash Screen -->
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
@@ -75,6 +80,8 @@
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- The German dictionary is downloaded in Settings, so a local copy of the file is not packed into the app. -->
+		<MauiAsset Remove="Resources\Raw\dictionaries\kaikki-de.db.gz" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -84,7 +91,8 @@
 		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
 		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.TextRecognition" Version="116.0.1.1" />
 		<PackageReference Condition="$(TargetFramework.Contains('android'))" Include="Xamarin.Google.MLKit.Translate" Version="117.0.3.4" />
-		<PackageReference Include="Tesseract" Version="5.2.0" />
+		<PackageReference Condition="$(TargetFramework.Contains('ios'))" Include="EngageSolutionsGroup.Apple.MLKitTranslate" Version="8.1.0" />
+		<PackageReference Condition="!$(TargetFramework.Contains('ios'))" Include="Tesseract" Version="5.2.0" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -98,7 +106,37 @@
 	<ItemGroup>
 	  <MauiXaml Update="Views\ScannerView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
+	    <!-- The source-generated XAML of this page failed to start on iOS; iOS uses the default inflator. -->
+	    <Inflator Condition="'$(TargetFramework)' == 'net10.0-ios'">Default</Inflator>
 	  </MauiXaml>
 	</ItemGroup>
+
+	<!--
+	  On-device AI for iPhone: llama.cpp runs the local model (see Services/LocalAi).
+	  The llama.xcframework is downloaded once from the llama.cpp GitHub release into the folder .native next to the
+	  solution. It is only added to iPhone device builds (ios-arm64), because llama.cpp has no simulator build.
+	  When LlamaVersion changes, compare the structs in Services/LocalAi/LlamaNative.cs with the new include/llama.h.
+	-->
+	<PropertyGroup>
+		<LlamaVersion>b13525</LlamaVersion>
+		<LlamaFolder>$(MSBuildProjectDirectory)/../.native/llama-$(LlamaVersion)</LlamaFolder>
+		<LlamaFramework>$(LlamaFolder)/build-apple/llama.xcframework</LlamaFramework>
+		<IncludeLlama Condition="'$(TargetFramework)' == 'net10.0-ios' And $(RuntimeIdentifier.StartsWith('ios-'))">true</IncludeLlama>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IncludeLlama)' == 'true'">
+		<NativeReference Include="$(LlamaFramework)">
+			<Kind>Framework</Kind>
+			<SmartLink>False</SmartLink>
+		</NativeReference>
+	</ItemGroup>
+
+	<Target Name="DownloadLlamaFramework" BeforeTargets="PrepareForBuild" Condition="'$(IncludeLlama)' == 'true' And !Exists('$(LlamaFramework)/Info.plist')">
+		<Message Importance="high" Text="Downloading llama.cpp $(LlamaVersion) for iPhone..." />
+		<DownloadFile SourceUrl="https://github.com/ggml-org/llama.cpp/releases/download/$(LlamaVersion)/llama-$(LlamaVersion)-xcframework.zip" DestinationFolder="$(LlamaFolder)" Retries="3" />
+		<!-- tar can unpack zip files on macOS and Windows. The MSBuild Unzip task is replaced by another one in iOS builds. -->
+		<Exec Command="tar -xf &quot;$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip&quot; -C &quot;$(LlamaFolder)&quot;" />
+		<Delete Files="$(LlamaFolder)/llama-$(LlamaVersion)-xcframework.zip" />
+	</Target>
 
 </Project>

@@ -123,16 +123,15 @@ public partial class CardsView : ContentPage
     {
         var (size, lineHeight) = detail.Kind switch
         {
-            DetailTextKind.Lexical => (16d, 1.24),
-            DetailTextKind.Example => (17d, 1.24),
-            DetailTextKind.EnglishExample => (16d, 1.24),
-            DetailTextKind.ExampleTranslation => (16d, 1.28),
-            DetailTextKind.Note => (15d, 1d),
-            DetailTextKind.Folded => (15d, 1.2),
-            _ => (17d, 1.2)
+            DetailTextKind.Lexical => (16d, 1.45),
+            DetailTextKind.Example => (17d, 1.45),
+            DetailTextKind.EnglishExample => (16d, 1.45),
+            DetailTextKind.ExampleTranslation => (16d, 1.5),
+            DetailTextKind.Note => (15d, 1.4),
+            DetailTextKind.Folded => (15d, 1.4),
+            _ => (17d, 1.4)
         };
-        var label = new Label { Text = detail.Text, FontSize = size };
-        if (lineHeight != 1d) label.LineHeight = lineHeight;
+        var label = new Label { Text = detail.Text, FontSize = size, LineHeight = lineHeight };
         if (detail.Kind is DetailTextKind.Lexical or DetailTextKind.ExampleTranslation)
             label.FlowDirection = detail.Language is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         return label;
@@ -329,9 +328,26 @@ public partial class CardsView : ContentPage
 
     private CancellationTokenSource? speech;
 
-    /// <summary>Stops pronunciation.</summary>
+    /// <summary>Redraws the card, which may have been completed in the background, and listens for more changes.</summary>
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (viewModel.IsPreview) return;
+        viewModel.CardUpdatedInBackground -= RedrawUpdatedCard;
+        viewModel.CardUpdatedInBackground += RedrawUpdatedCard;
+        Render();
+    }
+
+    /// <summary>Redraws the shown card when the background AI queue changed it.</summary>
+    private void RedrawUpdatedCard(Card card)
+    {
+        if (editor == null && viewModel.CurrentCard == card) Render();
+    }
+
+    /// <summary>Stops pronunciation and stops listening for background changes.</summary>
     protected override void OnDisappearing()
     {
+        viewModel.CardUpdatedInBackground -= RedrawUpdatedCard;
         Surface.CancelAnimations();
         speech?.Cancel();
         base.OnDisappearing();

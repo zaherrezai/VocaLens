@@ -16,17 +16,27 @@ internal enum DiagnosticEvent
     UpdateFailed
 }
 
-/// <summary>A small local log of app events that the user can send with feedback. No personal text is stored.</summary>
-internal static class AppDiagnostics
+/// <summary>A small local log of app events.</summary>
+internal interface IAppDiagnostics
 {
-    private const int MaxEntries = 100;
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    /// <summary>Adds one event to the local diagnostics log.</summary>
+    Task RecordAsync(DiagnosticEvent entry);
+
+    /// <summary>Returns the last log entries as text for the feedback message.</summary>
+    Task<string> PreviewAsync(int count = AppDiagnostics.MaxEntries);
+}
+
+/// <summary>A small local log of app events that the user can send with feedback. No personal text is stored.</summary>
+internal sealed class AppDiagnostics : IAppDiagnostics
+{
+    internal const int MaxEntries = 100;
+    private readonly SemaphoreSlim gate = new(1, 1);
     private static string LogPath => Path.Combine(FileSystem.AppDataDirectory, "diagnostics.log");
 
-    /// <summary>Adds one event to the local diagnostics log.</summary>
-    internal static async Task RecordAsync(DiagnosticEvent entry)
+    /// <inheritdoc/>
+    public async Task RecordAsync(DiagnosticEvent entry)
     {
-        await Gate.WaitAsync();
+        await gate.WaitAsync();
         try
         {
             string path = LogPath;
@@ -42,14 +52,14 @@ internal static class AppDiagnostics
         }
         finally
         {
-            Gate.Release();
+            gate.Release();
         }
     }
 
-    /// <summary>Returns the last log entries as text for the feedback message.</summary>
-    internal static async Task<string> PreviewAsync(int count = MaxEntries)
+    /// <inheritdoc/>
+    public async Task<string> PreviewAsync(int count = MaxEntries)
     {
-        await Gate.WaitAsync();
+        await gate.WaitAsync();
         try
         {
             string path = LogPath;
@@ -59,7 +69,7 @@ internal static class AppDiagnostics
         }
         finally
         {
-            Gate.Release();
+            gate.Release();
         }
     }
 }

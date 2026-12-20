@@ -39,6 +39,75 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
         return true;
     }
 
+    /// <summary>
+    /// Translates the card title, the definition and the first three examples with ONE call to a local AI model,
+    /// where these translations are missing. Texts the model could not translate stay empty; the normal
+    /// one-by-one translation fills them afterwards.
+    /// </summary>
+    internal static async Task TranslateFieldsTogetherAsync(Card card, ILocalBatchTranslator translator,
+        CancellationToken token)
+    {
+        var pair = new LanguagePair(card.SourceLanguage, card.TranslationLanguage);
+        if (pair.SourceLanguage == pair.TargetLanguage) return;
+
+        // Collect the texts that still need a translation, and remember what each one is for.
+        var texts = new List<string>();
+        bool needsTitle = string.IsNullOrWhiteSpace(card.Translation);
+        if (needsTitle) texts.Add(card.CardTitle);
+
+        bool needsDefinition = !string.IsNullOrWhiteSpace(card.Definition) && card.DefinitionTranslation == null &&
+            (card.DefinitionLanguage ?? card.SourceLanguage) == card.SourceLanguage;
+        if (needsDefinition) texts.Add(card.Definition!);
+
+        var exampleIndexes = new List<int>();
+        for (int i = 0; i < Math.Min(card.DictionaryExamples.Count, 3); i++)
+        {
+            var example = card.DictionaryExamples[i];
+            bool sameSource = (example.Language ?? card.SourceLanguage) == card.SourceLanguage;
+            bool translated = example.TranslationLanguage == card.TranslationLanguage &&
+                !string.IsNullOrWhiteSpace(example.Translation);
+            if (sameSource && !translated)
+            {
+                exampleIndexes.Add(i);
+                texts.Add(example.Text);
+            }
+        }
+        if (texts.Count == 0) return;
+
+        string?[]? answers;
+        try
+        {
+            answers = await translator.TranslateManyAsync(texts.ToArray(), pair, token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return;
+        }
+        if (answers == null) return;
+
+        // Write the answers back in the same order as the texts were collected.
+        int next = 0;
+        if (needsTitle)
+        {
+            string? title = Clean(answers[next++]);
+            if (title != null) card.Translation = title;
+        }
+        if (needsDefinition) card.DefinitionTranslation = Clean(answers[next++]);
+        foreach (int index in exampleIndexes)
+        {
+            string? translation = Clean(answers[next++]);
+            if (translation == null) continue;
+            card.DictionaryExamples[index] = card.DictionaryExamples[index] with
+            {
+                Translation = translation,
+                TranslationLanguage = card.TranslationLanguage
+            };
+        }
+    }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
     /// <summary>Translates the definition and the first examples with the local translator, where missing.</summary>
     internal static async Task TranslateFieldsAsync(Card card, ILocalTranslator? translator, CancellationToken token)
     {
@@ -50,7 +119,11 @@ internal sealed class DictionaryCardEnrichment(IDictionaryService dictionary)
             string source = example.Language ?? card.SourceLanguage;
             string? english = source == "en" ? example.Text : example.EnglishTranslation;
             if (string.IsNullOrWhiteSpace(english) && example.TranslationLanguage == "en") english = example.Translation;
-            if (string.IsNullOrWhiteSpace(english) && (!example.GeneratedLocally || card.TranslationLanguage == "en"))
+            // The extra English translation is only made with a fast translator (ML Kit), never with an AI model:
+            // with a model it is one more slow call per example, and the card shows the target language anyway.
+            bool fastTranslator = translator is not ILocalCardDetailsProvider;
+            if (string.IsNullOrWhiteSpace(english) && (!example.GeneratedLocally || card.TranslationLanguage == "en") &&
+                (fastTranslator || card.TranslationLanguage == "en"))
                 english = await TranslateAsync(example.Text, source, "en", translator, token);
             string? translated = card.TranslationLanguage == "en" ? english :
                 example.TranslationLanguage == card.TranslationLanguage && !string.IsNullOrWhiteSpace(example.Translation)

@@ -83,7 +83,7 @@ internal sealed class LabelChoice(string label, PracticeFilter filter, Action ch
     public Color Background => ThemeColor(IsIncluded ? "ThemePrimary" : IsExcluded ? "ThemeSoft" : "ThemeRaised");
 
     /// <summary>Text color that fits <see cref="Background"/>.</summary>
-    public Color Foreground => IsIncluded ? Colors.White : ThemeColor(IsExcluded ? "ThemeOnSoft" : "ThemeText");
+    public Color Foreground => IsIncluded ? ThemeColor("ThemeOnPrimary") : ThemeColor(IsExcluded ? "ThemeOnSoft" : "ThemeText");
 
     private static Color ThemeColor(string key) =>
         Application.Current?.Resources.TryGetValue(key, out var value) == true && value is Color color ? color : Colors.Gray;
