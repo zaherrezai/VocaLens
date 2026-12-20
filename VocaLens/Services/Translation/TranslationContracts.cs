@@ -22,6 +22,19 @@ internal interface ILocalTranslator : ITranslationProvider
     Task<bool> IsAvailableAsync(LanguagePair pair, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// A local AI model that can translate several texts with one call. This is much faster than one call per text,
+/// because the model reads its instructions only once.
+/// </summary>
+internal interface ILocalBatchTranslator
+{
+    /// <summary>
+    /// Translates all texts with one model call. Returns one translation per text, in the same order,
+    /// or null when the model answer could not be read (then the caller translates the texts one by one).
+    /// </summary>
+    Task<string?[]?> TranslateManyAsync(string[] texts, LanguagePair pair, CancellationToken token);
+}
+
 /// <summary>A local model that can also write a definition and examples.</summary>
 internal interface ILocalCardDetailsProvider
 {

@@ -176,8 +176,12 @@ internal sealed class CardCompletionService(
             bool usesLocalModel = translator is ILocalCardDetailsProvider;
             if (usesLocalModel)
                 ShowCardStatus(card, $"{UiLanguage.Get("AI is processing")} · {card.CardTitle} ({i + 1}/{cards.Length})");
-            // The local model fills the meaning too, so it runs before the plain title translation.
+            // 1. Words the dictionary does not know: the local model writes meaning, definition and examples.
             await FillLocalDetailsAsync(card, pair, context, translator, token);
+            // 2. A local AI model translates the title, definition and examples together, in one call.
+            if (translator is ILocalBatchTranslator batchTranslator)
+                await DictionaryCardEnrichment.TranslateFieldsTogetherAsync(card, batchTranslator, token);
+            // 3. Whatever is still missing is translated one by one (ML Kit, or a model answer that could not be read).
             await TranslateTitleAsync(card, pair, translator, token);
             await DictionaryCardEnrichment.TranslateFieldsAsync(card, translator, token);
 
@@ -272,7 +276,8 @@ internal sealed class CardCompletionService(
     {
         bool needsDefinition = string.IsNullOrWhiteSpace(card.Definition);
         bool needsExamples = card.NeedsExamples;
-        bool needsTranslation = string.IsNullOrWhiteSpace(card.Translation);
+        // Cards from the dictionary get their meaning from the faster list translation in step 2.
+        bool needsTranslation = string.IsNullOrWhiteSpace(card.Translation) && card.DictionaryEntryMissing;
         if (translator is not ILocalCardDetailsProvider generator || (!needsDefinition && !needsExamples && !needsTranslation))
             return;
 

@@ -7,7 +7,7 @@ namespace VocaLens.Services.LocalAi;
 /// meaning, part of speech, article, plural, definition and examples. Everything runs on the device, without internet.
 /// There is one instance for each model in the <see cref="ILocalModelCatalog"/>.
 /// </summary>
-internal sealed class LocalModelTranslator : IOfflineModelProvider, ILocalCardDetailsProvider
+internal sealed class LocalModelTranslator : IOfflineModelProvider, ILocalCardDetailsProvider, ILocalBatchTranslator
 {
     private readonly LocalModelInfo model;
     private readonly ILocalModelFiles files;
@@ -74,6 +74,16 @@ internal sealed class LocalModelTranslator : IOfflineModelProvider, ILocalCardDe
             LanguageName(request.Pair.TargetLanguage));
         string answer = await runner.AskAsync(files.PathOf(model), model.Format, question, cancellationToken);
         return new TranslationResult(answer, Id, true);
+    }
+
+    /// <inheritdoc/>
+    public async Task<string?[]?> TranslateManyAsync(string[] texts, LanguagePair pair, CancellationToken token)
+    {
+        if (texts.Length == 0) return [];
+        if (!await IsAvailableAsync(pair, token)) return null;
+        var question = prompts.TranslationListQuestion(texts, LanguageName(pair.SourceLanguage), LanguageName(pair.TargetLanguage));
+        string answer = await runner.AskAsync(files.PathOf(model), model.Format, question, token);
+        return prompts.ReadTranslationList(answer, texts.Length);
     }
 
     /// <inheritdoc/>

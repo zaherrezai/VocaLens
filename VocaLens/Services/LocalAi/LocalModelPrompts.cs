@@ -43,6 +43,11 @@ internal sealed class LocalModelExample
 internal sealed class LocalModelPrompts
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    // Writes Persian and German letters as they are, not as \u escapes, so the model can read them.
+    private static readonly JsonSerializerOptions ListJsonOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     /// <summary>The question that asks for all card fields of one word or expression.</summary>
     /// <param name="text">The word or expression, for example "endgültig".</param>
@@ -93,6 +98,38 @@ internal sealed class LocalModelPrompts
         string instructions = $"You translate from {sourceLanguage} to {targetLanguage}. Answer with the translation only.";
         string question = $"Translate to {targetLanguage}:\n{text}";
         return new LocalModelQuestion(instructions, question, 200);
+    }
+
+    /// <summary>
+    /// The question that translates several short texts with one model call. One call is much faster than one call
+    /// per text, because the model reads its instructions only once.
+    /// </summary>
+    internal LocalModelQuestion TranslationListQuestion(string[] texts, string sourceLanguage, string targetLanguage)
+    {
+        string instructions = $"You translate from {sourceLanguage} to {targetLanguage}.";
+        string question =
+            $"Translate each {sourceLanguage} text in this JSON list to {targetLanguage}.\n" +
+            $"Answer only with a JSON list of {texts.Length} strings: the translations in the same order.\n" +
+            JsonSerializer.Serialize(texts, ListJsonOptions);
+        int maxTokens = Math.Min(1200, 120 + texts.Sum(text => text.Length));
+        return new LocalModelQuestion(instructions, question, maxTokens);
+    }
+
+    /// <summary>Reads the answer of <see cref="TranslationListQuestion"/>. Returns null when the list is missing or has the wrong length.</summary>
+    internal string?[]? ReadTranslationList(string answer, int expectedCount)
+    {
+        int start = answer.IndexOf('[');
+        int end = answer.LastIndexOf(']');
+        if (start < 0 || end <= start) return null;
+        try
+        {
+            var list = JsonSerializer.Deserialize<string?[]>(answer.Substring(start, end - start + 1), JsonOptions);
+            return list != null && list.Length == expectedCount ? list : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Reads the JSON answer of <see cref="CardQuestion"/>. Returns null when it is not valid JSON.</summary>
