@@ -10,7 +10,7 @@ public sealed class LexicalCardHeader : ContentView
     private readonly Label kind = new() { FontSize = 12, FontAttributes = FontAttributes.Bold };
     private readonly Label article = new() { FontSize = 22, VerticalOptions = LayoutOptions.Center };
     private readonly Label title = new() { FontSize = 29, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center };
-    private readonly Label meaning = new() { FontSize = 23, LineHeight = 1.25 };
+    private readonly Label meaning = new() { FontSize = 23, LineHeight = 1.4 };
     private readonly FlexLayout forms = new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, FlowDirection = FlowDirection.LeftToRight };
     private readonly ImageButton sound = new();
     private readonly Border badge;

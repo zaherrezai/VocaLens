@@ -185,6 +185,8 @@
         <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="15" />
+        <!-- More space between lines, so longer texts (especially Persian) are not cramped. -->
+        <Setter Property="LineHeight" Value="1.35" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">

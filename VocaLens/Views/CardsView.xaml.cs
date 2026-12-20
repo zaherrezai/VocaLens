@@ -123,16 +123,15 @@ public partial class CardsView : ContentPage
     {
         var (size, lineHeight) = detail.Kind switch
         {
-            DetailTextKind.Lexical => (16d, 1.24),
-            DetailTextKind.Example => (17d, 1.24),
-            DetailTextKind.EnglishExample => (16d, 1.24),
-            DetailTextKind.ExampleTranslation => (16d, 1.28),
-            DetailTextKind.Note => (15d, 1d),
-            DetailTextKind.Folded => (15d, 1.2),
-            _ => (17d, 1.2)
+            DetailTextKind.Lexical => (16d, 1.45),
+            DetailTextKind.Example => (17d, 1.45),
+            DetailTextKind.EnglishExample => (16d, 1.45),
+            DetailTextKind.ExampleTranslation => (16d, 1.5),
+            DetailTextKind.Note => (15d, 1.4),
+            DetailTextKind.Folded => (15d, 1.4),
+            _ => (17d, 1.4)
         };
-        var label = new Label { Text = detail.Text, FontSize = size };
-        if (lineHeight != 1d) label.LineHeight = lineHeight;
+        var label = new Label { Text = detail.Text, FontSize = size, LineHeight = lineHeight };
         if (detail.Kind is DetailTextKind.Lexical or DetailTextKind.ExampleTranslation)
             label.FlowDirection = detail.Language is "fa" or "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         return label;
