@@ -32,7 +32,7 @@ internal sealed class AiAppsSettingsViewModel : BaseViewModel
     public string Heading => UiLanguage.Get("AI apps on this computer");
 
     /// <summary>Short explanation under the title.</summary>
-    public string Description => UiLanguage.Get("Let Claude Desktop, ChatGPT or Gemini CLI read and edit your cards. Everything stays on this computer; an AI app only sees cards when you ask it about them.");
+    public string Description => UiLanguage.Get("Let Claude Desktop, ChatGPT or Gemini CLI read and edit your cards. The card files stay on this computer. When you ask an AI app about your cards, the cards it reads are sent to that app's service, like the rest of the chat.");
 
     /// <summary>Text of the connect button.</summary>
     public string ConnectText => UiLanguage.Get("Connect AI apps");
