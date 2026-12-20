@@ -59,8 +59,13 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<!-- The same VocaLens icon on every platform (iPhone included). -->
-		<MauiIcon Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
+		<!-- The VocaLens logo without the white square around it. -->
+		<!-- Windows: the round logo on a transparent background. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" Include="Resources\AppIcon\appicon.png" Resize="true" BaseSize="432,432" />
+		<!-- iPhone: icons may not be transparent, so the logo sits on white; iOS rounds the corners itself. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'" Include="Resources\AppIcon\iOS\appicon.png" Resize="true" BaseSize="432,432" />
+		<!-- Android: white background layer, logo as foreground, smaller so the launcher mask does not cut it. -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" Include="Resources\AppIcon\Android\appicon.svg" ForegroundFile="Resources\AppIcon\appicon.png" ForegroundScale="0.62" Resize="true" BaseSize="432,432" />
 
 		<!-- Splash Screen -->
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
